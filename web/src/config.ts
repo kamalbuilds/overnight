@@ -30,7 +30,11 @@ export type Deployment = {
   maker: string | undefined;
   /** signed-delivery tokens whose holders cannot block themselves and have no cap */
   checkedSigned: string[];
+  /** transactions recorded while this deployment was exercised */
+  steps: Step[];
 };
+
+export type Step = { step: string; hash?: string; expect?: string };
 
 // resolved at build time; absent until the contracts are deployed
 const files = import.meta.glob<{ default: Record<string, unknown> }>('../../deployments/testnet.json', { eager: true });
@@ -52,7 +56,7 @@ function read(): Deployment | null {
   const faucet = pick('spiko_faucet');
   const maker = (json.accounts as Record<string, string> | undefined)?.maker;
   return desk && testFund && signed && faucet
-    ? { desk, testFund, spikoToken: signed, spikoFaucet: faucet, maker, checkedSigned: [signed] }
+    ? { desk, testFund, spikoToken: signed, spikoFaucet: faucet, maker, checkedSigned: [signed], steps: (json.steps ?? []) as Step[] }
     : null;
 }
 

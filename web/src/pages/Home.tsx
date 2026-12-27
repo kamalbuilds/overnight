@@ -1,80 +1,141 @@
-import { useEffect, useState } from 'react';
 import { Networks, rpc } from '@stellar/stellar-sdk';
-import { MAINNET_RPC, SPIKO_API, SPIKO_TOKENS } from '../config.ts';
-import { view } from '../lib/chain.ts';
-import { short } from '../lib/format.ts';
-import { Failure, useLoad } from '../ui.tsx';
+import { DEPLOYMENT, MAINNET_RPC, SPIKO_API, SPIKO_TOKENS, USDC } from '../config.ts';
+import { balance, view } from '../lib/chain.ts';
+import { SIGNED, STATUS, allRepos, getAsset } from '../lib/desk.ts';
+import { fmt, pct, repoHashes, short } from '../lib/format.ts';
+import { Account, Failure, TxLink, useLoad } from '../ui.tsx';
 
-const PHASES = [
-  {
-    name: 'Offer',
-    text: 'A lender places USDC and a bond in the contract and names a price and a rate. The shares have not moved.',
-  },
-  {
-    name: 'Sell',
-    text: 'The seller sells. Shares go straight to the lender’s wallet and the USDC leaves the contract for the seller, or for whoever the seller owes.',
-  },
-  {
-    name: 'Buy back',
-    text: 'The seller pays the price plus interest into the contract. The same number of shares goes straight back from the lender’s wallet.',
-  },
-];
+async function readFinished() {
+  const repo = (await allRepos()).filter((r) => STATUS[r.status] === 'Repurchased').at(-1);
+  const readAt = new Date();
+  if (!repo) return { done: null, readAt };
+  const desk = DEPLOYMENT!.desk;
+  const [share, deskShares, deskCash] = await Promise.all([
+    getAsset(repo.asset),
+    balance(repo.asset, desk),
+    balance(USDC.sac, desk),
+  ]);
+  return { done: { repo, share, deskShares: deskShares ?? 0n, deskCash: deskCash ?? 0n }, readAt };
+}
 
-function Flow() {
-  const [phase, setPhase] = useState(0);
-  const [auto, setAuto] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
-  useEffect(() => {
-    if (!auto) return;
-    const t = setInterval(() => setPhase((p) => (p + 1) % 3), 3800);
-    return () => clearInterval(t);
-  }, [auto]);
-  const sharesAt = phase === 1 ? 'Lender' : 'Seller';
+function Finished() {
+  const { data, error, loading, reload } = useLoad(readFinished, []);
+  const done = data?.done;
+  const repo = done?.repo;
+  const units = done ? `${fmt(done.repo.units, done.share.decimals)} ${done.share.code}` : '';
+  // repo ids start at 1, so 0 matches nothing before the read lands
+  const tx = repoHashes(DEPLOYMENT?.steps ?? [], repo?.id ?? 0n);
+  const signed = repo?.delivery === SIGNED;
+  const interestRule = repo ? `${fmt(repo.cash)} USDC plus interest at ${pct(repo.rate_bps)} a year` : '';
+  const steps = [
+    {
+      name: 'Offer',
+      text: 'The lender locks USDC and a bond, and names the price.',
+      seller: repo && `Holds ${units}`,
+      lender: repo && `${fmt(repo.cash)} USDC and ${fmt(repo.bond)} bond locked in the desk`,
+    },
+    {
+      name: 'Sell',
+      text: 'Shares go wallet to wallet and the seller gets the USDC.',
+      seller: repo && `Sold ${units} for ${fmt(repo.cash)} USDC`,
+      lender: repo && `Holds ${units}; bond stays locked`,
+      hash: tx.sell,
+    },
+    {
+      name: 'Buy back',
+      text: 'The seller pays price plus interest and the same number of shares returns.',
+      seller: repo && `Has ${units} back; paid ${signed ? `${fmt(repo.owed)} USDC` : interestRule}`,
+      lender:
+        repo &&
+        `Returned the shares; credited ${signed ? `${fmt(repo.owed)} USDC` : 'price, interest'} and the ${fmt(repo.bond)} bond`,
+      hash: tx.buyBack,
+    },
+  ];
   return (
-    <section className="panel flow" aria-labelledby="flow-h">
-      <h2 id="flow-h">Shares pass wallet to wallet. The contract holds only cash.</h2>
-      <div className={`stage p${phase}`} aria-hidden="true">
-        <div className="wallet left">
-          <strong>Seller</strong>
-          <span>wallet approved by the fund</span>
-        </div>
-        <div className="wallet right">
-          <strong>Lender</strong>
-          <span>wallet approved by the fund</span>
-        </div>
-        <div className="lane">direct transfer</div>
-        <div className="box">
-          <strong>Contract</strong>
-          <span>cash only, 0 shares</span>
-        </div>
-        <span key={`s${phase}`} className="piece shares">
-          shares
-        </span>
-        <span key={`c${phase}`} className="piece usdc">
-          USDC
-        </span>
-        <span className="piece bond">bond</span>
-      </div>
-      <div className="phases" role="group" aria-label="Step of the trade">
-        {PHASES.map((p, i) => (
-          <button
-            key={p.name}
-            className="seg"
-            aria-pressed={phase === i}
-            onClick={() => {
-              setAuto(false);
-              setPhase(i);
-            }}
-          >
-            {i + 1}. {p.name}
+    <section className="panel" aria-labelledby="done-h" aria-busy={loading}>
+      <h2 id="done-h">
+        {repo ? `Repo #${repo.id} on testnet: finished, the shares came back` : 'A finished repo on testnet'}
+      </h2>
+      {!data && loading && <p role="status">Reading the desk on testnet…</p>}
+      {data && !done && (
+        <p role="status">
+          No repo on this desk has finished yet. <a href="#/try">Run one now</a>.
+        </p>
+      )}
+      <Failure error={error && { message: `Could not read the desk. ${error.message}` }} />
+      {error && (
+        <p>
+          <button className="btn" onClick={() => void reload()} disabled={loading}>
+            {loading ? 'Reading…' : 'Retry'}
           </button>
+        </p>
+      )}
+      {done && (
+        <dl className="metrics">
+          <div>
+            <dt>Shares sold and returned</dt>
+            <dd>{units}</dd>
+          </div>
+          <div>
+            <dt>Price paid</dt>
+            <dd>{fmt(done.repo.cash)} USDC</dd>
+          </div>
+          <div>
+            <dt>Lender’s bond</dt>
+            <dd>{fmt(done.repo.bond)} USDC</dd>
+          </div>
+          <div>
+            <dt>Desk holds now, {done.share.code}</dt>
+            <dd>{fmt(done.deskShares, done.share.decimals)}</dd>
+          </div>
+          <div>
+            <dt>Desk holds now, USDC</dt>
+            <dd>{fmt(done.deskCash)}</dd>
+          </div>
+        </dl>
+      )}
+      <ol className="trail">
+        {steps.map((s, i) => (
+          <li key={s.name}>
+            <p>
+              <strong>
+                {i + 1}. {s.name}.
+              </strong>{' '}
+              {s.text}
+              {s.hash && (
+                <>
+                  {' '}
+                  <TxLink hash={s.hash} />
+                </>
+              )}
+            </p>
+            {repo && (
+              <dl>
+                <div>
+                  <dt>
+                    Seller <Account id={repo.seller} />
+                  </dt>
+                  <dd>{s.seller}</dd>
+                </div>
+                <div>
+                  <dt>
+                    Lender <Account id={repo.lender} />
+                  </dt>
+                  <dd>{s.lender}</dd>
+                </div>
+              </dl>
+            )}
+          </li>
         ))}
-        <button className="ghost" onClick={() => setAuto((a) => !a)}>
-          {auto ? 'Pause' : 'Play'}
-        </button>
-      </div>
-      <p className="phase-text">
-        {PHASES[phase].text} <span className="sr">Shares are now in the {sharesAt} wallet.</span>
-      </p>
+      </ol>
+      {data && (
+        <p className="muted">
+          Read {data.readAt.toLocaleString()} from the desk contract <Account id={DEPLOYMENT!.desk} />
+          <button className="link" onClick={() => void reload()} disabled={loading}>
+            Read again
+          </button>
+        </p>
+      )}
     </section>
   );
 }
@@ -167,7 +228,7 @@ export function Home() {
           </a>
         </p>
       </div>
-      <Flow />
+      <Finished />
       <Shares />
       <section className="panel" aria-labelledby="rules-h">
         <h2 id="rules-h">What happens when something goes wrong</h2>

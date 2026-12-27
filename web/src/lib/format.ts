@@ -49,5 +49,14 @@ export function duration(secs: number): string {
   return m ? `${m}m ${s % 60}s` : `${s}s`;
 }
 
+/** The recorded transactions that opened and bought back this exact repo, if any were recorded. */
+export function repoHashes(steps: { step: string; hash?: string; expect?: string }[], id: bigint) {
+  const find = (pattern: RegExp) => steps.find((s) => s.expect === 'success' && pattern.test(s.step))?.hash;
+  return {
+    sell: find(new RegExp(`^(sell|claimer sells) .*\\brepo ${id}$`)),
+    buyBack: find(new RegExp(`^(repurchase|maker delivers) repo ${id}$`)),
+  };
+}
+
 export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 export const pct = (bps: number) => `${(bps / 100).toFixed(2)}%`;

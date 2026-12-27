@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bondFor, cashFor, contractPrice, perShare, fmt, interest, parseAmount, plain, UNIT } from '../src/lib/format.ts';
+import { bondFor, cashFor, contractPrice, perShare, fmt, interest, parseAmount, plain, repoHashes, UNIT } from '../src/lib/format.ts';
 import { explain } from '../src/lib/errors.ts';
 
 test('amounts round trip at 7 decimals', () => {
@@ -42,4 +42,19 @@ test('failures read as what happened', () => {
   assert.match(explain(new Error('User rejected the request')), /rejected the signature/);
   assert.match(explain({ code: -1, message: 'The user closed the modal.' }), /rejected the signature/);
   assert.match(explain(new Error('Request timed out')), /did not answer/);
+});
+
+test('a repo only ever gets its own recorded hashes', async () => {
+  const { steps } = (await import('../../deployments/testnet.json', { with: { type: 'json' } })).default;
+  const hash = (name: string) => steps.find((s) => s.step === name)!.hash;
+  assert.deepEqual(repoHashes(steps, 1n), { sell: hash('sell 10 shares, open repo 1'), buyBack: hash('repurchase repo 1') });
+  assert.deepEqual(repoHashes(steps, 34n), {
+    sell: hash('claimer sells 1 share into standing offer 3, repo 34'),
+    buyBack: hash('maker delivers repo 34'),
+  });
+  // opened by a roll, so there is no sale of its own
+  assert.deepEqual(repoHashes(steps, 8n), { sell: undefined, buyBack: hash('repurchase repo 8') });
+  assert.deepEqual(repoHashes(steps, 3n), { sell: undefined, buyBack: undefined });
+  // "repurchase repo 4: bond to seller" ended in a failed delivery, not a buy back
+  assert.equal(repoHashes(steps, 4n).buyBack, undefined);
 });
