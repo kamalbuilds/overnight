@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { DEPLOYMENT, USDC } from '../config.ts';
 import { addr, balance, friendbot, trust, u64, view, type Progress, type Signer } from '../lib/chain.ts';
 import * as desk from '../lib/desk.ts';
-import { bondFor, cashFor, duration, fmt, parseAmount, pct } from '../lib/format.ts';
+import { bondFor, cashFor, contractPrice, duration, fmt, parseAmount, pct, perShare } from '../lib/format.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
 import { Account, Failure, Moves, TxLink, toError, useLoad, type Move } from '../ui.tsx';
 
@@ -13,7 +13,10 @@ async function loadBook() {
   const [offers, repos] = await Promise.all([desk.allOffers(), desk.allRepos()]);
   const open = repos.filter((r) => r.status === 0);
   const owed = new Map(await Promise.all(open.map(async (r) => [r.id, await desk.getOwed(r.id)] as const)));
-  return { offers: offers.filter((o) => o.units_left > 0n).reverse(), repos: repos.reverse(), owed };
+  const assets = new Map(
+    await Promise.all([...new Set([...offers, ...repos].map((x) => x.asset))].map(async (a) => [a, await desk.getAsset(a)] as const)),
+  );
+  return { offers: offers.filter((o) => o.units_left > 0n).reverse(), repos: repos.reverse(), owed, assets };
 }
 
 async function loadMe(me: string, share: desk.Share) {
@@ -101,9 +104,9 @@ function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: 
       };
       const terms: desk.OfferTerms = {
         asset: share.sac,
-        units: parseAmount(v.units),
-        min_units: parseAmount(v.min),
-        price: parseAmount(v.price),
+        units: parseAmount(v.units, share.decimals),
+        min_units: parseAmount(v.min, share.decimals),
+        price: contractPrice(parseAmount(v.price), share.decimals),
         rate_bps: Math.round(num('rate', 0, 100, 'Rate') * 100),
         term_secs: Math.round(num('term', 1, 720, 'Term') * 3600),
         grace_secs: Math.round(num('grace', 1, 72, 'Grace') * 3600),
@@ -124,7 +127,7 @@ function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: 
         moves: [
           { kind: 'cash', what: `${fmt(cash)} test USDC`, from: 'your wallet', to: 'contract' },
           { kind: 'cash', what: `${fmt(bond)} test USDC bond`, from: 'your wallet', to: 'contract' },
-          { kind: 'flag', what: `Allows the contract to move ${fmt(terms.units)} ${share.code} from you at buy back` },
+          { kind: 'flag', what: `Allows the contract to move ${fmt(terms.units, share.decimals)} ${share.code} from you at buy back` },
         ],
         run: (p) => desk.postOffer(me, terms, p),
       });
@@ -179,6 +182,8 @@ export function Desk() {
 
   const s = share.data;
   const code = s?.code ?? 'shares';
+  const asset = (sac: string) => book.data!.assets.get(sac)!;
+  const qty = (v: bigint, sac: string) => `${fmt(v, asset(sac).decimals)} ${asset(sac).code}`;
   const you = (a: string) => (a === me?.address ? <span className="chip">you</span> : <Account id={a} />);
 
   async function guard(label: string, fn: () => Promise<void>) {
@@ -206,19 +211,21 @@ export function Desk() {
 
   const sellInto = (o: desk.Offer) =>
     guard('Reading', async () => {
+      const a = await desk.getAsset(o.asset);
+      const show = (v: bigint) => fmt(v, a.decimals);
       const max = o.units_left;
-      const text = prompt(`Shares to sell (${fmt(o.min_units)} to ${fmt(max)})`, fmt(max).replace(/,/g, ''));
+      const text = prompt(`Shares to sell (${show(o.min_units)} to ${show(max)})`, show(max).replace(/,/g, ''));
       if (text === null) return;
-      const units = parseAmount(text);
+      const units = parseAmount(text, a.decimals);
       const fresh = await desk.getOffer(o.id);
       if (Date.now() / 1000 >= Number(fresh.expires_at)) throw new Error('This offer has expired.');
-      const have = (await balance(s!.sac, me!.address)) ?? 0n;
-      if (units > have) throw new Error(`You hold ${fmt(have)} ${code}, not ${fmt(units)}.`);
+      const have = (await balance(a.sac, me!.address)) ?? 0n;
+      if (units > have) throw new Error(`You hold ${show(have)} ${a.code}, not ${show(units)}.`);
       const cash = cashFor(units, o.price);
       setAsking({
         title: `Sell into offer #${o.id}`,
         moves: [
-          { kind: 'share', what: `${fmt(units)} ${code}`, from: 'your wallet', to: 'the lender' },
+          { kind: 'share', what: `${show(units)} ${a.code}`, from: 'your wallet', to: 'the lender' },
           { kind: 'cash', what: `${fmt(cash)} test USDC`, from: 'contract', to: 'your wallet' },
           { kind: 'flag', what: `Buy back within ${duration(Number(o.term_secs))} at ${pct(o.rate_bps)} a year` },
         ],
@@ -248,7 +255,7 @@ export function Desk() {
             ]
           : [
               { kind: 'cash', what: `${fmt(owed)} test USDC (ceiling ${fmt(max)})`, from: 'your wallet', to: 'contract' },
-              { kind: 'share', what: `${fmt(r.units)} ${code}`, from: 'the lender', to: 'your wallet' },
+              { kind: 'share', what: qty(r.units, r.asset), from: 'the lender', to: 'your wallet' },
             ],
         run: (p) => desk.repurchase(me!, r.id, max, p),
       });
@@ -278,7 +285,7 @@ export function Desk() {
               <div>
                 <dt>{code}</dt>
                 <dd>
-                  {mine.data?.units == null ? 'none' : fmt(mine.data.units)}{' '}
+                  {mine.data?.units == null || !s ? 'none' : fmt(mine.data.units, s.decimals)}{' '}
                   {mine.data?.frozen && <span className="chip bad">Frozen</span>}
                 </dd>
               </div>
@@ -355,8 +362,8 @@ export function Desk() {
                 </h3>
                 <dl>
                   <div><dt>Lender</dt><dd>{you(o.lender)}</dd></div>
-                  <div><dt>Shares left</dt><dd>{fmt(o.units_left)}</dd></div>
-                  <div><dt>Price</dt><dd>{fmt(o.price)}</dd></div>
+                  <div><dt>Shares left</dt><dd>{qty(o.units_left, o.asset)}</dd></div>
+                  <div><dt>USDC per share</dt><dd>{fmt(perShare(o.price, asset(o.asset).decimals))}</dd></div>
                   <div><dt>Rate</dt><dd>{pct(o.rate_bps)}</dd></div>
                   <div><dt>Term + grace</dt><dd>{duration(Number(o.term_secs))} + {duration(Number(o.grace_secs))}</dd></div>
                   <div><dt>Bond</dt><dd>{pct(o.bond_bps)}</dd></div>
@@ -415,7 +422,7 @@ export function Desk() {
                 <dl>
                   <div><dt>Seller</dt><dd>{you(r.seller)}</dd></div>
                   <div><dt>Lender</dt><dd>{you(r.lender)}</dd></div>
-                  <div><dt>Shares</dt><dd>{fmt(r.units)}</dd></div>
+                  <div><dt>Shares</dt><dd>{qty(r.units, r.asset)}</dd></div>
                   <div><dt>Cash</dt><dd>{fmt(r.cash)}</dd></div>
                   <div><dt>Rate</dt><dd>{pct(r.rate_bps)}</dd></div>
                   <div><dt>Bond</dt><dd>{fmt(r.bond)}</dd></div>

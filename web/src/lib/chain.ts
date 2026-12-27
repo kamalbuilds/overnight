@@ -53,13 +53,18 @@ async function fetchJson(url: string, ms = 20_000): Promise<{ status: number; bo
 }
 
 /** Read-only contract call through simulation. */
-export async function view<T>(contract: string, fn: string, args: xdr.ScVal[] = []): Promise<T> {
+export async function view<T>(
+  contract: string,
+  fn: string,
+  args: xdr.ScVal[] = [],
+  net = { server, passphrase: PASSPHRASE as string },
+): Promise<T> {
   const source = new Account(Keypair.random().publicKey(), '0');
-  const tx = new TransactionBuilder(source, { fee: '100', networkPassphrase: PASSPHRASE })
+  const tx = new TransactionBuilder(source, { fee: '100', networkPassphrase: net.passphrase })
     .addOperation(new Contract(contract).call(fn, ...args))
     .setTimeout(30)
     .build();
-  const sim = await withTimeout(server.simulateTransaction(tx));
+  const sim = await withTimeout(net.server.simulateTransaction(tx));
   if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
   if (!sim.result) throw new Error(`${fn} returned nothing`);
   return scValToNative(sim.result.retval) as T;

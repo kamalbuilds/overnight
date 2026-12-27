@@ -3,11 +3,18 @@ import { Networks } from '@stellar/stellar-sdk';
 export const PASSPHRASE = Networks.TESTNET;
 export const RPC_URL = 'https://soroban-testnet.stellar.org';
 export const HORIZON_TESTNET = 'https://horizon-testnet.stellar.org';
-export const HORIZON_MAINNET = 'https://horizon.stellar.org';
+// read-only: nothing is ever signed or submitted on mainnet
+export const MAINNET_RPC = 'https://mainnet.sorobanrpc.com';
+export const SPIKO_API = 'https://public-api.spiko.io/v0/share-classes/';
+// USTBL, EUTBL and SAFO on Stellar mainnet, copied from SPIKO_API (it sends no CORS header, so no live fetch)
+export const SPIKO_TOKENS = [
+  'CARUUX2FZNPH6DGJOEUFSIUQWYHNL5AVDV7PMVSHWL7OBYIBFC76F4TO',
+  'CBGV2QFQBBGEQRUKUMCPO3SZOHDDYO6SCP5CH6TW7EALKVHCXTMWDDOF',
+  'CDGSC6BA4TCAOVSFQCUEHDMOIIHYYVNYBT6YEARS4MX3ITAHUINVGQHX',
+];
 export const FRIENDBOT = 'https://friendbot.stellar.org';
 export const EXPLORER = 'https://stellar.expert/explorer/testnet';
 
-export const BENJI = { code: 'BENJI', issuer: 'GBHNGLLIE3KWGKCHIKMHJ5HVZHYIK7WTBE4QF5PLAKL4CJGSEU7HZIW5' };
 export const USDC = {
   code: 'USDC',
   issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',

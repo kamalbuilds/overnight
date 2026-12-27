@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bondFor, cashFor, fmt, interest, parseAmount, plain, UNIT } from '../src/lib/format.ts';
+import { bondFor, cashFor, contractPrice, perShare, fmt, interest, parseAmount, plain, UNIT } from '../src/lib/format.ts';
 import { explain } from '../src/lib/errors.ts';
 
 test('amounts round trip at 7 decimals', () => {
@@ -21,6 +21,14 @@ test('cash, bond and interest match contracts/INTERFACE.md', () => {
   // one second rounds up, never down
   assert.equal(interest(cash, 500, 1n), 9n);
   assert.equal(interest(cash, 500, 0n), 0n);
+});
+
+test('5-decimal shares price and print from the token decimals', () => {
+  const price = contractPrice(UNIT, 5); // 1 USDC per share
+  assert.equal(cashFor(parseAmount('500', 5), price), 500n * UNIT);
+  assert.equal(perShare(price, 5), UNIT);
+  assert.equal(fmt(50_000_001n, 5), '500.00001');
+  assert.throws(() => parseAmount('1.000001', 5));
 });
 
 test('failures read as what happened', () => {

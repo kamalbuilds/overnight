@@ -76,7 +76,7 @@ cdp("Page.navigate", url=URL + "/")
 wait("!!document.querySelector('h1')")
 
 if MODE == "pages":
-    wait("!document.body.innerText.includes('…') && document.body.innerText.includes('from Horizon')")
+    wait("document.body.innerText.includes('Token addresses') && [...document.querySelectorAll('.metrics dd')].every(d => /\\d/.test(d.textContent))")
     shot("home")
     click("2. Sell")
     time.sleep(2)

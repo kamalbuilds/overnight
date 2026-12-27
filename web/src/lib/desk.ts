@@ -58,16 +58,36 @@ async function all<T>(fn: 'offers' | 'repos'): Promise<T[]> {
 export const allOffers = () => all<Offer>('offers');
 export const allRepos = () => all<Repo>('repos');
 
-export type Share = { sac: string; code: string; issuer: string; grant: bigint };
+export type Asset = { sac: string; code: string; decimals: number };
+export type Share = Asset & { issuer: string; grant: bigint };
+
+const assets = new Map<string, Promise<Asset>>();
+/** Symbol and decimals as the token itself reports them. */
+export function getAsset(sac: string): Promise<Asset> {
+  let found = assets.get(sac);
+  if (!found) {
+    found = Promise.all([view<string>(sac, 'symbol'), view<number>(sac, 'decimals')]).then(([code, decimals]) => ({
+      sac,
+      code,
+      decimals,
+    }));
+    found.catch(() => assets.delete(sac));
+    assets.set(sac, found);
+  }
+  return found;
+}
 let sharePromise: Promise<Share> | null = null;
 
 /** The test share is discovered from the test fund, so only two contract ids are configured. */
 export function getShare(): Promise<Share> {
   sharePromise ??= (async () => {
     const sac = await view<string>(ids().testFund, 'share');
-    const [name, grant] = await Promise.all([view<string>(sac, 'name'), view<bigint>(ids().testFund, 'grant')]);
-    const [code, issuer] = name.split(':');
-    return { sac, code, issuer, grant };
+    const [asset, name, grant] = await Promise.all([
+      getAsset(sac),
+      view<string>(sac, 'name'),
+      view<bigint>(ids().testFund, 'grant'),
+    ]);
+    return { ...asset, issuer: name.split(':')[1], grant };
   })().catch((e) => {
     sharePromise = null;
     throw e;

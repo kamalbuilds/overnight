@@ -48,7 +48,7 @@ export function App() {
         {route === 'try' ? <TryIt /> : route === 'desk' ? <Desk /> : <Home />}
       </main>
       <footer>
-        <span>Test assets only. The share used here is a test share, not BENJI. USDC is Circle's testnet USDC.</span>
+        <span>Test assets only. The share used here is a test share. USDC is Circle's testnet USDC.</span>
         {DEPLOYMENT && (
           <span className="links">
             <a href={`${EXPLORER}/contract/${DEPLOYMENT.desk}`} target="_blank" rel="noreferrer">

@@ -1,23 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BENJI, HORIZON_MAINNET } from '../config.ts';
+import { Networks, rpc } from '@stellar/stellar-sdk';
+import { MAINNET_RPC, SPIKO_API, SPIKO_TOKENS } from '../config.ts';
+import { view } from '../lib/chain.ts';
+import { short } from '../lib/format.ts';
 import { Failure, useLoad } from '../ui.tsx';
-
-const QUERY = `${HORIZON_MAINNET}/assets?asset_code=${BENJI.code}&asset_issuer=${BENJI.issuer}`;
-
-type Facts = { supply: string; holders: number; contracts: number; held: string; readAt: Date };
-
-async function readBenji(): Promise<Facts> {
-  const res = await fetch(QUERY, { signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`status code ${res.status}`);
-  const r = (await res.json())._embedded.records[0];
-  return {
-    supply: Math.round(Number(r.balances.authorized)).toLocaleString('en-US'),
-    holders: r.accounts.authorized,
-    contracts: r.num_contracts,
-    held: Math.round(Number(r.contracts_amount)).toLocaleString('en-US'),
-    readAt: new Date(),
-  };
-}
 
 const PHASES = [
   {
@@ -93,43 +79,71 @@ function Flow() {
   );
 }
 
-function Benji() {
-  const { data, error, loading, reload } = useLoad(readBenji, []);
+const mainnet = { server: new rpc.Server(MAINNET_RPC), passphrase: Networks.PUBLIC as string };
+
+/** Token supply, decimals and symbol, straight from each token on Stellar mainnet. */
+async function readSpiko() {
+  const funds = await Promise.all(
+    SPIKO_TOKENS.map(async (token) => {
+      const [raw, decimals, symbol] = await Promise.all([
+        view<bigint>(token, 'total_supply', [], mainnet),
+        view<number>(token, 'decimals', [], mainnet),
+        view<string>(token, 'symbol', [], mainnet),
+      ]);
+      return { token, symbol, supply: (raw / 10n ** BigInt(decimals)).toLocaleString('en-US') };
+    }),
+  );
+  return { funds, readAt: new Date() };
+}
+
+function Shares() {
+  const { data, error, loading, reload } = useLoad(readSpiko, []);
   return (
-    <section className="panel" aria-labelledby="benji-h">
-      <h2 id="benji-h">BENJI on Stellar mainnet, read by your browser now</h2>
+    <section className="panel" aria-labelledby="shares-h">
+      <h2 id="shares-h">Fund shares that live in approved wallets</h2>
+      <p>
+        A permissioned fund share can only sit in a wallet its issuer has approved. A lending pool needs that approval
+        for itself before it can take one share. A repo does not: title passes from one approved holder to another.
+      </p>
+      <p>
+        Spiko’s money market funds are the first target. Spiko documents that investors can allowlist a wallet they hold
+        themselves, and that{' '}
+        <a href="https://docs.spiko.io/documentation/tokenization/transfers" target="_blank" rel="noreferrer">
+          shares move between allowlisted wallets
+        </a>
+        . This app runs on testnet with a test share.
+      </p>
+      <p className="label">Shares issued on Stellar mainnet, read by your browser</p>
       <dl className="metrics">
-        <div>
-          <dt>Shares held by approved accounts</dt>
-          <dd>{data?.supply ?? '…'}</dd>
-        </div>
-        <div>
-          <dt>Authorized accounts</dt>
-          <dd>{data?.holders.toLocaleString('en-US') ?? '…'}</dd>
-        </div>
-        <div>
-          <dt>Contracts holding it</dt>
-          <dd>{data?.contracts ?? '…'}</dd>
-        </div>
-        <div>
-          <dt>Shares held in contracts</dt>
-          <dd>{data?.held ?? '…'}</dd>
-        </div>
+        {SPIKO_TOKENS.map((token, i) => {
+          const f = data?.funds[i];
+          return (
+            <div key={token}>
+              <dt>{f?.symbol ?? 'Spiko fund'}</dt>
+              <dd>{f?.supply ?? '…'}</dd>
+              <a
+                className="mono"
+                href={`https://stellar.expert/explorer/public/contract/${token}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                token {short(token)}
+              </a>
+            </div>
+          );
+        })}
       </dl>
       <Failure error={error} />
       <p className="muted">
-        {data ? `Read ${data.readAt.toLocaleString()} from Horizon. ` : loading ? 'Reading Horizon. ' : ''}
-        <a href={QUERY} target="_blank" rel="noreferrer">
-          Raw query
-        </a>{' '}
+        {data ? `Read ${data.readAt.toLocaleString()}. ` : loading ? 'Reading mainnet. ' : ''}
+        Token addresses as listed in{' '}
+        <a href={SPIKO_API} target="_blank" rel="noreferrer">
+          Spiko’s public API
+        </a>
+        .{' '}
         <button className="link" onClick={() => void reload()} disabled={loading}>
           Read again
         </button>
-      </p>
-      <p>
-        Franklin Templeton, the issuer, approves each holder and can revoke or claw back. A lending pool needs that
-        approval for itself before it can take a single share. Overnight needs no approval, because title passes from
-        one approved holder to another and the contract never holds a share.
       </p>
     </section>
   );
@@ -154,7 +168,7 @@ export function Home() {
         </p>
       </div>
       <Flow />
-      <Benji />
+      <Shares />
       <section className="panel" aria-labelledby="rules-h">
         <h2 id="rules-h">What happens when something goes wrong</h2>
         <dl className="rules">

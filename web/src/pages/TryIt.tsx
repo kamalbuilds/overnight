@@ -14,7 +14,7 @@ import {
   type Signer,
 } from '../lib/chain.ts';
 import * as desk from '../lib/desk.ts';
-import { UNIT, bondFor, cashFor, fmt, pct, plain } from '../lib/format.ts';
+import { UNIT, bondFor, cashFor, contractPrice, fmt, pct, plain } from '../lib/format.ts';
 import { Account, Failure, Moves, TxLink, toError, useLoad, type Move } from '../ui.tsx';
 
 const ROLES = ['seller', 'lenderA', 'lenderB', 'supplier'] as const;
@@ -29,7 +29,9 @@ const NAMES: Record<Role, string> = {
 type Done = { hashes: string[]; result: string };
 type Saved = { keys: Record<Role, string>; done: Done[]; ids: Record<string, string> };
 
-const PRICE = UNIT;
+/** one test USDC per whole share */
+const PRICE_PER_SHARE = UNIT;
+const priceOf = (share: desk.Share) => contractPrice(PRICE_PER_SHARE, share.decimals);
 const RATE = 500;
 const BOND = 500;
 const STORE = 'overnight.try.v1';
@@ -65,7 +67,7 @@ type Step = {
 };
 
 const usdc = (v: bigint) => `${fmt(v)} test USDC`;
-const shares = (c: Ctx, v: bigint) => `${fmt(v)} ${c.share.code} (test share)`;
+const shares = (c: Ctx, v: bigint) => `${fmt(v, c.share.decimals)} ${c.share.code} (test share)`;
 const bal = async (token: string, who: string) => (await balance(token, who)) ?? 0n;
 
 /** Buys from the testnet DEX only what the account is short of. */
@@ -93,7 +95,7 @@ function offerStep(role: 'lenderA' | 'lenderB', lots: bigint, key: string): Step
     action: `Sign as ${NAMES[role]}`,
     preview: async (c) => {
       const units = c.lot * lots;
-      const cash = cashFor(units, PRICE);
+      const cash = cashFor(units, priceOf(c.share));
       return [
         { kind: 'cash', what: usdc(cash), from: NAMES[role], to: 'contract' },
         { kind: 'cash', what: `${usdc(bondFor(cash, BOND))} bond`, from: NAMES[role], to: 'contract' },
@@ -109,7 +111,7 @@ function offerStep(role: 'lenderA' | 'lenderB', lots: bigint, key: string): Step
         c.who[role],
         {
           asset: c.share.sac,
-          price: PRICE,
+          price: priceOf(c.share),
           rate_bps: RATE,
           term_secs: 3600,
           grace_secs: 3600,
@@ -137,7 +139,7 @@ function sellStep(title: string, to: 'supplier' | 'seller', repoKey: string): St
     signer: NAMES.seller,
     action: 'Sign as you',
     preview: async (c) => {
-      const cash = cashFor(c.lot, PRICE);
+      const cash = cashFor(c.lot, priceOf(c.share));
       return [
         { kind: 'share', what: shares(c, c.lot), from: NAMES.seller, to: 'Lender A' },
         { kind: 'cash', what: usdc(cash), from: 'contract', to: NAMES[to] },
@@ -198,7 +200,7 @@ const STEPS: Step[] = [
     signer: 'Lender A and Lender B',
     action: 'Sign both purchases',
     preview: async (c) => {
-      const lot = cashFor(c.lot, PRICE);
+      const lot = cashFor(c.lot, priceOf(c.share));
       const one = lot + bondFor(lot, BOND);
       return [
         ...(await dexMove(c.who.lenderA, 'Lender A', one * 2n)),
@@ -206,7 +208,7 @@ const STEPS: Step[] = [
       ];
     },
     run: async (c, p, sent) => {
-      const lot = cashFor(c.lot, PRICE);
+      const lot = cashFor(c.lot, priceOf(c.share));
       const one = lot + bondFor(lot, BOND);
       await topUp(c.who.lenderA, one * 2n, p, sent);
       await topUp(c.who.lenderB, one, p, sent);
@@ -266,7 +268,7 @@ const STEPS: Step[] = [
     preview: async (c) => {
       const repo = await desk.getRepo(BigInt(c.ids.repo2));
       const owed = await desk.getOwed(repo.id);
-      const gap = owed - cashFor(repo.units, PRICE);
+      const gap = owed - cashFor(repo.units, priceOf(c.share));
       return [
         { kind: 'share', what: shares(c, repo.units), from: 'Lender A', to: 'Lender B' },
         { kind: 'cash', what: `${usdc(owed)} plus Lender A's bond, credited to Lender A`, from: 'contract', to: 'Lender A' },
@@ -278,7 +280,7 @@ const STEPS: Step[] = [
     run: async (c, p, sent) => {
       const repo = await desk.getRepo(BigInt(c.ids.repo2));
       const owed = await desk.getOwed(repo.id);
-      const gap = desk.maxPay(owed, repo) - cashFor(repo.units, PRICE);
+      const gap = desk.maxPay(owed, repo) - cashFor(repo.units, priceOf(c.share));
       const r = await desk.roll(c.who.seller, repo.id, BigInt(c.ids.offerB), gap > 0n ? gap : 0n, p);
       c.ids.repo3 = String(r.value);
       sent(r.hash);
@@ -378,7 +380,7 @@ function Ledger({ who, share, version }: { who: Record<Role, Signer>; share: des
                 <Account id={r.id} />
               </th>
               <td className="num">{r.cash === null ? <span className="muted">none</span> : fmt(r.cash)}</td>
-              <td className="num">{r.units === null ? <span className="muted">none</span> : fmt(r.units)}</td>
+              <td className="num">{r.units === null ? <span className="muted">none</span> : fmt(r.units, share.decimals)}</td>
             </tr>
           ))}
         </tbody>
@@ -436,7 +438,8 @@ export function TryIt() {
     );
 
   const s = share.data;
-  const lot = s.grant < 500n * UNIT ? s.grant : 500n * UNIT;
+  const five = 500n * 10n ** BigInt(s.decimals);
+  const lot = s.grant < five ? s.grant : five;
   const ctx: Ctx = { who, share: s, lot, ids: { ...run.ids } };
 
   async function go(step: Step) {
