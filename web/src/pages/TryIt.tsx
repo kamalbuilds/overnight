@@ -14,13 +14,14 @@ import {
   type Signer,
 } from '../lib/chain.ts';
 import * as desk from '../lib/desk.ts';
+import { UserError, explain } from '../lib/errors.ts';
 import { UNIT, bondFor, cashFor, contractPrice, fmt, pct, plain } from '../lib/format.ts';
 import { Account, Failure, Moves, TxLink, toError, useLoad, type Move } from '../ui.tsx';
 
-const ROLES = ['seller', 'lenderA', 'lenderB', 'supplier'] as const;
-type Role = (typeof ROLES)[number];
+type Role = 'seller' | 'lender' | 'lenderA' | 'lenderB' | 'supplier';
 const NAMES: Record<Role, string> = {
   seller: 'You (seller)',
+  lender: 'Lender (also you)',
   lenderA: 'Lender A',
   lenderB: 'Lender B',
   supplier: 'Your supplier',
@@ -34,20 +35,20 @@ const PRICE_PER_SHARE = UNIT;
 const priceOf = (share: desk.Share) => contractPrice(PRICE_PER_SHARE, share.decimals);
 const RATE = 500;
 const BOND = 500;
-const STORE = 'overnight.try.v1';
+const PICKED = 'overnight.try.run';
 
-function fresh(): Saved {
-  const keys = Object.fromEntries(ROLES.map((r) => [r, Keypair.random().secret()])) as Record<Role, string>;
+function fresh(roles: readonly Role[]): Saved {
+  const keys = Object.fromEntries(roles.map((r) => [r, Keypair.random().secret()])) as Record<Role, string>;
   return { keys, done: [], ids: {} };
 }
-function restore(): Saved {
+function restore(store: string, roles: readonly Role[]): Saved {
   try {
-    const s = JSON.parse(sessionStorage.getItem(STORE) ?? '') as Saved;
+    const s = JSON.parse(sessionStorage.getItem(store) ?? '') as Saved;
     if (s.keys?.seller) return s;
   } catch {
     /* no saved run in this tab */
   }
-  return fresh();
+  return fresh(roles);
 }
 
 type Ctx = {
@@ -159,16 +160,18 @@ function sellStep(title: string, to: 'supplier' | 'seller', repoKey: string): St
   };
 }
 
-const STEPS: Step[] = [
+const CLASSIC_ROLES = ['seller', 'lenderA', 'lenderB', 'supplier'] as const;
+
+const CLASSIC_STEPS: Step[] = [
   {
     title: 'Create four testnet accounts',
     why: 'Throwaway keys made in this tab. They never leave it and hold nothing of value.',
     signer: 'no signature',
     action: 'Create and fund',
     preview: async () =>
-      ROLES.map((r) => ({ kind: 'xlm' as const, what: '10,000 test XLM', from: 'friendbot faucet', to: NAMES[r] })),
+      CLASSIC_ROLES.map((r) => ({ kind: 'xlm' as const, what: '10,000 test XLM', from: 'friendbot faucet', to: NAMES[r] })),
     run: async (c, _p, sent) => {
-      for (const r of ROLES) sent(await friendbot(c.who[r].address));
+      for (const r of CLASSIC_ROLES) sent(await friendbot(c.who[r].address));
       return 'Four accounts funded.';
     },
   },
@@ -187,7 +190,7 @@ const STEPS: Step[] = [
       })),
     ],
     run: async (c, p, sent) => {
-      for (const r of ROLES) {
+      for (const r of CLASSIC_ROLES) {
         const s = c.who[r];
         if ((await balance(USDC.sac, s.address)) === null) sent((await trust(s, USDC.code, USDC.issuer, p)).hash);
         if (r === 'supplier') continue;
@@ -345,13 +348,248 @@ const STEPS: Step[] = [
   },
 ];
 
-function Ledger({ who, share, version }: { who: Record<Role, Signer>; share: desk.Share; version: number }) {
+const SPIKO_ROLES = ['seller', 'lender'] as const;
+const SPIKO_BOND = 200;
+const DELIVERY_SECS = 3600;
+
+const spikoShares = (c: Ctx, v: bigint) => `${fmt(v, c.share.decimals)} ${c.share.code} (test token)`;
+const when = (secs: number) => new Date(secs * 1000).toLocaleString();
+
+const SPIKO_STEPS: Step[] = [
+  {
+    title: 'Create two testnet accounts',
+    why: 'Throwaway keys made in this tab, one to sell and one to lend. They hold nothing of value.',
+    signer: 'no signature',
+    action: 'Create and fund',
+    preview: async () =>
+      SPIKO_ROLES.map((r) => ({ kind: 'xlm' as const, what: '10,000 test XLM', from: 'friendbot faucet', to: NAMES[r] })),
+    run: async (c, _p, sent) => {
+      for (const r of SPIKO_ROLES) sent(await friendbot(c.who[r].address));
+      return 'Two accounts funded.';
+    },
+  },
+  {
+    title: 'Claim the fund token',
+    why: 'This token moves only between allowlisted accounts. The faucet allowlists whoever signs for themself and mints them shares, once.',
+    signer: 'both accounts, each for itself',
+    action: 'Sign both claims',
+    preview: async (c) =>
+      SPIKO_ROLES.map((r) => ({
+        kind: 'share' as const,
+        what: `allowlisting and ${spikoShares(c, c.share.grant)}`,
+        from: 'faucet',
+        to: NAMES[r],
+      })),
+    run: async (c, p, sent) => {
+      for (const r of SPIKO_ROLES)
+        if (!(await desk.hasClaimed(c.who[r].address))) sent((await desk.claim(c.who[r], p)).hash);
+      return 'Both accounts are allowlisted and hold shares.';
+    },
+  },
+  {
+    title: 'Get test USDC',
+    why: 'Circle testnet USDC, bought with test XLM on the testnet exchange. The lender needs the cash and the bond, you need a little for the interest.',
+    signer: 'both accounts',
+    action: 'Sign the setup transactions',
+    preview: async (c) => {
+      const cash = cashFor(c.lot, priceOf(c.share));
+      return [
+        { kind: 'flag', what: 'Trustlines for USDC on both accounts' },
+        ...(await dexMove(c.who.lender, NAMES.lender, cash + bondFor(cash, SPIKO_BOND))),
+        ...(await dexMove(c.who.seller, NAMES.seller, UNIT)),
+      ];
+    },
+    run: async (c, p, sent) => {
+      for (const r of SPIKO_ROLES) {
+        const s = c.who[r];
+        if ((await balance(USDC.sac, s.address)) === null) sent((await trust(s, USDC.code, USDC.issuer, p)).hash);
+      }
+      const cash = cashFor(c.lot, priceOf(c.share));
+      await topUp(c.who.lender, cash + bondFor(cash, SPIKO_BOND), p, sent);
+      await topUp(c.who.seller, UNIT, p, sent);
+      return 'Both accounts hold USDC.';
+    },
+  },
+  {
+    title: 'Lender posts an offer',
+    why: 'The token has no allowance, so the lender gives none. They lock the cash and a bond, and promise to sign the shares back themselves.',
+    signer: NAMES.lender,
+    action: 'Sign as the lender',
+    preview: async (c) => {
+      const cash = cashFor(c.lot, priceOf(c.share));
+      return [
+        { kind: 'cash', what: usdc(cash), from: NAMES.lender, to: 'contract' },
+        { kind: 'cash', what: `${usdc(bondFor(cash, SPIKO_BOND))} bond`, from: NAMES.lender, to: 'contract' },
+        {
+          kind: 'flag',
+          what: `Terms: 1.00 USDC per share, ${pct(RATE)} a year (actual/360), 1 hour term, 1 hour grace, ${pct(SPIKO_BOND)} bond, return signed within 1 hour, offer valid 24 hours`,
+        },
+      ];
+    },
+    run: async (c, p, sent) => {
+      const r = await desk.postSignedOffer(
+        c.who.lender,
+        {
+          asset: c.share.sac,
+          price: priceOf(c.share),
+          rate_bps: RATE,
+          term_secs: 3600,
+          grace_secs: 3600,
+          bond_bps: SPIKO_BOND,
+          min_units: c.lot,
+          units: c.lot,
+          life_secs: 86_400,
+        },
+        DELIVERY_SECS,
+        p,
+      );
+      c.ids.offer = String(r.value);
+      sent(r.hash);
+      return `Offer #${String(r.value)} is live.`;
+    },
+  },
+  {
+    title: 'Sell your shares for USDC',
+    why: 'Your shares go straight to the lender and the cash comes to you. The contract never holds a share.',
+    signer: NAMES.seller,
+    action: 'Sign as you',
+    preview: async (c) => {
+      const cash = cashFor(c.lot, priceOf(c.share));
+      return [
+        { kind: 'share', what: spikoShares(c, c.lot), from: NAMES.seller, to: NAMES.lender },
+        { kind: 'cash', what: usdc(cash), from: 'contract', to: NAMES.seller },
+        {
+          kind: 'flag',
+          what: `If the lender does not return your shares you end with ${usdc(desk.failedValue(PRICE_PER_SHARE, SPIKO_BOND))} per share`,
+        },
+      ];
+    },
+    run: async (c, p, sent) => {
+      const r = await desk.sell(c.who.seller, BigInt(c.ids.offer), c.lot, c.who.seller.address, p);
+      c.ids.repo = String(r.value);
+      sent(r.hash);
+      return `Repo #${String(r.value)} is open.`;
+    },
+  },
+  {
+    title: 'Ask for your shares back',
+    why: 'You pay what is owed into the contract and interest stops. You may ask early, but the lender owes delivery only from maturity, plus their signing window.',
+    signer: NAMES.seller,
+    action: 'Sign as you',
+    preview: async (c) => {
+      const repo = await desk.getRepo(BigInt(c.ids.repo));
+      const owed = await desk.getOwed(repo.id);
+      const due = Math.max(Date.now() / 1000, Number(repo.matures_at)) + Number(repo.delivery_secs);
+      return [
+        { kind: 'cash', what: `${usdc(owed)} (ceiling ${usdc(desk.maxPay(owed, repo))})`, from: NAMES.seller, to: 'contract, held until delivery' },
+        { kind: 'flag', what: `The lender has until ${when(due)} to deliver. After that you can claim the cash back plus the bond.` },
+      ];
+    },
+    run: async (c, p, sent) => {
+      const repo = await desk.getRepo(BigInt(c.ids.repo));
+      sent((await desk.requestReturn(c.who.seller, repo.id, desk.maxPay(await desk.getOwed(repo.id), repo), p)).hash);
+      return 'Return requested. The desk holds your payment.';
+    },
+  },
+  {
+    title: 'Lender delivers the shares',
+    why: 'In this run you are also the lender, so you can deliver at once. Another lender has until the delivery time, which is never before maturity.',
+    signer: NAMES.lender,
+    action: 'Sign as the lender',
+    preview: async (c) => {
+      const repo = await desk.getRepo(BigInt(c.ids.repo));
+      return [
+        { kind: 'share', what: spikoShares(c, repo.units), from: NAMES.lender, to: NAMES.seller },
+        { kind: 'cash', what: `${usdc(repo.owed + repo.bond)}, credited to the lender`, from: 'contract' },
+      ];
+    },
+    run: async (c, p, sent) => {
+      const repo = await desk.getRepo(BigInt(c.ids.repo));
+      sent((await desk.deliver(c.who.lender, repo.id, p)).hash);
+      return `Shares are back. Repo #${repo.id} is closed.`;
+    },
+  },
+  {
+    title: 'Lender collects',
+    why: 'Lender proceeds wait in the contract until the lender asks for them.',
+    signer: NAMES.lender,
+    action: 'Sign as the lender',
+    preview: async (c) => [
+      { kind: 'cash', what: usdc(await desk.getCredit(c.who.lender.address)), from: 'contract', to: NAMES.lender },
+    ],
+    run: async (c, p, sent) => {
+      sent((await desk.withdraw(c.who.lender, p)).hash);
+      return 'The lender has the cash, the interest and the bond.';
+    },
+  },
+  {
+    title: 'Watch the faucet refuse',
+    why: 'Two claims that must fail: one for the desk contract, so it can never hold shares, and a second one for your account.',
+    signer: 'no signature',
+    action: 'Try both claims',
+    preview: async () => [
+      { kind: 'flag', what: 'Both claims run as a simulation on testnet. The faucet refuses, so no transaction is sent and nothing moves.' },
+    ],
+    run: async (c) => {
+      const asDesk = await desk.claimRefusal(DEPLOYMENT!.desk);
+      const again = await desk.claimRefusal(c.who.seller.address);
+      if (asDesk !== 302 || again !== 301)
+        throw new UserError(`The faucet did not refuse as expected (desk: ${asDesk}, second claim: ${again}).`);
+      return [asDesk, again].map((n) => `Refused with error #${n}: ${explain(new Error(`Error(Contract, #${n})`))}`).join(' ');
+    },
+  },
+];
+
+type Kind = 'spiko' | 'classic';
+type RunSpec = {
+  label: string;
+  store: string;
+  roles: readonly Role[];
+  steps: Step[];
+  share: () => Promise<desk.Share>;
+  lot: (share: desk.Share) => bigint;
+  done: string;
+};
+
+async function spikoShare(): Promise<desk.Share> {
+  const [asset, grant] = await Promise.all([desk.getAsset(DEPLOYMENT!.spikoToken), desk.faucetAmount()]);
+  return { ...asset, issuer: '', grant };
+}
+const lotOf = (whole: bigint) => (s: desk.Share) => {
+  const lot = whole * 10n ** BigInt(s.decimals);
+  return s.grant < lot ? s.grant : lot;
+};
+
+const RUNS: Record<Kind, RunSpec> = {
+  spiko: {
+    label: 'Spiko fund token',
+    store: 'overnight.spiko.v1',
+    roles: SPIKO_ROLES,
+    steps: SPIKO_STEPS,
+    share: spikoShare,
+    lot: lotOf(100n),
+    done: 'You sold, asked for your shares, delivered them and collected. The contract held no share at any point.',
+  },
+  classic: {
+    label: 'Classic asset with freeze',
+    store: 'overnight.try.v1',
+    roles: CLASSIC_ROLES,
+    steps: CLASSIC_STEPS,
+    share: () => desk.getShare(),
+    lot: lotOf(500n),
+    done: 'You sold, paid a third party, bought back, rolled, and were paid the bond when the lender failed. The contract held no share at any point.',
+  },
+};
+
+function Ledger({ who, roles, share, version }: { who: Record<Role, Signer>; roles: readonly Role[]; share: desk.Share; version: number }) {
+  // only the classic share has an issuer that can freeze a holder
+  const freezable = !!share.issuer;
   const { data, error, loading, reload } = useLoad(async () => {
     const rows = await Promise.all(
-      ROLES.map(async (r) => {
+      roles.map(async (r) => {
         const a = who[r].address;
         const [cash, units] = await Promise.all([balance(USDC.sac, a), balance(share.sac, a)]);
-        const frozen = units !== null && units > 0n && !(await view<boolean>(share.sac, 'authorized', [addr(a)]));
+        const frozen = freezable && units !== null && units > 0n && !(await view<boolean>(share.sac, 'authorized', [addr(a)]));
         return { name: NAMES[r], id: a, cash, units, frozen };
       }),
     );
@@ -391,7 +629,7 @@ function Ledger({ who, share, version }: { who: Record<Role, Signer>; share: des
       </table>
       {!data && !error && <p className="muted">Reading balances.</p>}
       <p className="muted">
-        {share.code} is a test share issued for this demo.{' '}
+        {share.code} is a test {freezable ? 'share issued for this demo' : 'token with no value'}.{' '}
         <button className="link" onClick={() => void reload()} disabled={loading}>
           Refresh
         </button>
@@ -412,16 +650,9 @@ function Preview({ step, ctx, attempt }: { step: Step; ctx: Ctx; attempt: number
 }
 
 export function TryIt() {
-  const [run, setRun] = useState(restore);
-  const [busy, setBusy] = useState('');
-  const [error, setError] = useState<{ message: string; hash?: string } | null>(null);
-  const [hashes, setHashes] = useState<string[]>([]);
-  const [version, setVersion] = useState(0);
-  const share = useLoad(() => desk.getShare(), []);
-  useEffect(() => sessionStorage.setItem(STORE, JSON.stringify(run)), [run]);
-
-  const who = Object.fromEntries(ROLES.map((r) => [r, keypairSigner(run.keys[r], NAMES[r])])) as Record<Role, Signer>;
-  const at = run.done.length;
+  const [kind, setKind] = useState<Kind>(() => (sessionStorage.getItem(PICKED) === 'classic' ? 'classic' : 'spiko'));
+  const [busy, setBusy] = useState(false);
+  useEffect(() => sessionStorage.setItem(PICKED, kind), [kind]);
 
   if (!DEPLOYMENT)
     return (
@@ -429,6 +660,48 @@ export function TryIt() {
         {LOAD_ERROR}
       </p>
     );
+  return (
+    <>
+      <div className="title">
+        <h1>One repo, start to finish, on testnet</h1>
+        <p>No wallet needed. You play every party with throwaway keys. Test assets only.</p>
+        <p className="actions" role="group" aria-label="Choose a run">
+          {(Object.keys(RUNS) as Kind[]).map((k) => (
+            <button key={k} className={k === kind ? 'btn primary' : 'btn'} aria-pressed={k === kind} onClick={() => setKind(k)} disabled={busy}>
+              {RUNS[k].label}
+            </button>
+          ))}
+        </p>
+        {kind === 'spiko' && (
+          <p>
+            This token is our own testnet deployment of{' '}
+            <a href="https://github.com/spiko-tech/stellar-contracts" target="_blank" rel="noreferrer">
+              Spiko's public source
+            </a>
+            , unmodified. It has no value. Spiko has not reviewed or endorsed this app.{' '}
+            <Account id={DEPLOYMENT.spikoToken} />
+          </p>
+        )}
+      </div>
+      <Runner key={kind} spec={RUNS[kind]} onBusy={setBusy} />
+    </>
+  );
+}
+
+function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void }) {
+  const { steps: STEPS, roles, store } = spec;
+  const [run, setRun] = useState(() => restore(store, roles));
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState<{ message: string; hash?: string } | null>(null);
+  const [hashes, setHashes] = useState<string[]>([]);
+  const [version, setVersion] = useState(0);
+  const share = useLoad(spec.share, []);
+  useEffect(() => sessionStorage.setItem(store, JSON.stringify(run)), [run, store]);
+  useEffect(() => onBusy(!!busy), [busy, onBusy]);
+
+  const who = Object.fromEntries(roles.map((r) => [r, keypairSigner(run.keys[r], NAMES[r])])) as Record<Role, Signer>;
+  const at = run.done.length;
+
   if (!share.data)
     return (
       <div className="panel" aria-busy={share.loading}>
@@ -440,14 +713,13 @@ export function TryIt() {
             </button>
           </>
         ) : (
-          <p className="muted">Reading the test fund on testnet.</p>
+          <p className="muted">Reading the token on testnet.</p>
         )}
       </div>
     );
 
   const s = share.data;
-  const five = 500n * 10n ** BigInt(s.decimals);
-  const lot = s.grant < five ? s.grant : five;
+  const lot = spec.lot(s);
   const ctx: Ctx = { who, share: s, lot, ids: { ...run.ids } };
 
   async function go(step: Step) {
@@ -480,24 +752,20 @@ export function TryIt() {
   }
 
   function startOver() {
-    setRun(fresh());
+    setRun(fresh(roles));
     setError(null);
     setHashes([]);
   }
 
   return (
     <>
-      <div className="title">
-        <h1>One repo, start to finish, on testnet</h1>
+      {at > 0 && (
         <p>
-          No wallet needed. You play every party with throwaway keys. Test assets only.{' '}
-          {at > 0 && (
-            <button className="link" onClick={startOver} disabled={!!busy}>
-              Start over
-            </button>
-          )}
+          <button className="link" onClick={startOver} disabled={!!busy}>
+            Start over
+          </button>
         </p>
-      </div>
+      )}
       <div className="split">
         <ol className="steps">
           {STEPS.map((step, i) => {
@@ -542,10 +810,7 @@ export function TryIt() {
           {at === STEPS.length && (
             <li className="now">
               <h2>Done</h2>
-              <p>
-                You sold, paid a third party, bought back, rolled, and were paid the bond when the lender failed. The
-                contract held no share at any point.
-              </p>
+              <p>{spec.done}</p>
               <p className="actions">
                 <a className="btn primary" href="#/desk">
                   See these trades on the desk
@@ -557,7 +822,7 @@ export function TryIt() {
             </li>
           )}
         </ol>
-        <Ledger who={who} share={s} version={version} />
+        <Ledger who={who} roles={roles} share={s} version={version} />
       </div>
     </>
   );

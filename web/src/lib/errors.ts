@@ -1,4 +1,4 @@
-// desk codes start at 101 and test_fund at 201, so lower codes come from a token
+// desk codes start at 101, test_fund at 201 and spiko_faucet at 301, so lower codes come from a token
 const CONTRACT: Record<number, string> = {
   101: 'No offer with that id.',
   102: 'No repo with that id.',
@@ -37,6 +37,8 @@ const CONTRACT: Record<number, string> = {
   135: 'Keep at least one smallest share unit in your wallet when selling into a signed-delivery offer.',
   201: 'This account already received its test shares.',
   202: 'This account has not been onboarded to the test fund.',
+  301: 'This account already claimed from the faucet. It gives shares once per account.',
+  302: 'The faucet refuses the desk contract, so the desk can never hold these shares.',
 };
 
 export class UserError extends Error {

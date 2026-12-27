@@ -499,6 +499,7 @@ export function Desk() {
               <article key={String(o.id)} className="row">
                 <h3>
                   #{String(o.id)} <span className={`chip ${left > 0 ? 'ok' : 'bad'}`}>{left > 0 ? 'Open' : 'Expired'}</span>
+                  {o.lender === DEPLOYMENT!.maker && <> <span className="chip">Our test offer</span></>}
                 </h3>
                 <dl>
                   <div><dt>Lender</dt><dd>{you(o.lender)}</dd></div>
@@ -516,6 +517,11 @@ export function Desk() {
                   If the lender does not return your shares you end with{' '}
                   <strong>{fmt(desk.failedValue(perShare(o.price, asset(o.asset).decimals), o.bond_bps))} USDC per share</strong>.
                 </p>
+                {o.lender === DEPLOYMENT!.maker && o.delivery === desk.SIGNED && (
+                  <p className="outcome">
+                    The lender signs the return by hand. To see a return now, use <a href="#/try">Try it</a>.
+                  </p>
+                )}
                 {me && (
                   <p className="actions">
                     {o.lender === me.address ? (

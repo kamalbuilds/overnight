@@ -222,5 +222,21 @@ export const closeDefault = (s: Signer, repo: bigint, progress?: Progress) =>
 export const withdraw = (s: Signer, progress?: Progress) =>
   invoke(s, ids().desk, 'withdraw', [addr(s.address)], progress);
 
+export const faucetAmount = () => view<bigint>(ids().spikoFaucet, 'amount');
+export const hasClaimed = (who: string) => view<boolean>(ids().spikoFaucet, 'has_claimed', [addr(who)]);
+export const claim = (s: Signer, progress?: Progress) =>
+  invoke(s, ids().spikoFaucet, 'claim', [addr(s.address)], progress);
+/** Simulates a claim and returns the faucet's refusal code; null if it would be accepted. Nothing is sent. */
+export async function claimRefusal(who: string): Promise<number | null> {
+  try {
+    await view(ids().spikoFaucet, 'claim', [addr(who)]);
+    return null;
+  } catch (e) {
+    const code = /Error\(Contract, #(30\d)\)/.exec(String(e));
+    if (!code) throw e;
+    return Number(code[1]);
+  }
+}
+
 export const testFund = (s: Signer, fn: 'onboard' | 'freeze' | 'unfreeze', progress?: Progress) =>
   invoke(s, ids().testFund, fn, [addr(s.address)], progress);

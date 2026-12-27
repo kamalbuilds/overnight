@@ -24,6 +24,10 @@ export const USDC = {
 export type Deployment = {
   desk: string;
   testFund: string;
+  spikoToken: string;
+  spikoFaucet: string;
+  /** the account behind the standing test offers */
+  maker: string | undefined;
   /** signed-delivery tokens whose holders cannot block themselves and have no cap */
   checkedSigned: string[];
 };
@@ -45,9 +49,13 @@ function read(): Deployment | null {
   const desk = pick('desk');
   const testFund = pick('test_fund', 'testFund');
   const signed = pick('spiko_token', 'spiko', 'signed_share');
-  return desk && testFund ? { desk, testFund, checkedSigned: signed ? [signed] : [] } : null;
+  const faucet = pick('spiko_faucet');
+  const maker = (json.accounts as Record<string, string> | undefined)?.maker;
+  return desk && testFund && signed && faucet
+    ? { desk, testFund, spikoToken: signed, spikoFaucet: faucet, maker, checkedSigned: [signed] }
+    : null;
 }
 
 export const DEPLOYMENT = read();
 export const LOAD_ERROR =
-  'Could not load contract addresses: this build found no desk and test_fund ids in deployments/testnet.json. Build again from a full checkout of the repository.';
+  'Could not load contract addresses: this build found no desk, test_fund, spiko_token and spiko_faucet ids in deployments/testnet.json. Build again from a full checkout of the repository.';

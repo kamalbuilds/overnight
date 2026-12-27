@@ -18,4 +18,10 @@ for route in ["", "try", "desk"]:
     time.sleep(12 if route == "desk" else 6)
     print("== /" + route)
     print(js(CHECK))
+    if route == "try":
+        js("[...document.querySelectorAll('main button')].find(b => b.textContent.trim() === 'Classic asset with freeze').click()")
+        time.sleep(6)
+        print("== /try classic")
+        print(js(CHECK))
+        js("sessionStorage.clear()")
 cdp("Emulation.clearDeviceMetricsOverride")

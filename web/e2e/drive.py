@@ -2,7 +2,7 @@
 
 Run:  BU_NAME=<name> BU_CDP_WS=<ws url> browser-harness -c "$(cat e2e/drive.py)"
 Env:  E2E_URL (default http://localhost:4173), E2E_WIDTH (default 1200),
-      E2E_MODE=pages|try (default pages)
+      E2E_MODE=pages|try (default pages), E2E_RUN=spiko|classic (try mode, default spiko)
 """
 import os, json, time, base64
 
@@ -90,12 +90,17 @@ if MODE == "pages":
 else:
     go("try")
     wait("!!document.querySelector('.steps')")
+    run = os.environ.get("E2E_RUN", "spiko")
+    if run == "classic":
+        click("Classic asset with freeze")
+        wait("!!document.querySelector('.steps')")
+    store = "overnight.spiko.v1" if run == "spiko" else "overnight.try.v1"
     n = 0
     while js("!!document.querySelector('.steps li.now .ticket')"):
         n += 1
         title = js("document.querySelector('.steps li.now h2').textContent")
         wait("!!document.querySelector('.steps li.now .moves')", 60)
-        shot(f"try-{n:02d}-before")
+        shot(f"{run}-{n:02d}-before")
         label = js("document.querySelector('.steps li.now .btn.primary').textContent")
         click(label)
         time.sleep(1)
@@ -105,17 +110,17 @@ else:
         )
         fail = js("document.querySelector('.steps li.now .failure')?.textContent ?? ''")
         if js("document.querySelectorAll('.steps li.done').length") < n:
-            shot(f"try-{n:02d}-failed")
+            shot(f"{run}-{n:02d}-failed")
             raise SystemExit(f"step {title} failed: {fail}")
         print(n, title, "|", js(f"document.querySelectorAll('.steps li.done')[{n - 1}].innerText").replace("\n", " "))
     time.sleep(8)
-    shot("try-done")
-    hashes = js("JSON.parse(sessionStorage.getItem('overnight.try.v1')).done.flatMap(d => d.hashes)")
+    shot(f"{run}-done")
+    hashes = js("JSON.parse(sessionStorage.getItem('" + store + "')).done.flatMap(d => d.hashes)")
     print("HASHES", json.dumps(hashes))
     go("desk")
     wait("!!document.querySelector('.row')", 90)
     time.sleep(3)
-    shot("desk-after")
+    shot(f"desk-after-{run}")
 
 drain()
 cdp("Emulation.clearDeviceMetricsOverride")
