@@ -4,9 +4,10 @@ One line: **sell your fund shares for USDC now, buy the same shares back later a
 
 ## Why this exists (facts, each with its source)
 
-- Franklin Templeton's BENJI (issuer GBHNGLLIE3KWGKCHIKMHJ5HVZHYIK7WTBE4QF5PLAKL4CJGSEU7HZIW5) is AUTH_REQUIRED + REVOCABLE + CLAWBACK. On 2026-12-27 Horizon mainnet showed 1,069,062,581 BENJI, 1,417 authorized accounts and **0 contracts holding any** (`GET horizon.stellar.org/assets?asset_code=BENJI&asset_issuer=...`).
-- A pool or vault that takes such shares into a contract needs the issuer to approve that contract. Without approval the transfer fails: `Error(Contract, #11): balance is deauthorized`.
-- Repo does not need custody. Title passes from one approved holder to another. We tested this on testnet with a share carrying BENJI's flags and a contract the issuer never approved: seller to lender 249c3e53995ab9b15b7546ac5f6bbd484781648e4d39210d1665d82989eb06fe, lender to seller 91d22d4de89a4620efe6c233432ccce4c14245cb10b757821ec9a06ec7b7df56.
+- Permissioned fund shares can only sit in wallets the issuer has approved. A pool or vault that takes them into a contract needs the issuer to approve that contract. Without approval the transfer fails. Shown on testnet for a classic asset with AUTH_REQUIRED: `Error(Contract, #11): balance is deauthorized`.
+- Repo does not need custody. Title passes from one approved holder to another. Tested on testnet with a contract the issuer never approved: seller to lender 249c3e53995ab9b15b7546ac5f6bbd484781648e4d39210d1665d82989eb06fe, back 91d22d4de89a4620efe6c233432ccce4c14245cb10b757821ec9a06ec7b7df56.
+- **Spiko (SAFO, USTBL, EUTBL) is the first target.** Its docs say an investor can allowlist a wallet they hold themselves and that shares move freely between allowlisted wallets (docs.spiko.io/documentation/tokenization/transfers). Its Stellar token (github.com/spiko-tech/stellar-contracts, commit 60b7110) checks WHITELISTED_ROLE on both sides of `transfer` and has **no approve and no transfer_from**.
+- **BENJI is not a target today and we never say it is.** In a sample of 200 mainnet accounts, 109 of 112 authorized holders have their own key at weight 0, so they cannot sign for themselves.
 - On 2026-02-22 a Blend pool lost about $10M because one trade moved an oracle price. Overnight never reads a price. The lender's own bid is the price.
 
 User: a treasury or fund desk that already holds permissioned fund shares and needs USDC outside the fund's redemption window. Counterparty: another approved holder with idle USDC that wants a short, secured return.
@@ -38,11 +39,24 @@ Repo { seller, lender, asset, units, cash, rate_bps, opened_at, matures_at, grac
 - Typed errors, typed events for every state change, persistent storage with TTL extension.
 
 Invariants, to be property tested:
-- I1 cash balance == unfilled offer cash + unfilled offer bonds + open repo bonds + credits.
+- I1 cash balance == unfilled offer cash + unfilled offer bonds + open and returning repo bonds + owed cash held for returning repos + credits.
 - I2 share balance of the contract is 0 after every call.
 - I3 a repo leaves Open exactly once.
 - I4 no sequence of seller actions yields the bond while the lender could deliver.
 - I5 repurchase succeeds for a paying, authorized seller whenever the lender can deliver, whatever state the lender's USDC trustline is in.
+
+## Two ways to return the shares (added 2026-12-27)
+
+An offer carries `delivery`: Allowance or Signed.
+- **Allowance**: for Stellar Asset Contract shares. As described above.
+- **Signed**: for tokens with no allowance, such as Spiko's. post_offer takes no allowance and must not call approve, allowance or authorized.
+  1. `request_return(repo_id, max_pay)` seller auth, until grace_ends_at. Interest stops. The desk holds the owed cash. Status Returning, deliver_by = now + delivery_secs (offer field, 1h..3d).
+  2. `deliver(repo_id)` lender auth, while now <= deliver_by. Shares go lender -> seller under the lender's signature. Lender is credited owed + bond. Status Repurchased.
+  3. `claim_failed(repo_id)` anyone, after deliver_by. The seller is credited the owed cash back plus the bond and keeps the original cash. Status FailedDelivery.
+  A seller who cannot receive must not profit. Decide how deliver proves a seller-side failure, using the lender to lender probe where the token allows it, and write down the remaining case plainly.
+  roll for a Signed repo needs the old lender's signature. If that cannot be done safely, reject roll for Signed repos with a typed error.
+- Prove Signed mode against **Spiko's own token and permission-manager contracts built from their source**, unmodified, on testnet. Check their licence first: if there is none, build from a separate clone outside this repo, commit none of their code, and record the commit and wasm hash.
+- Shares may not have 7 decimals (Spiko uses 5). Price stays "cash units per 10_000_000 raw share units". Clients must read `decimals`.
 
 ## Contract `test_fund` (testnet only)
 
