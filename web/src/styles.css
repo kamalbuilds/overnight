@@ -159,8 +159,7 @@ dialog::backdrop { background: rgb(19 32 41 / 0.6); }
   .bar { gap: 8px; }
   .metrics div:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .bar .chip { margin: 0; }
-  .rules div, .row .actions:empty { display: none; }
-.rows .row { grid-template-columns: minmax(0, 1fr); }
+  .rules div, .rows .row { grid-template-columns: minmax(0, 1fr); }
   .row .actions, .row .outcome { grid-column: 1; }
   .wallet { width: 33%; padding: 6px; }
   .box { left: 28%; width: 44%; }
