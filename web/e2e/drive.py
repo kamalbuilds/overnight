@@ -1,0 +1,124 @@
+"""Drives the built app in a real browser over CDP (browser-harness).
+
+Run:  BU_NAME=<name> BU_CDP_WS=<ws url> browser-harness -c "$(cat e2e/drive.py)"
+Env:  E2E_URL (default http://localhost:4173), E2E_WIDTH (default 1200),
+      E2E_MODE=pages|try (default pages)
+"""
+import os, json, time, base64
+
+URL = os.environ.get("E2E_URL", "http://localhost:4173")
+WIDTH = int(os.environ.get("E2E_WIDTH", "1200"))
+MODE = os.environ.get("E2E_MODE", "pages")
+SHOTS = os.environ.get("E2E_SHOTS", "shots")
+
+errors = []
+
+
+def drain():
+    for e in drain_events():
+        m, p = e.get("method"), e.get("params", {})
+        if m == "Runtime.consoleAPICalled" and p.get("type") in ("error", "assert"):
+            errors.append("console: " + " ".join(str(a.get("value", a.get("description"))) for a in p["args"]))
+        elif m == "Runtime.exceptionThrown":
+            d = p["exceptionDetails"]
+            errors.append("exception: " + d.get("exception", {}).get("description", d.get("text", "")))
+        elif m == "Log.entryAdded" and p["entry"]["level"] == "error":
+            errors.append("log: " + p["entry"]["text"] + " " + p["entry"].get("url", ""))
+
+
+def wait(expr, seconds=60):
+    end = time.time() + seconds
+    while time.time() < end:
+        drain()
+        if js(expr):
+            return
+        time.sleep(0.5)
+    raise SystemExit("timed out waiting for: " + expr + "\n" + js("document.querySelector('main').innerText")[:1500])
+
+
+def shot(name):
+    size = cdp("Page.getLayoutMetrics")["cssContentSize"]
+    data = cdp(
+        "Page.captureScreenshot",
+        captureBeyondViewport=True,
+        clip={"x": 0, "y": 0, "width": WIDTH, "height": size["height"], "scale": 1},
+    )["data"]
+    with open(f"{SHOTS}/{name}-{WIDTH}.png", "wb") as f:
+        f.write(base64.b64decode(data))
+    over = js("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    if over > 0:
+        errors.append(f"layout: {name} scrolls sideways by {over}px at {WIDTH}")
+    print("shot", name, WIDTH)
+
+
+def go(path):
+    js(f"location.hash = '#/{path}'")
+    time.sleep(1)
+
+
+def click(text):
+    ok = js(
+        "(() => { const b = [...document.querySelectorAll('main button')].find(b => !b.disabled && b.textContent.trim() === "
+        + json.dumps(text)
+        + "); if (b) b.click(); return !!b; })()"
+    )
+    if not ok:
+        raise SystemExit("no enabled button: " + text)
+
+
+new_tab("about:blank")
+for domain in ("Runtime", "Log", "Page"):
+    cdp(domain + ".enable")
+drain_events()
+cdp("Emulation.setDeviceMetricsOverride", width=WIDTH, height=900, deviceScaleFactor=1, mobile=WIDTH < 500)
+cdp("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
+cdp("Page.navigate", url=URL + "/")
+wait("!!document.querySelector('h1')")
+
+if MODE == "pages":
+    wait("!document.body.innerText.includes('…') && document.body.innerText.includes('from Horizon')")
+    shot("home")
+    click("2. Sell")
+    time.sleep(2)
+    shot("home-sell")
+    go("try")
+    time.sleep(4)
+    shot("try-start")
+    go("desk")
+    wait("!document.body.innerText.includes('Reading the contract')")
+    shot("desk")
+else:
+    go("try")
+    wait("!!document.querySelector('.steps')")
+    n = 0
+    while js("!!document.querySelector('.steps li.now .ticket')"):
+        n += 1
+        title = js("document.querySelector('.steps li.now h2').textContent")
+        wait("!!document.querySelector('.steps li.now .moves')", 60)
+        shot(f"try-{n:02d}-before")
+        label = js("document.querySelector('.steps li.now .btn.primary').textContent")
+        click(label)
+        time.sleep(1)
+        wait(
+            f"document.querySelectorAll('.steps li.done').length >= {n} || !!document.querySelector('.steps li.now .failure')",
+            240,
+        )
+        fail = js("document.querySelector('.steps li.now .failure')?.textContent ?? ''")
+        if js("document.querySelectorAll('.steps li.done').length") < n:
+            shot(f"try-{n:02d}-failed")
+            raise SystemExit(f"step {title} failed: {fail}")
+        print(n, title, "|", js(f"document.querySelectorAll('.steps li.done')[{n - 1}].innerText").replace("\n", " "))
+    time.sleep(8)
+    shot("try-done")
+    hashes = js("JSON.parse(sessionStorage.getItem('overnight.try.v1')).done.flatMap(d => d.hashes)")
+    print("HASHES", json.dumps(hashes))
+    go("desk")
+    wait("!!document.querySelector('.row')", 90)
+    time.sleep(3)
+    shot("desk-after")
+
+drain()
+cdp("Emulation.clearDeviceMetricsOverride")
+print("ERRORS", len(errors))
+for e in errors:
+    print("  ", e)

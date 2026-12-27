@@ -25,10 +25,11 @@ test('cash, bond and interest match contracts/INTERFACE.md', () => {
 
 test('failures read as what happened', () => {
   const sim = (n: number, extra = '') => new Error(`HostError: Error(Contract, #${n}) ${extra}`);
-  assert.match(explain(sim(15)), /expired/);
+  assert.match(explain(sim(115)), /expired/);
   assert.match(explain(sim(11, '"balance is deauthorized"')), /frozen/);
   assert.match(explain(sim(10, 'resulting balance is not within the allowed range')), /Not enough balance/);
-  assert.match(explain(sim(1), 'test_fund'), /already received/);
+  assert.match(explain(sim(201)), /already received/);
+  assert.match(explain(sim(11)), /#11/);
   assert.match(explain(new Error('User rejected the request')), /rejected the signature/);
   assert.match(explain({ code: -1, message: 'The user closed the modal.' }), /rejected the signature/);
   assert.match(explain(new Error('Request timed out')), /did not answer/);

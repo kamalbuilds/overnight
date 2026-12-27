@@ -89,14 +89,14 @@ footer { max-width: 1152px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
 .p0 .shares { left: 16.5%; top: 88px; }
 .p0 .usdc { left: 42%; top: 160px; animation-name: offer; }
 .p1 .shares { left: 83.5%; top: 88px; animation-name: sell-shares; }
-.p1 .usdc { left: 16.5%; top: 52px; animation-name: sell-cash; }
+.p1 .usdc { left: 16.5%; top: 88px; animation-name: sell-cash; }
 .p2 .shares { left: 16.5%; top: 88px; animation-name: back-shares; }
 .p2 .usdc { left: 42%; top: 160px; animation-name: back-cash; }
 @keyframes offer { from { left: 83.5%; top: 52px; } }
 @keyframes sell-shares { from { left: 16.5%; top: 88px; } 30% { top: 48px; } 70% { top: 48px; } }
 @keyframes sell-cash { from { left: 42%; top: 160px; } }
 @keyframes back-shares { from { left: 83.5%; top: 88px; } 30% { top: 48px; } 70% { top: 48px; } }
-@keyframes back-cash { from { left: 16.5%; top: 52px; } }
+@keyframes back-cash { from { left: 16.5%; top: 88px; } }
 .phases { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 8px; }
 .phase-text { min-height: 3em; max-width: 760px; }
 
@@ -150,6 +150,7 @@ dialog::backdrop { background: rgb(19 32 41 / 0.6); }
 }
 @media (max-width: 520px) {
   h1 { font-size: 22px; }
+  .metrics dd { font-size: 16px; }
   .bar { gap: 8px; }
   .bar .chip { margin: 0; }
   .rules div, .rows .row { grid-template-columns: minmax(0, 1fr); }

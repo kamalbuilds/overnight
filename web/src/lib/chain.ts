@@ -12,7 +12,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { FRIENDBOT, HORIZON_TESTNET, PASSPHRASE, RPC_URL } from '../config.ts';
-import { UserError, explain, type Target } from './errors.ts';
+import { UserError, explain } from './errors.ts';
 
 export const server = new rpc.Server(RPC_URL);
 
@@ -75,7 +75,6 @@ async function submit(
   signer: Signer,
   op: xdr.Operation,
   soroban: boolean,
-  target: Target,
   progress?: Progress,
 ): Promise<Sent> {
   let hash: string | undefined;
@@ -109,7 +108,7 @@ async function submit(
       err.hash ??= hash;
       throw err;
     }
-    throw new UserError(explain(err, target), hash);
+    throw new UserError(explain(err), hash);
   }
 }
 
@@ -142,14 +141,13 @@ export function invoke(
   contract: string,
   fn: string,
   args: xdr.ScVal[],
-  target: Target,
   progress?: Progress,
 ) {
-  return submit(signer, new Contract(contract).call(fn, ...args), true, target, progress);
+  return submit(signer, new Contract(contract).call(fn, ...args), true, progress);
 }
 
 export function trust(signer: Signer, code: string, issuer: string, progress?: Progress) {
-  return submit(signer, Operation.changeTrust({ asset: new Asset(code, issuer) }), false, 'classic', progress);
+  return submit(signer, Operation.changeTrust({ asset: new Asset(code, issuer) }), false, progress);
 }
 
 /** XLM needed on the testnet DEX to receive `amount` of an asset, with the route. */
@@ -182,7 +180,7 @@ export async function buyWithXlm(signer: Signer, code: string, issuer: string, a
     destAmount: amount,
     path: q.path,
   });
-  return submit(signer, op, false, 'classic', progress);
+  return submit(signer, op, false, progress);
 }
 
 export async function accountExists(address: string): Promise<boolean> {

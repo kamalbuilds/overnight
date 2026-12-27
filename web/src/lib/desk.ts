@@ -107,27 +107,26 @@ export const postOffer = (s: Signer, t: OfferTerms, progress?: Progress) =>
       i128(t.units),
       u64(Math.floor(Date.now() / 1000) + t.life_secs),
     ],
-    'desk',
     progress,
   );
 
 export const cancelOffer = (s: Signer, id: bigint, progress?: Progress) =>
-  invoke(s, ids().desk, 'cancel_offer', [u64(id)], 'desk', progress);
+  invoke(s, ids().desk, 'cancel_offer', [u64(id)], progress);
 
 export const sell = (s: Signer, offer: bigint, units: bigint, payTo: string, progress?: Progress) =>
-  invoke(s, ids().desk, 'sell', [addr(s.address), u64(offer), i128(units), addr(payTo)], 'desk', progress);
+  invoke(s, ids().desk, 'sell', [addr(s.address), u64(offer), i128(units), addr(payTo)], progress);
 
 export const repurchase = (s: Signer, repo: bigint, max: bigint, progress?: Progress) =>
-  invoke(s, ids().desk, 'repurchase', [u64(repo), i128(max)], 'desk', progress);
+  invoke(s, ids().desk, 'repurchase', [u64(repo), i128(max)], progress);
 
 export const roll = (s: Signer, repo: bigint, offer: bigint, max: bigint, progress?: Progress) =>
-  invoke(s, ids().desk, 'roll', [u64(repo), u64(offer), i128(max)], 'desk', progress);
+  invoke(s, ids().desk, 'roll', [u64(repo), u64(offer), i128(max)], progress);
 
 export const closeDefault = (s: Signer, repo: bigint, progress?: Progress) =>
-  invoke(s, ids().desk, 'close_default', [u64(repo)], 'desk', progress);
+  invoke(s, ids().desk, 'close_default', [u64(repo)], progress);
 
 export const withdraw = (s: Signer, progress?: Progress) =>
-  invoke(s, ids().desk, 'withdraw', [addr(s.address)], 'desk', progress);
+  invoke(s, ids().desk, 'withdraw', [addr(s.address)], progress);
 
 export const testFund = (s: Signer, fn: 'onboard' | 'freeze' | 'unfreeze', progress?: Progress) =>
-  invoke(s, ids().testFund, fn, [addr(s.address)], 'test_fund', progress);
+  invoke(s, ids().testFund, fn, [addr(s.address)], progress);
