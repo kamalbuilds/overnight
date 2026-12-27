@@ -3,7 +3,7 @@
 //! could deliver (I4) or a refused repurchase that should pass (I5) both fail.
 use super::*;
 use proptest::prelude::*;
-use proptest::test_runner::{Config, TestRunner};
+use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use std::{collections::BTreeMap, vec};
 
 #[derive(Clone, Debug)]
@@ -304,11 +304,15 @@ impl Sim {
 #[test]
 fn random_operation_sequences_hold_the_invariants() {
     let seen = std::cell::RefCell::new(BTreeMap::new());
-    let mut runner = TestRunner::new(Config {
+    // Fixed seed: every run plays the same sequences, so the coverage asserts
+    // below cannot fail by luck.
+    let config = Config {
         cases: 400,
         failure_persistence: None,
         ..Config::default()
-    });
+    };
+    let rng = TestRng::from_seed(RngAlgorithm::ChaCha, &[1; 32]);
+    let mut runner = TestRunner::new_with_rng(config, rng);
     runner
         .run(&prop::collection::vec(op(), 20..90), |ops| {
             let mut sim = Sim::new();

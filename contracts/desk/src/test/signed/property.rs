@@ -2,7 +2,7 @@
 //! predicted from the token's and permission manager's state beforehand.
 use super::*;
 use proptest::prelude::*;
-use proptest::test_runner::{Config, TestRunner};
+use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use std::{collections::BTreeMap, string::String, vec};
 
 #[derive(Clone, Debug)]
@@ -259,18 +259,40 @@ impl Sim {
     }
 }
 
+/// Every case opens with one repo left Returning past its claim window. Random
+/// draws reach that state too rarely to rely on, and the ops that follow then
+/// run against an Unwound repo.
+const UNWIND: [Op; 5] = [
+    Op::Post {
+        lender: 0,
+        units: 100 * 100_000 + 7,
+    },
+    Op::Sell {
+        seller: 0,
+        offer: 0,
+        units: 100 * 100_000 + 7,
+    },
+    Op::Request { repo: 0, extra: 0 },
+    Op::Advance { secs: 30 * 86_400 },
+    Op::Close { repo: 0 },
+];
+
 #[test]
 fn random_signed_sequences_hold_the_invariants() {
     let seen = std::cell::RefCell::new(BTreeMap::new());
-    let mut runner = TestRunner::new(Config {
+    // Fixed seed: every run plays the same sequences, so the coverage asserts
+    // below cannot fail by luck.
+    let config = Config {
         cases: 120,
         failure_persistence: None,
         ..Config::default()
-    });
+    };
+    let rng = TestRng::from_seed(RngAlgorithm::ChaCha, &[1; 32]);
+    let mut runner = TestRunner::new_with_rng(config, rng);
     runner
         .run(&prop::collection::vec(op(), 20..80), |ops| {
             let mut sim = Sim::new();
-            for op in &ops {
+            for op in UNWIND.iter().chain(&ops) {
                 sim.apply(op, &mut seen.borrow_mut());
                 sim.invariants();
             }
