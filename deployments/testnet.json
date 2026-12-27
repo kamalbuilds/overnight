@@ -44,13 +44,13 @@
     "default": {
       "repo_id": 6,
       "grace_ends_at": 1798406865,
-      "closed": false
+      "closed": true
     },
     "claim": {
       "repo_id": 14,
       "deliver_by": 1798407035,
       "seller_key": "seller1798399496",
-      "closed": false
+      "closed": true
     }
   },
   "costs": {
@@ -457,6 +457,16 @@
     {
       "step": "standing offer 33: 100 Spiko test shares, signed",
       "hash": "6d2ebec45d2affc5a3ef7b36557f4189a2ef3899f407ce3b0abfa7df0fc9caf5",
+      "expect": "success"
+    },
+    {
+      "step": "close_default repo 6 (anyone may call)",
+      "hash": "b02f6c9f796524a40360d212da3881b0e6f90b5fbd24f69c827b5f591f86a6f7",
+      "expect": "success"
+    },
+    {
+      "step": "claim_failed repo 14: lender never delivered",
+      "hash": "f4b114f316b018198938742448e4a93e0445751b4995d07b52fd6f8291883449",
       "expect": "success"
     }
   ],
