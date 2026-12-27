@@ -100,11 +100,14 @@ async function main() {
     check(tx.successful === want, s.step, `${s.hash} ${tx.successful ? "succeeded" : "failed"}`);
   }
 
-  console.log("\ncontract code");
-  for (const [name, file] of [["desk", "desk"], ["test_fund", "test_fund"]]) {
-    const local = createHash("sha256")
-      .update(read(`target/wasm32v1-none/release/${file}.wasm`))
-      .digest("hex");
+  console.log("\ncontract code (local builds: stellar contract build, scripts/build-spiko.sh)");
+  for (const [name, file] of [
+    ["desk", "target/wasm32v1-none/release/desk.wasm"],
+    ["test_fund", "target/wasm32v1-none/release/test_fund.wasm"],
+    ["spiko_token", "target/spiko/token.wasm"],
+    ["spiko_permission_manager", "target/spiko/permission_manager.wasm"],
+  ]) {
+    const local = createHash("sha256").update(read(file)).digest("hex");
     const val = await ledgerEntry(instanceKey(record[name].id));
     const deployed = val?.contract_instance.executable.wasm;
     check(
@@ -136,6 +139,16 @@ async function main() {
     shares === null || field(shares, "authorized").bool === false,
     "desk is not authorized on the share",
   );
+  // Spiko's token keeps balances under the same key shape, as a bare number.
+  const signed = await ledgerEntry(balanceKey(record.spiko_token.id, desk));
+  check(
+    signed === null || signed.i128 === "0",
+    "desk holds zero Spiko shares",
+    signed === null ? "no balance entry" : `amount ${signed.i128}`,
+  );
+  // Positive control: the maker holds no Spiko shares, the seller of the run does.
+  const held = await ledgerEntry(balanceKey(record.spiko_token.id, record.accounts.seller));
+  check(held !== null && held.i128 !== "0", "the same key finds the seller's Spiko balance", held?.i128);
 
   console.log("\nmainnet (live)");
   const assets = await getJson(`${MAINNET}/assets?asset_code=BENJI&asset_issuer=${BENJI}`);
