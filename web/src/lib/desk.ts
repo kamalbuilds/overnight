@@ -1,0 +1,133 @@
+import { DEPLOYMENT } from '../config.ts';
+import { addr, i128, invoke, u32, u64, view, type Progress, type Signer } from './chain.ts';
+import { UserError } from './errors.ts';
+import { interest } from './format.ts';
+
+export type Offer = {
+  id: bigint;
+  lender: string;
+  asset: string;
+  price: bigint;
+  rate_bps: number;
+  term_secs: bigint;
+  grace_secs: bigint;
+  bond_bps: number;
+  min_units: bigint;
+  units_left: bigint;
+  expires_at: bigint;
+  cash_left: bigint;
+  bond_left: bigint;
+};
+
+export const STATUS = ['Open', 'Repurchased', 'FailedDelivery', 'Defaulted', 'Rolled'] as const;
+
+export type Repo = {
+  id: bigint;
+  seller: string;
+  lender: string;
+  asset: string;
+  units: bigint;
+  cash: bigint;
+  rate_bps: number;
+  opened_at: bigint;
+  matures_at: bigint;
+  grace_ends_at: bigint;
+  bond: bigint;
+  status: number;
+};
+
+function ids() {
+  if (!DEPLOYMENT) throw new UserError('The contracts are not deployed to testnet yet.');
+  return DEPLOYMENT;
+}
+
+export const getOffer = (id: bigint) => view<Offer>(ids().desk, 'offer', [u64(id)]);
+export const getRepo = (id: bigint) => view<Repo>(ids().desk, 'repo', [u64(id)]);
+export const getOwed = (id: bigint) => view<bigint>(ids().desk, 'owed', [u64(id)]);
+export const getCredit = (who: string) => view<bigint>(ids().desk, 'credit', [addr(who)]);
+export const isOnboarded = (who: string) => view<boolean>(ids().testFund, 'is_onboarded', [addr(who)]);
+
+async function all<T>(fn: 'offers' | 'repos'): Promise<T[]> {
+  const out: T[] = [];
+  for (let start = 1; ; start += 50) {
+    const page = await view<T[]>(ids().desk, fn, [u64(start), u32(50)]);
+    out.push(...page);
+    if (page.length < 50) return out;
+  }
+}
+export const allOffers = () => all<Offer>('offers');
+export const allRepos = () => all<Repo>('repos');
+
+export type Share = { sac: string; code: string; issuer: string; grant: bigint };
+let sharePromise: Promise<Share> | null = null;
+
+/** The test share is discovered from the test fund, so only two contract ids are configured. */
+export function getShare(): Promise<Share> {
+  sharePromise ??= (async () => {
+    const sac = await view<string>(ids().testFund, 'share');
+    const [name, grant] = await Promise.all([view<string>(sac, 'name'), view<bigint>(ids().testFund, 'grant')]);
+    const [code, issuer] = name.split(':');
+    return { sac, code, issuer, grant };
+  })().catch((e) => {
+    sharePromise = null;
+    throw e;
+  });
+  return sharePromise;
+}
+
+/** Ceiling to sign for a buy back: owed now plus ten minutes of interest. The unused part comes back. */
+export const maxPay = (owed: bigint, repo: Repo) => owed + interest(repo.cash, repo.rate_bps, 600n) + 1n;
+
+export type OfferTerms = {
+  asset: string;
+  price: bigint;
+  rate_bps: number;
+  term_secs: number;
+  grace_secs: number;
+  bond_bps: number;
+  min_units: bigint;
+  units: bigint;
+  life_secs: number;
+};
+
+export const postOffer = (s: Signer, t: OfferTerms, progress?: Progress) =>
+  invoke(
+    s,
+    ids().desk,
+    'post_offer',
+    [
+      addr(s.address),
+      addr(t.asset),
+      i128(t.price),
+      u32(t.rate_bps),
+      u64(t.term_secs),
+      u64(t.grace_secs),
+      u32(t.bond_bps),
+      i128(t.min_units),
+      i128(t.units),
+      u64(Math.floor(Date.now() / 1000) + t.life_secs),
+    ],
+    'desk',
+    progress,
+  );
+
+export const cancelOffer = (s: Signer, id: bigint, progress?: Progress) =>
+  invoke(s, ids().desk, 'cancel_offer', [u64(id)], 'desk', progress);
+
+export const sell = (s: Signer, offer: bigint, units: bigint, payTo: string, progress?: Progress) =>
+  invoke(s, ids().desk, 'sell', [addr(s.address), u64(offer), i128(units), addr(payTo)], 'desk', progress);
+
+export const repurchase = (s: Signer, repo: bigint, max: bigint, progress?: Progress) =>
+  invoke(s, ids().desk, 'repurchase', [u64(repo), i128(max)], 'desk', progress);
+
+export const roll = (s: Signer, repo: bigint, offer: bigint, max: bigint, progress?: Progress) =>
+  invoke(s, ids().desk, 'roll', [u64(repo), u64(offer), i128(max)], 'desk', progress);
+
+export const closeDefault = (s: Signer, repo: bigint, progress?: Progress) =>
+  invoke(s, ids().desk, 'close_default', [u64(repo)], 'desk', progress);
+
+export const withdraw = (s: Signer, progress?: Progress) =>
+  invoke(s, ids().desk, 'withdraw', [addr(s.address)], 'desk', progress);
+
+export const testFund = (s: Signer, fn: 'onboard' | 'freeze' | 'unfreeze', progress?: Progress) =>
+  invoke(s, ids().testFund, fn, [addr(s.address)], 'test_fund', progress);
