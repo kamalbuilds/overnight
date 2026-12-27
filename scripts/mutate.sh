@@ -7,6 +7,9 @@ export CARGO_TARGET_DIR="$PWD/target/mutate" PROPTEST_MAX_SHRINK_ITERS=0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -R Cargo.toml Cargo.lock rust-toolchain.toml contracts "$work"/
+[ -f target/spiko/token.wasm ] || scripts/build-spiko.sh
+mkdir "$work/target"
+cp -R target/spiko "$work/target/"
 src="$work/contracts/desk/src/lib.rs"
 cp "$src" "$work/lib.orig"
 survived=0
@@ -28,11 +31,10 @@ mutate() { # name, exact source text, replacement
 }
 
 mutate "M1 seller-receive check (a frozen seller must not cost the lender the bond)" \
-  'if !authorized(&env, &repo.asset, &repo.seller) {
+  'if !status.seller_can_receive && !lender_gone {
             return Err(Error::SellerCannotReceive);
-        }
-        let owed' \
-  'let owed'
+        }' \
+  'let _ = lender_gone;'
 
 mutate "M2 seller-side transfer failure reverts (seller cannot manufacture a lender fault)" \
   'return Err(Error::ShareTransferFailed);
@@ -49,25 +51,31 @@ mutate "M3 max_pay covers what is owed (desk stays solvent)" \
   'if deliver'
 
 mutate "M4 close_default waits for grace to end" \
-  'if env.ledger().timestamp() <= repo.grace_ends_at {' \
-  'if env.ledger().timestamp() < repo.matures_at {'
+  'if now <= repo.grace_ends_at {' \
+  'if now < repo.matures_at {'
 
 mutate "M5 a repo leaves Open once (no second bond)" \
   'if repo.status != RepoStatus::Open {
             return Err(Error::RepoNotOpen);
         }
         repo.seller.require_auth();
-        let now = env.ledger().timestamp();
-        if now > repo.grace_ends_at {
-            return Err(Error::GraceExpired);
-        }
-        if !authorized' \
+        if repo.delivery != Delivery::Allowance {
+            return Err(Error::WrongDelivery);
+        }' \
   'repo.seller.require_auth();
-        let now = env.ledger().timestamp();
-        if now > repo.grace_ends_at {
-            return Err(Error::GraceExpired);
-        }
-        if !authorized'
+        if repo.delivery != Delivery::Allowance {
+            return Err(Error::WrongDelivery);
+        }'
+
+mutate "M6 claim_failed waits out the delivery window (Signed)" \
+  'if env.ledger().timestamp() <= repo.deliver_by {
+            return Err(Error::DeliveryPending);
+        }' \
+  ''
+
+mutate "M7 claim_failed proves the seller can receive (Signed)" \
+  'TokenClient::new(&env, &repo.asset).transfer(&repo.seller, &repo.seller, &1);' \
+  ''
 
 cp "$work/lib.orig" "$src"
 if out=$(run); then echo "GREEN  all guards restored"; grep -E '^test result' <<<"$out" | head -1 | sed 's/^/         /'
