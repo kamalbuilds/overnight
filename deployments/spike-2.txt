@@ -1,0 +1,48 @@
+ℹ️ Signing transaction: cfb811953711257d494625a39f24f5296219b53e925502e190d77942849d0419
+authorized seller/lender/contract/stranger:
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/f399b7985a24f8808b6baab118beef6d71a13b061c63ed924650b8f970fde113
+true
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/f50f458812e2ebefd90ad41b1fb1d7ea4f79c8ff226efa24b1dceee45c19533b
+true
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/76dac27f921d7537aa0aca1854a605460840b4fef2d01d9b04719a57f35c6ca1
+false
+❌ error: transaction simulation failed: HostError: Error(Contract, #13)
+Error(Contract, #13): [trustline entry is missing for account, GC73CQODZWKKPUZLACWBP2XPAVJVWPMZFJEWZPJNKAWLH5TACX3VIE3W]
+## 2 approve unapproved contract as spender
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/7d58dfacd13dc41ca63862729d006f6ac31882f4c368fe1f3e64f40e9be54439
+📅 CDBTP3KSEMRKFXAN3XQMYYXTT4ZAMKED5AEUR56HKM5THYJU2NRXSFJT - Success - Event: Approve (approve), from: "GAVDYSSWZPJUU6LOGCXYMMDSKAIMYCTNG3AVAIGSLJSXF2RV5RFSTEVP", spender: "CBRDQIEO2SZBERK5QNXGMTXABMMWS4WIEIMVDCQVMX7P443YTO555FA2", sep0011_asset: "TBENJI:GDV3L
+## 3 contract pulls seller to lender, expect OK
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/249c3e53995ab9b15b7546ac5f6bbd484781648e4d39210d1665d82989eb06fe
+📅 CDBTP3KSEMRKFXAN3XQMYYXTT4ZAMKED5AEUR56HKM5THYJU2NRXSFJT - Success - Event: [{"symbol":"transfer"},{"address":"GAVDYSSWZPJUU6LOGCXYMMDSKAIMYCTNG3AVAIGSLJSXF2RV5RFSTEVP"},{"address":"GCLGT433JXG6QNAG4YIRVZA4WTDYJDXMGKKTNUIM3WDU7BQ5QULEGSSH"},{"string":"TBENJI
+## 4 to unapproved stranger, expect FAIL
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/08a9fd7a4dc2e46a90bd2e7c42bc0673c3606b9f7371aca3744c48f6ef3a595e
+📅 CDBTP3KSEMRKFXAN3XQMYYXTT4ZAMKED5AEUR56HKM5THYJU2NRXSFJT - Success - Event: Approve (approve), from: "GCLGT433JXG6QNAG4YIRVZA4WTDYJDXMGKKTNUIM3WDU7BQ5QULEGSSH", spender: "CBRDQIEO2SZBERK5QNXGMTXABMMWS4WIEIMVDCQVMX7P443YTO555FA2", sep0011_asset: "TBENJI:GDV3L
+Error(Contract, #13): [trustline entry is missing for account, GC73CQODZWKKPUZLACWBP2XPAVJVWPMZFJEWZPJNKAWLH5TACX3VIE3W]
+Error(Contract, #13): [contract call failed, transfer_from, [CBRDQIEO2SZBERK5QNXGMTXABMMWS4WIEIMVDCQVMX7P443YTO555FA2, GCLGT433JXG6QNAG4YIRVZA4WTDYJDXMGKKTNUIM3WDU7BQ5QULEGSSH, GC73CQODZWKKPUZLACWBP2XPAVJVWPMZFJEWZPJNKAWLH5TACX3VIE3W, {"i128":"5"}]]
+Error(Contract, #13): escalating error to VM trap from failed host function call: call
+## 5 freeze lender then return leg, expect FAIL
+ℹ️ Signing transaction: 7b38c83069b41c6e13b932abead25a4a9383c494a3c9cba28f79879539013792
+Error(Contract, #11): balance is deauthorized
+Error(Contract, #11): [contract call failed, transfer_from, [CBRDQIEO2SZBERK5QNXGMTXABMMWS4WIEIMVDCQVMX7P443YTO555FA2, GCLGT433JXG6QNAG4YIRVZA4WTDYJDXMGKKTNUIM3WDU7BQ5QULEGSSH, GAVDYSSWZPJUU6LOGCXYMMDSKAIMYCTNG3AVAIGSLJSXF2RV5RFSTEVP, {"i128":"5"}]]
+Error(Contract, #11): escalating error to VM trap from failed host function call: call
+ℹ️ Signing transaction: 94c82b89444075095483f47be1164eb92d683f7823ee103e588e161e0e5a2074
+## 6 unfreeze, return leg, expect OK
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/91d22d4de89a4620efe6c233432ccce4c14245cb10b757821ec9a06ec7b7df56
+📅 CDBTP3KSEMRKFXAN3XQMYYXTT4ZAMKED5AEUR56HKM5THYJU2NRXSFJT - Success - Event: [{"symbol":"transfer"},{"address":"GCLGT433JXG6QNAG4YIRVZA4WTDYJDXMGKKTNUIM3WDU7BQ5QULEGSSH"},{"address":"GAVDYSSWZPJUU6LOGCXYMMDSKAIMYCTNG3AVAIGSLJSXF2RV5RFSTEVP"},{"string":"TBENJI
+## balances seller, lender, contract
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/a5511315d44feb331b9d490bf1f0c78bd7b49bd9ae7bccee5463e7ef00a330ca
+"19400000000"
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/8d8121c5e72381bb2975df1278f697e522c0e46e593a0cd17e5efed2bdf11ecf
+"600000000"
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/024a1f1ffa1d267f8ea4f945ef40a628403ecd4bda0b03fd0b7242a23b5aee0c
+"0"
