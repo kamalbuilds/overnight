@@ -2,7 +2,13 @@
 
 **Sell your fund shares for USDC now. Buy the same shares back later at a price fixed today.**
 
-Overnight is a repo desk for permissioned fund shares on Stellar. The shares go straight from one approved holder's wallet to another. The contract holds only cash, so the fund issuer never has to approve a contract.
+Overnight is a repo desk for permissioned fund shares on Stellar. An outright sale gives you cash and ends your position. Overnight brings the position back: the same number of shares returns at a price fixed on day one. If the lender cannot return them, you keep the cash and take the lender's bond.
+
+Shares go straight from one approved holder's wallet to another. The contract holds only cash, so the fund issuer never has to approve a contract.
+
+![A finished repo on testnet: nine confirmed steps, the seller has all 1,000 shares back, the desk contract holds zero](web/shots/spiko-done-1200.png)
+
+*One full repo in the app, on testnet, with our own deployment of Spiko's fund token.*
 
 ## Who it is for
 
@@ -55,6 +61,8 @@ There is no price oracle, no liquidation, no admin key, no upgrade path and no f
 | Roll from one lender to another | [093a50e5](https://stellar.expert/explorer/testnet/tx/093a50e5958a9f05b2ebf1013e6b2e10f930d12edce8944265978e694c1cb1e7) |
 | Lender is frozen, seller takes the bond | [e290c42f](https://stellar.expert/explorer/testnet/tx/e290c42ffc60f7d8f7109b72962c8a936a1a8a446facdee3a8e875e1cd03a4fd) |
 | Lender locks the shares elsewhere, seller takes the bond | [d38d3029](https://stellar.expert/explorer/testnet/tx/d38d3029c6b9d68235cde57e49f1fc98687e9011c96fa7dc642c84b3560075d5) |
+| Seller never buys back, lender keeps the shares | [b02f6c9f](https://stellar.expert/explorer/testnet/tx/b02f6c9f796524a40360d212da3881b0e6f90b5fbd24f69c827b5f591f86a6f7) |
+| Lender never delivers, seller claims the bond | [f4b114f3](https://stellar.expert/explorer/testnet/tx/f4b114f316b018198938742448e4a93e0445751b4995d07b52fd6f8291883449) |
 | A tampered buy back fails | [0b1c7fbf](https://stellar.expert/explorer/testnet/tx/0b1c7fbf6c52cf6d27b5f4509b081847b272f8aca6dbad07abb26503956c2bd5) |
 | Spiko token: sell | [ef5feb18](https://stellar.expert/explorer/testnet/tx/ef5feb1852338e7bb355ffb8a5696a1384b1cd5760d702a92c30e0fb803d2ac8) |
 | Spiko token: lender delivers the shares back | [9e4b6164](https://stellar.expert/explorer/testnet/tx/9e4b6164fc3cd69938b09efc89b76e797009ca046eb2f24ac44bbeec64fcdda2) |
@@ -71,7 +79,11 @@ You need Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, `curl`, `g
 scripts/build-spiko.sh && scripts/demo.sh
 ```
 
-It deploys the contracts, plays every scenario and rewrites `deployments/testnet.json` with your own transactions.
+It deploys the contracts, plays the scenarios and rewrites `deployments/testnet.json` with your own transactions. Two of them wait for a deadline: a seller who never buys back, and a lender who never delivers. About two hours later, close both with:
+
+```sh
+scripts/demo.sh finish
+```
 
 **Check the recorded deployment, without keys:**
 
