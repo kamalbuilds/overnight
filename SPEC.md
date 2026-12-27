@@ -39,7 +39,7 @@ Repo { seller, lender, asset, units, cash, rate_bps, opened_at, matures_at, grac
 - Typed errors, typed events for every state change, persistent storage with TTL extension.
 
 Invariants, to be property tested:
-- I1 cash balance == unfilled offer cash + unfilled offer bonds + open and returning repo bonds + owed cash held for returning repos + credits.
+- I1 cash balance >= (equal, unless someone donates cash to the desk) unfilled offer cash + unfilled offer bonds + open and returning repo bonds + owed cash held for returning repos + credits.
 - I2 share balance of the contract is 0 after every call.
 - I3 a repo leaves Open exactly once.
 - I4 no sequence of seller actions yields the bond while the lender could deliver.
@@ -50,13 +50,18 @@ Invariants, to be property tested:
 An offer carries `delivery`: Allowance or Signed.
 - **Allowance**: for Stellar Asset Contract shares. As described above.
 - **Signed**: for tokens with no allowance, such as Spiko's. post_offer takes no allowance and must not call approve, allowance or authorized.
-  1. `request_return(repo_id, max_pay)` seller auth, until grace_ends_at. Interest stops. The desk holds the owed cash. Status Returning, deliver_by = now + delivery_secs (offer field, 1h..3d).
-  2. `deliver(repo_id)` lender auth, while now <= deliver_by. Shares go lender -> seller under the lender's signature. Lender is credited owed + bond. Status Repurchased.
+  1. `request_return(repo_id, max_pay)` seller auth, until grace_ends_at. Interest stops. The desk holds the owed cash. Status Returning, deliver_by = max(now, matures_at) + delivery_secs (offer field, 1h..3d). An early request is allowed, but the lender owes delivery only from maturity, so a seller cannot demand it while the lender is away (audit S-01).
+  2. `deliver(repo_id)` lender auth, for as long as the repo is Returning, so an issuer pause that ends after deliver_by does not cost an honest lender the bond unless someone claimed first (audit S-02). Shares go lender -> seller under the lender's signature. Lender is credited owed + bond. Status Repurchased.
   3. `claim_failed(repo_id)` anyone, after deliver_by. The seller is credited the owed cash back plus the bond and keeps the original cash. Status FailedDelivery.
   A seller who cannot receive must not profit. Decide how deliver proves a seller-side failure, using the lender to lender probe where the token allows it, and write down the remaining case plainly.
   roll for a Signed repo needs the old lender's signature. If that cannot be done safely, reject roll for Signed repos with a typed error.
 - Prove Signed mode against **Spiko's own token and permission-manager contracts built from their source**, unmodified, on testnet. Check their licence first: if there is none, build from a separate clone outside this repo, commit none of their code, and record the commit and wasm hash.
+- **Token conditions for Signed mode** (audit S-03, S-04). It is safe only for a token where a holder cannot change its own right to receive and where no holding cap exists. Otherwise a seller can block the delivery and take the bond. Spiko source at 60b7110 meets both on chain. The web app names the checked tokens and warns on any other.
 - Shares may not have 7 decimals (Spiko uses 5). Price stays "cash units per 10_000_000 raw share units". Clients must read `decimals`.
+
+## What a failed return is worth (audit F-01)
+
+The desk reads no price, so it cannot know the share value V. A lender who fails keeps the shares and has paid price * (1 + bond). Failing pays the lender whenever V is above that, so the break-even bond is V / price - 1: 2.05% at price 0.98, 5.27% at 0.95. The app shows the seller "if the lender fails you end with price * (1 + bond) per share" beside every offer, before signing. Offer terms never change after posting, so the signature fixes that number.
 
 ## Contract `test_fund` (testnet only)
 
