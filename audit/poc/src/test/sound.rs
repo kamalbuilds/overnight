@@ -1,6 +1,5 @@
 //! Attacks that were tried and did not work. These must stay green.
 use super::*;
-use super::tokens::{hook, Token, TokenClient as Share};
 use soroban_sdk::{
     testutils::{MockAuth, MockAuthInvoke},
     IntoVal,
@@ -61,95 +60,6 @@ fn shared_allowance_covers_every_repo_in_any_order() {
         }
         assert_eq!(w.share_token().allowance(&lender, &w.desk), 0);
     }
-}
-
-/// A hostile share token is called by the desk inside repurchase. It tries to
-/// re-enter, to spend the desk's cash, and to get the desk approved on the share.
-/// Another lender's 5,000 of cash sits in the desk as the prize.
-#[test]
-fn hostile_token_cannot_reenter_or_spend_desk_cash() {
-    for mode in [1u32, 2, 4] {
-        let w = World::new();
-        let honest = w.holder(10_000 * U, 0);
-        w.post(&honest, U, 5 * LOT);
-        let fund = w.env.register(super::fund::TestFund, (w.share.clone(), LOT));
-        w.share_admin().set_admin(&fund);
-        let h = w.env.register(hook::Hook, ());
-        let evil = w.env.register(Token, (h,));
-        let (lender, seller) = (w.holder(10_000 * U, 0), w.signer(100 * U, 0));
-        let tok = Share::new(&w.env, &evil);
-        tok.mint(&seller, &LOT);
-        let Ok(Ok(o)) = w.client().try_post_offer(
-            &lender, &evil, &U, &500, &(7 * 86_400), &86_400, &200, &U, &LOT, &(w.now() + 86_400),
-        ) else { return };
-        let id = w.client().sell(&seller, &o, &LOT, &seller);
-        tok.arm(&mode, &w.desk, &w.cash, &seller, &PULL, &fund);
-        let before = w.desk_cash();
-        // Real authorization from here: only the seller's repurchase is signed.
-        let r = w
-            .client()
-            .mock_auths(&[MockAuth {
-                address: &seller,
-                invoke: &MockAuthInvoke {
-                    contract: &w.desk,
-                    fn_name: "repurchase",
-                    args: (id, PULL).into_val(&w.env),
-                    sub_invokes: &[MockAuthInvoke {
-                        contract: &w.cash,
-                        fn_name: "transfer",
-                        args: (seller.clone(), w.desk.clone(), PULL).into_val(&w.env),
-                        sub_invokes: &[],
-                    }],
-                },
-            }])
-            .try_repurchase(&id, &PULL);
-        assert!(matches!(r, Ok(Ok(RepoStatus::Repurchased))), "mode {}: {:?}", mode, r);
-        assert_eq!(tok.hits(), 0, "mode {} got through", mode);
-        assert_eq!(w.desk_cash(), before + LOT);
-        assert!(!w.share_admin().authorized(&w.desk));
-    }
-}
-
-/// The hostile token uses the seller's signed cash transfer before the desk does.
-/// The desk's own pull is then unsigned, so everything reverts.
-#[test]
-fn hostile_token_cannot_pull_max_pay_twice() {
-    let w = World::new();
-    let h = w.env.register(hook::Hook, ());
-    let evil = w.env.register(Token, (h,));
-    let (lender, seller) = (w.holder(10_000 * U, 0), w.signer(5_000 * U, 0));
-    let tok = Share::new(&w.env, &evil);
-    tok.mint(&seller, &LOT);
-    let Ok(Ok(o)) = w.client().try_post_offer(
-        &lender, &evil, &U, &500, &(7 * 86_400), &86_400, &200, &U, &LOT, &(w.now() + 86_400),
-    ) else { return };
-    let id = w.client().sell(&seller, &o, &LOT, &seller);
-    tok.arm(&3, &w.desk, &w.cash, &seller, &PULL, &evil);
-    let before = w.cash_token().balance(&seller);
-    let r = w
-        .client()
-        .mock_auths(&[MockAuth {
-            address: &seller,
-            invoke: &MockAuthInvoke {
-                contract: &w.desk,
-                fn_name: "repurchase",
-                args: (id, PULL).into_val(&w.env),
-                sub_invokes: &[MockAuthInvoke {
-                    contract: &w.cash,
-                    fn_name: "transfer",
-                    args: (seller.clone(), w.desk.clone(), PULL).into_val(&w.env),
-                    sub_invokes: &[],
-                }],
-            },
-        }])
-        .try_repurchase(&id, &PULL);
-    assert!(r.is_err(), "{:?}", r);
-    assert_eq!(w.cash_token().balance(&seller), before);
-    // Control: with every signature granted the inner transfer does go through, so
-    // it is authorization that stops it and not a broken attack.
-    w.env.mock_all_auths_allowing_non_root_auth();
-    w.client().repurchase(&id, &PULL);
-    assert_eq!(tok.hits(), 1);
 }
 
 /// The seller's signature fixes pay_to and units. A relayer cannot change either.
@@ -214,6 +124,10 @@ fn interest_cannot_overflow_into_a_stuck_repo() {
         grace_ends_at: MAX_TERM + MAX_GRACE,
         bond: 1,
         status: RepoStatus::Open,
+        delivery: Delivery::Allowance,
+        delivery_secs: 0,
+        owed: 0,
+        deliver_by: 0,
     };
     let top = owed_at(&r, r.grace_ends_at).unwrap();
     assert!(top > r.cash && top < r.cash * 110 / 100);

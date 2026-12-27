@@ -2,6 +2,23 @@
 
 Scope: `contracts/desk` and `contracts/test_fund`. Everything outside `audit/` was read only.
 Part 1 is Allowance mode at commit af36a4a (desk/src/lib.rs sha256 20fe0c22...759e). Line numbers in part 1 refer to that commit.
+Part 2 is Signed mode, from the SPEC.md design and the uncommitted desk/src/lib.rs with sha256 91e08f5f...f407. Line numbers in part 2 refer to that file.
+
+| id | severity | state in 91e08f5f |
+|---|---|---|
+| F-01 lender profits by failing when the bond is below the haircut | High | open, needs a term shown to the seller |
+| S-01 early return request takes the bond from a lender who is away | High | open, fix tested |
+| S-03 seller blocks itself on the token and takes the bond | High where the token allows it | open, no on-chain fix |
+| F-02 free round trips empty an offer | Medium | fixed: 100 rounds now cost 13.89 per 100,000 |
+| F-03 repo opened with a lender who cannot deliver | Medium | fixed |
+| F-04 call depth fakes a lender fault | Medium | fixed: Allowance mode takes only Stellar Asset Contracts |
+| S-02 issuer pause during the delivery window | Medium | open, part fix tested |
+| S-04 holding cap passes the one unit proof | Medium where the token has a cap | open, no on-chain fix |
+| F-05 lender without shares recovers the bond | Low | fixed |
+| F-06 cash issuer blocks the desk | Low, external | open |
+| F-07, F-08 signatures that miss a state change | Low | open, client side |
+| S-05 seller cash waits in Returning without pay | Low | open, by design |
+| F-09 I1 is not an equality | Info | open, SPEC.md wording |
 
 How to run:
 
@@ -10,9 +27,9 @@ cd audit/poc && ./sync.sh && cargo test sound      # attacks that failed, must b
 cd audit/poc && ./sync.sh && cargo test findings   # each test states the safe property, red = finding open
 ```
 
-`sync.sh` copies the current contract source. `audit/poc/src/lib.rs` as first committed is the audited af36a4a source. `audit/fixes.patch` holds the fixes for F-02 to F-05. With it applied, those tests turned green and all sound tests stayed green.
+`sync.sh` copies the current contract source. Commit 86f302d holds the crate with the af36a4a source, where every F test is red. The crate now holds 91e08f5f. `audit/fixes.patch` (against af36a4a) holds the fixes for F-02 to F-05 and `audit/fixes-signed.patch` (against 91e08f5f) those for S-01 and S-02. Each turned its tests green and left the sound tests green.
 
-No Critical was found in Allowance mode. No path was found that takes the desk's cash or another user's deposit.
+No Critical was found in either mode. No path was found that takes the desk's cash or another user's deposit.
 
 ## Part 1: Allowance mode findings, by money at risk
 
@@ -91,8 +108,7 @@ Run by a test in `sound.rs`:
 - Lender limit at the balance and buying liabilities filling the rest are not read as a fault. The lender to lender probe passes.
 - Seller low limit, buying liabilities on the seller's line, and a removed trustline never pay the bond.
 - Two repos, two sellers, one lender, a cancelled offer, and an allowance equal to the exact sum: every order delivers.
-- A hostile share token called inside repurchase cannot re-enter the desk, spend the desk's cash, or get the desk approved through `test_fund.onboard`.
-- A hostile token that uses the seller's signed cash transfer first makes the call revert. max_pay is not pulled twice.
+- At commit 86f302d only: a hostile share token inside repurchase could not re-enter the desk, spend its cash, get it approved through `test_fund.onboard`, or make max_pay be pulled twice. Allowance mode now refuses such tokens, so these tests moved to Signed mode.
 - A signature for `sell` does not work with another pay_to or another number of units.
 - The seller pays exactly `owed` for any max_pay.
 - Interest at the largest classic balance, top rate and longest life does not overflow.
@@ -113,3 +129,54 @@ Read in the code, not run:
 - Offers cannot change after posting and ids are never reused, so signing an offer id fixes the terms.
 - An archived entry fails the transaction before it runs, so it is not read as zero.
 - `asset == cash` is refused in post_offer.
+
+## Part 2: Signed mode findings
+
+The core of the design holds. `deliver` reverts on any failure and does not guess who is at fault, and `claim_failed` makes the seller prove it can receive. Keep both. Judging a seller fault from a failed try_transfer plus a passing lender to lender probe would be Critical: the lender signs the call and can leave the transfer to the seller out of the signature, which produces exactly that picture.
+
+### S-01 High: a seller can demand delivery at once and take the bond from a lender who is away
+- Where: `request_return`, `repo.deliver_by = now + repo.delivery_secs`, lib.rs:524.
+- Steps: sell into a 7 day offer with a 1 hour delivery window. In the same second call request_return. One hour and one second later call claim_failed. The seller gets the owed cash back plus the bond.
+- Measured at price 1.00, bond 2%, 1,000 shares: the seller ends with 1,020 for 1,000 of shares, six days before maturity. A failed try costs the seller at most one day of interest. A lender must be able to sign within the window at any hour of the whole term.
+- It pays only while price * (1 + bond) is above the share value, which is the case for the demo terms.
+- Test: `s01_lender_must_not_owe_delivery_before_maturity`.
+- Smallest fix, tested: `repo.deliver_by = now.max(repo.matures_at) + repo.delivery_secs`. An early return then depends on the lender's goodwill, and the seller's cash waits until then. If early return matters more, raise the minimum window from 1 hour to 1 day.
+
+### S-02 Medium: an issuer pause during the window costs an honest lender the bond
+- Where: `deliver`, DeliveryExpired check, lib.rs:548.
+- Steps: the seller requests the return, the issuer pauses the token until after deliver_by, then unpauses. deliver is refused although nobody has claimed. The seller's proof now passes and claim_failed pays the bond.
+- While the pause lasts the seller cannot claim either, because the one unit proof fails. That part works.
+- Test: `s02_lender_must_be_able_to_deliver_after_a_pause_if_unclaimed`.
+- Smallest fix, tested: let deliver work for as long as the repo is Returning. Remaining case: after the unpause the lender and the seller race, and a seller who claims first still takes the bond. SPEC.md says "while now <= deliver_by" and would need the change.
+
+### S-03 High where the token allows it: the seller blocks itself, then claims
+- Where: `claim_failed`, lib.rs:571. The proof shows the seller can receive at claim time, not during the window.
+- Steps, on a token where a holder can block and unblock its own account: request_return, block, wait for deliver_by, unblock, claim_failed. The seller gains the bond, 20 per 1,000. With the S-01 and S-02 fixes it still works, because unblock and claim can share one transaction.
+- Test: `s03_seller_must_not_block_itself_and_take_the_bond`.
+- Spiko at commit 60b7110, read in the source, not run: `renounce_role` panics for the whitelisted role, and only a holder of the whitelister role can revoke it. So the seller has no on-chain way to do this. Spiko's docs say an investor adds a wallet in their account settings. Whether they can also remove one there is UNPROVEN. If they can, this attack works on Spiko.
+- No on-chain fix was found: the desk cannot tell a missing signature from a token's refusal, so it cannot record why a delivery failed. State it in SPEC.md: Signed mode is safe only for tokens where a holder cannot change its own right to receive. Show lenders which tokens were checked.
+
+### S-04 Medium where the token has a holding cap: the proof passes while delivery cannot
+- Where: `claim_failed` moves one raw unit from the seller to itself, lib.rs:580.
+- Steps: the seller buys shares up to the token's cap per holder. The transfer of the repo's units fails, the transfer of one unit to itself passes.
+- Test: `s04_seller_at_a_holding_cap_must_not_take_the_bond`.
+- Spiko's token at 60b7110 has no cap, read in the source. Same rule as S-03: name the condition and check each token.
+
+### S-05 Low: the lender holds a free option while the seller's cash waits
+- request_return takes the owed cash at once and stops interest. The lender may deliver in the last second of the window, up to 3 days later, and earns nothing for waiting, but the seller loses the use of both cash and shares. At 5% that is about 0.42 per 1,000 for 3 days. The S-01 fix makes this wait longer for early requests.
+- F-01 applies here with less effort: the lender fails by doing nothing.
+
+### The remaining case, stated plainly
+If the seller cannot pass the proof for 7 days after deliver_by, for example because the issuer removed the seller or paused the token, anyone can close the repo. Measured: the seller gets the owed cash back and keeps the original cash, the lender keeps the shares and the bond. The seller loses the haircut, the same outcome as a frozen seller in Allowance mode. A lender who chose not to deliver gets the same result if the seller is blocked.
+
+## Checked and found sound (Signed mode)
+Run by a test in `signed.rs`:
+- A lender who signs deliver without the share transfer gets nothing: everything reverts. The full signature works.
+- At deliver_by only deliver works. One second later claim_failed works.
+- The three ways out of Returning (deliver, claim, unwind) each pay exactly what the desk holds, once. A second exit, a second request and a repurchase are refused. max_pay above the debt goes back at once.
+- A hostile token inside deliver and claim_failed cannot re-enter the desk, spend another lender's cash, or get the desk approved. Control: with every signature granted the same attack does move the cash.
+
+## Not checked
+- Signed mode was not run against Spiko's own Wasm here, only against a contract token written for this audit. The seller to seller transfer of one unit must be shown to work on Spiko's token, since a claim depends on it.
+- The web app and the scripts were not audited.
+- F-04 on the network, see above.

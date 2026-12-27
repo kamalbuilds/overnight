@@ -14,6 +14,9 @@ pub enum K {
     Amount,
     Fund,
     Hits,
+    Paused,
+    Blocked(Address),
+    Cap,
 }
 
 /// An honest compliance hook, as a regulated token would call on transfer.
@@ -66,6 +69,19 @@ impl Token {
     pub fn authorized(_e: Env, _id: Address) -> bool {
         true
     }
+    /// Issuer pause, as in Spiko's token.
+    pub fn pause(e: Env, on: bool) {
+        e.storage().instance().set(&K::Paused, &on);
+    }
+    /// Self-service opt out: a holder blocks and unblocks its own account.
+    pub fn block_me(e: Env, who: Address, on: bool) {
+        who.require_auth();
+        e.storage().persistent().set(&K::Blocked(who), &on);
+    }
+    /// Largest balance one holder may have. 0 means no limit.
+    pub fn set_cap(e: Env, cap: i128) {
+        set(&e, &K::Cap, cap);
+    }
     pub fn balance(e: Env, id: Address) -> i128 {
         get(&e, &K::Bal(id))
     }
@@ -78,6 +94,7 @@ impl Token {
     }
     pub fn transfer(e: Env, from: Address, to: Address, amount: i128) {
         from.require_auth();
+        hostile(&e);
         shift(&e, &from, &to, amount);
     }
     pub fn transfer_from(e: Env, spender: Address, from: Address, to: Address, amount: i128) {
@@ -94,6 +111,12 @@ impl Token {
 fn shift(e: &Env, from: &Address, to: &Address, amount: i128) {
     let hook: Address = e.storage().instance().get(&K::Hook).unwrap();
     assert!(hook::HookClient::new(e, &hook).can_transfer(from, to));
+    assert!(!e.storage().instance().get(&K::Paused).unwrap_or(false));
+    for a in [from, to] {
+        assert!(!e.storage().persistent().get(&K::Blocked(a.clone())).unwrap_or(false));
+    }
+    let cap = get(e, &K::Cap);
+    assert!(cap == 0 || from == to || get(e, &K::Bal(to.clone())) + amount <= cap);
     let b = get(e, &K::Bal(from.clone()));
     assert!(b >= amount);
     set(e, &K::Bal(from.clone()), b - amount);
@@ -115,7 +138,7 @@ fn hostile(e: &Env) {
     let fund: Address = s.get(&K::Fund).unwrap();
     let ok = match mode {
         // re-enter the desk
-        1 => super::super::DeskClient::new(e, &desk).try_repurchase(&1, &amount).is_ok(),
+        1 => super::super::DeskClient::new(e, &desk).try_cash().is_ok(),
         // spend the desk's cash
         2 => TokenClient::new(e, &cash).try_transfer(&desk, &victim, &amount).is_ok(),
         // spend the seller's signed cash transfer before the desk does

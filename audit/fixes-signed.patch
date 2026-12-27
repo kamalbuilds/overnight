@@ -1,0 +1,21 @@
+--- contracts/desk/src/lib.rs
++++ contracts/desk/src/lib.rs
+@@ -521,7 +521,7 @@
+         pay(&env, &repo.seller, max_pay - owed);
+         repo.status = RepoStatus::Returning;
+         repo.owed = owed;
+-        repo.deliver_by = now + repo.delivery_secs;
++        repo.deliver_by = now.max(repo.matures_at) + repo.delivery_secs;
+         save_repo(&env, &repo);
+         ReturnRequested {
+             repo_id,
+@@ -545,9 +545,6 @@
+             return Err(Error::RepoNotReturning);
+         }
+         repo.lender.require_auth();
+-        if env.ledger().timestamp() > repo.deliver_by {
+-            return Err(Error::DeliveryExpired);
+-        }
+         TokenClient::new(&env, &repo.asset).transfer(&repo.lender, &repo.seller, &repo.units);
+         add_credit(&env, &repo.lender, repo.owed + repo.bond);
+         repo.status = RepoStatus::Repurchased;

@@ -315,5 +315,6 @@ fn token_code<T: std::fmt::Debug, C: std::fmt::Debug>(
 
 mod findings;
 mod fund;
+mod signed;
 mod sound;
 mod tokens;

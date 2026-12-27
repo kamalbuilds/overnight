@@ -1,5 +1,5 @@
---- /Users/apple/Desktop/stellar/roundtrip/audit/poc/src/lib.rs	2026-12-28 00:33:46
-+++ /Users/apple/Desktop/stellar/roundtrip/audit/poc/target/fixcheck/src/lib.rs	2026-12-28 00:39:01
+--- contracts/desk/src/lib.rs
++++ contracts/desk/src/lib.rs
 @@ -265,7 +265,7 @@
          let cash = Self::cash(env.clone());
          let desk = env.current_contract_address();

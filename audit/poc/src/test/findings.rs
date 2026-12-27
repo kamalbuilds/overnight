@@ -50,13 +50,13 @@ fn f01_lender_must_not_profit_from_failing() {
 fn f02_round_trip_must_not_empty_an_offer_for_free() {
     let w = World::new();
     let lender = w.holder(200_000 * U, 0);
-    let attacker = w.holder(0, LOT);
+    let attacker = w.holder(100 * U, LOT);
     let (a0, l0) = (wealth(&w, &attacker, U), wealth(&w, &lender, U));
     let o = post(&w, &lender, U, 200, U, 100 * LOT);
     for _ in 0..100 {
         // Units of an offer that is already protected would end the loop early.
         let id = w.client().sell(&attacker, &o, &LOT, &attacker);
-        if w.client().try_repurchase(&id, &LOT).is_err() {
+        if w.client().try_repurchase(&id, &(LOT + U)).is_err() {
             break;
         }
     }
