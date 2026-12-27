@@ -65,6 +65,11 @@ const symbol = (s) =>
   Buffer.concat([int(15), int(s.length), Buffer.from(s), Buffer.alloc((4 - (s.length % 4)) % 4)]);
 const contractData = (contract, key) =>
   Buffer.concat([int(6), scAddress(contract), key, int(1)]).toString("base64");
+const roleKey = (manager, holder, role) =>
+  contractData(
+    manager,
+    Buffer.concat([int(16), int(1), int(3), symbol("HasRole"), int(18), scAddress(holder), symbol(role)]),
+  );
 const instanceKey = (contract) => contractData(contract, int(20));
 const balanceKey = (token, holder) =>
   contractData(
@@ -106,6 +111,7 @@ async function main() {
     ["test_fund", "target/wasm32v1-none/release/test_fund.wasm"],
     ["spiko_token", "target/spiko/token.wasm"],
     ["spiko_permission_manager", "target/spiko/permission_manager.wasm"],
+    ["spiko_faucet", "target/wasm32v1-none/release/spiko_faucet.wasm"],
   ]) {
     const local = createHash("sha256").update(read(file)).digest("hex");
     const val = await ledgerEntry(instanceKey(record[name].id));
@@ -149,6 +155,16 @@ async function main() {
   // Positive control: the maker holds no Spiko shares, the seller of the run does.
   const held = await ledgerEntry(balanceKey(record.spiko_token.id, record.accounts.seller));
   check(held !== null && held.i128 !== "0", "the same key finds the seller's Spiko balance", held?.i128);
+
+  console.log("\nSpiko allowlist and faucet");
+  const { id: manager } = record.spiko_permission_manager;
+  const role = async (who, name) => (await ledgerEntry(roleKey(manager, who, name))) !== null;
+  for (const name of ["WLISTER", "MINTER"]) {
+    check(await role(record.spiko_faucet.id, name), `spiko_faucet holds ${name}`);
+  }
+  // Positive control first: the same key shape finds the seller of the run.
+  check(await role(record.accounts.seller, "WLISTED"), "the seller of the run is allowlisted");
+  check(!(await role(desk, "WLISTED")), "desk is not allowlisted on the Spiko token");
 
   console.log("\nmainnet (live)");
   const assets = await getJson(`${MAINNET}/assets?asset_code=BENJI&asset_issuer=${BENJI}`);

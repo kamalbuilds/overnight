@@ -379,6 +379,56 @@
     {
       "step": "claim_failed before deliver_by",
       "refused": "Error(Contract, #132)"
+    },
+    {
+      "step": "deploy spiko_faucet",
+      "hash": "8a28c85a06f7f66ec68c624033c79ccf8db3117b210768f4c943ae9b5845076e",
+      "expect": "success"
+    },
+    {
+      "step": "grant WLISTER to spiko_faucet",
+      "hash": "6c45fca789c99bd321ab310938efeb8e3d9c44f0809cbaadfb3909acb1ab1845",
+      "expect": "success"
+    },
+    {
+      "step": "grant MINTER to spiko_faucet",
+      "hash": "b340edc22bf7432ae9b6179e870bbcf3e6439af5e56edac054f8cc3b3fd24216",
+      "expect": "success"
+    },
+    {
+      "step": "faucet claim: allowlisted and minted 1,000 shares",
+      "hash": "f9eacf2a465bb1f269344c92f46a62844a0a2ba091c10bcd0d35633f766dc1b3",
+      "expect": "success"
+    },
+    {
+      "step": "second claim by the same account",
+      "refused": "Error(Contract, #301)"
+    },
+    {
+      "step": "claimer sells 1 share into standing offer 3, repo 34",
+      "hash": "7be49a83d7b0caacadc08a08857b6954ef57e1c7d34575ba054b6944d1e06770",
+      "expect": "success"
+    },
+    {
+      "step": "claimer buys 1 USDC for the interest",
+      "hash": "60f7d9ddfd2ae4427f7d5c1282d51298fc20c06750feeb4ffe9b8f38c3079dcb",
+      "expect": "success"
+    },
+    {
+      "step": "claimer request_return repo 34",
+      "hash": "3ec1d864ceb04e6075616f1ea0147c8e67f5cad0a1b7a302c3b4cb51d1882d4c",
+      "expect": "success"
+    },
+    {
+      "step": "maker delivers repo 34",
+      "hash": "fcb3e0308808af258e9a219f328dbd1bc07eb5b54747993a24c5920ca62ab058",
+      "expect": "success"
     }
-  ]
+  ],
+  "spiko_faucet": {
+    "id": "CAUPMB7MNEWQGFIC57BBSF6VVDIWBK2CJENRYTRH5GDNTBEA3BSGVYEJ",
+    "wasm_hash": "5fdddbba5b1bbd04160686a35ffed7eecdde7fbe847fa306f5b3044587ac7d32",
+    "amount": "100000000",
+    "test_deployment": true
+  }
 }

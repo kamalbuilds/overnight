@@ -10,16 +10,18 @@ cp -R Cargo.toml Cargo.lock rust-toolchain.toml contracts "$work"/
 [ -f target/spiko/token.wasm ] || scripts/build-spiko.sh
 mkdir "$work/target"
 cp -R target/spiko "$work/target/"
-src="$work/contracts/desk/src/lib.rs"
-cp "$src" "$work/lib.orig"
 survived=0
+use() { # contract crate: the next mutations edit and test it
+  pkg=$1 src="$work/contracts/$1/src/lib.rs" orig="$work/$1.orig"
+  cp "$src" "$orig"
+}
 
-run() { (cd "$work" && cargo test -p desk 2>&1); }
+run() { (cd "$work" && cargo test -p "$pkg" 2>&1); }
 
 mutate() { # name, exact source text, replacement
-  cp "$work/lib.orig" "$src"
+  cp "$orig" "$src"
   FROM="$2" TO="$3" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/' "$src"
-  if cmp -s "$src" "$work/lib.orig"; then echo "STALE  $1: source text not found"; exit 1; fi
+  if cmp -s "$src" "$orig"; then echo "STALE  $1: source text not found"; exit 1; fi
   if out=$(run); then
     echo "SURVIVED  $1"; survived=1
   else
@@ -30,6 +32,7 @@ mutate() { # name, exact source text, replacement
   fi
 }
 
+use desk
 mutate "M1 seller-receive check (a frozen seller must not cost the lender the bond)" \
   'if !status.seller_can_receive && !lender_gone {
             return Err(Error::SellerCannotReceive);
@@ -77,7 +80,24 @@ mutate "M7 claim_failed proves the seller can receive (Signed)" \
   'TokenClient::new(&env, &repo.asset).transfer(&repo.seller, &repo.seller, &1);' \
   ''
 
-cp "$work/lib.orig" "$src"
-if out=$(run); then echo "GREEN  all guards restored"; grep -E '^test result' <<<"$out" | head -1 | sed 's/^/         /'
-else echo "$out" | tail -30; exit 1; fi
+green() { # restores the crate under test and expects its tests to pass
+  cp "$orig" "$src"
+  if out=$(run); then echo "GREEN  $pkg: all guards restored"; grep -E '^test result' <<<"$out" | head -1 | sed 's/^/         /'
+  else echo "$out" | tail -30; exit 1; fi
+}
+green
+
+use spiko_faucet
+mutate "F1 the faucet never allowlists the desk" \
+  'return Err(Error::DeskRefused);' \
+  ''
+
+mutate "F2 one claim per address" \
+  'return Err(Error::AlreadyClaimed);' \
+  ''
+
+mutate "F3 only the address itself can claim" \
+  'who.require_auth();' \
+  ''
+green
 exit $survived

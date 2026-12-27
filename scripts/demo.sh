@@ -3,6 +3,8 @@
 #
 #   scripts/demo.sh            deploy, then play every scenario
 #   scripts/demo.sh deploy     deploy, seed standing offers, write deployments/testnet.json
+#   scripts/demo.sh faucet     deploy spiko_faucet, grant its roles, try it from a new account
+#   scripts/demo.sh renew      replace the maker's standing offers with fresh 7 day ones
 #   scripts/demo.sh play       play the scenarios against that deployment
 #   scripts/demo.sh finish     after the term and windows end: close the default and claim
 #                              the failed delivery that `play` left open (about 2 hours)
@@ -25,7 +27,7 @@ TMP=$(mktemp -d)
 LOG="$TMP/log"
 trap 'rm -rf "$TMP"' EXIT
 MODE=${1:-all}
-case $MODE in all | deploy | play | finish) ;; *) echo "usage: $0 [deploy|play|finish]" >&2; exit 2 ;; esac
+case $MODE in all | deploy | play | finish | faucet | renew) ;; *) echo "usage: $0 [deploy|play|finish|faucet|renew]" >&2; exit 2 ;; esac
 if [ "$MODE" = all ]; then
   scripts/demo.sh deploy && exec scripts/demo.sh play
   exit 1
@@ -119,7 +121,34 @@ cash_of() { view $CASH balance --id "$1" | tr -d '"'; }
 shares_of() { view "$SHARE" balance --id "$1" | tr -d '"'; }
 credit_of() { view "$DESK" credit --who "$1" | tr -d '"'; }
 repo_field() { view "$DESK" repo --repo_id "$1" | jq -r ".$2"; }
+spiko_of() { view "$TOKEN" balance --account "$1" | tr -d '"'; }
 eq() { [ "$1" = "$2" ] || die "$3: got $1, want $2"; }
+
+standing_offers() { # the three offers anyone can sell into; maker lends
+  local expires
+  # The longest life the desk allows (7 days), less a minute of ledger clock skew.
+  expires=$(($(date +%s) + 604740))
+  offer() { # price, rate, term, grace, bond
+    send maker "$DESK" post_offer --lender "$(addr maker)" --asset "$SHARE" --price "$1" --rate_bps "$2" \
+      --term_secs "$3" --grace_secs "$4" --bond_bps "$5" --min_units $U --units $((200 * U)) --expires_at $expires
+    step "standing offer $RESULT: 200 test shares" "$HASH"
+  }
+  offer 9950000 500 3600 3600 200
+  offer 9800000 600 604800 86400 300
+  send maker "$DESK" post_signed_offer --lender "$(addr maker)" --asset "$TOKEN" --delivery_secs 86400 --terms \
+    "{\"price\":\"980000000\",\"rate_bps\":600,\"term_secs\":604800,\"grace_secs\":86400,\"bond_bps\":300,\"min_units\":\"100000\",\"units\":\"10000000\",\"expires_at\":$expires}"
+  step "standing offer $RESULT: 100 Spiko test shares, signed" "$HASH"
+}
+maker_offers() { # ids of the maker's offers that still have units; optional jq condition
+  local start=1 page maker
+  maker=$(addr maker)
+  while :; do
+    page=$(view "$DESK" offers --start $start --limit 50)
+    [ "$(echo "$page" | jq length)" != 0 ] || break
+    echo "$page" | jq -r --arg m "$maker" ".[] | select(.lender == \$m and .units_left != \"0\" and (${1:-true})) | .id"
+    start=$(($(echo "$page" | jq '.[-1].id') + 1))
+  done
+}
 
 # ---------------------------------------------------------------- deploy
 if [ "$MODE" = deploy ]; then
@@ -170,17 +199,7 @@ if [ "$MODE" = deploy ]; then
   onboard maker
   buy_usdc maker 520
   allow maker
-  EXPIRES=$(($(date +%s) + 604000))
-  offer() { # price, rate, term, grace, bond
-    send maker "$DESK" post_offer --lender "$(addr maker)" --asset "$SHARE" --price "$1" --rate_bps "$2" \
-      --term_secs "$3" --grace_secs "$4" --bond_bps "$5" --min_units $U --units $((200 * U)) --expires_at $EXPIRES
-    step "standing offer $RESULT: 200 test shares" "$HASH"
-  }
-  offer 9950000 500 3600 3600 200
-  offer 9800000 600 604800 86400 300
-  send maker "$DESK" post_signed_offer --lender "$(addr maker)" --asset "$TOKEN" --delivery_secs 86400 --terms \
-    "{\"price\":\"980000000\",\"rate_bps\":600,\"term_secs\":604800,\"grace_secs\":86400,\"bond_bps\":300,\"min_units\":\"100000\",\"units\":\"10000000\",\"expires_at\":$EXPIRES}"
-  step "standing offer $RESULT: 100 Spiko test shares, signed" "$HASH"
+  standing_offers
 
   jq -n --arg net "Test SDF Network ; September 2015" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     --arg desk "$DESK" --arg desk_hash "$(sum $DESK_WASM)" --arg fund "$FUND" --arg fund_hash "$(sum $FUND_WASM)" \
@@ -199,6 +218,7 @@ if [ "$MODE" = deploy ]; then
       spiko_source:{repo:"https://github.com/spiko-tech/stellar-contracts", commit:$commit},
       accounts:{deployer:$deployer, maker:$maker},
       pending:{}, costs:{}, steps:$steps[0]}' >"$OUT"
+  scripts/demo.sh faucet
   echo "== deployed: $OUT"
   echo "desk $DESK"
   exit 0
@@ -208,6 +228,72 @@ touch "$TMP/recording"
 get() { jq -r "$1" "$OUT"; }
 DESK=$(get .desk.id) FUND=$(get .test_fund.id) SHARE=$(get .share.sac) CODE=$(get .share.code)
 ISSUER=$(get .share.issuer) TOKEN=$(get .spiko_token.id) MANAGER=$(get .spiko_permission_manager.id)
+
+# ---------------------------------------------------------------- faucet
+if [ "$MODE" = faucet ]; then
+  timeout 900 stellar contract build >"$LOG" 2>&1 || die "build"
+  WASM=target/wasm32v1-none/release/spiko_faucet.wasm
+  GRANT=100000000 # 1,000 shares at 5 decimals
+  deploy_wasm $WASM --token "$TOKEN" --manager "$MANAGER" --desk "$DESK" --amount $GRANT
+  FAUCET=$ID
+  record --arg id "$FAUCET" --arg h "$(shasum -a 256 $WASM | cut -d' ' -f1)" --arg a $GRANT \
+    '.spiko_faucet = {id:$id, wasm_hash:$h, amount:$a, test_deployment:true}'
+  step "deploy spiko_faucet" "$HASH"
+  for role in WLISTER MINTER; do
+    send deployer "$MANAGER" grant_role --caller "$(addr deployer)" --account "$FAUCET" --role $role
+    step "grant $role to spiko_faucet" "$HASH"
+  done
+
+  echo "== a new account, its own signature only"
+  JK=judge$RUN
+  account $JK
+  JUDGE=$(addr $JK)
+  send $JK "$FAUCET" claim --who "$JUDGE"
+  step "faucet claim: allowlisted and minted 1,000 shares" "$HASH"
+  eq "$(spiko_of "$JUDGE")" $GRANT "claimed amount"
+  refused "second claim by the same account" 301 $JK "$FAUCET" claim --who "$JUDGE"
+  eq "$(view "$MANAGER" has_role --account "$DESK" --role WLISTED)" null "desk is not allowlisted"
+
+  SOFFER=$(maker_offers '.delivery == 1' | tail -1)
+  [ -n "$SOFFER" ] || die "no standing signed offer"
+  classic $JK change-trust --line "$USDC"
+  send $JK "$DESK" sell --seller "$JUDGE" --offer_id "$SOFFER" --units 100000 --pay_to "$JUDGE"
+  REPO=$RESULT
+  step "claimer sells 1 share into standing offer $SOFFER, repo $REPO" "$HASH"
+  classic $JK path-payment-strict-receive --send-asset native --send-max $((5 * U)) \
+    --destination "$JUDGE" --dest-asset "$USDC" --dest-amount $U
+  step "claimer buys 1 USDC for the interest" "$HASH"
+  send $JK "$DESK" request_return --repo_id "$REPO" --max_pay $(($(view "$DESK" owed --repo_id "$REPO" | tr -d '"') + 100000))
+  step "claimer request_return repo $REPO" "$HASH"
+  send maker "$DESK" deliver --repo_id "$REPO"
+  step "maker delivers repo $REPO" "$HASH"
+  eq "$(repo_field "$REPO" status)" 1 "status Repurchased"
+  eq "$(spiko_of "$JUDGE")" $GRANT "claimer has the shares back"
+  eq "$(spiko_of "$DESK")" 0 "desk Spiko shares"
+  exit 0
+fi
+
+# ---------------------------------------------------------------- renew
+if [ "$MODE" = renew ]; then
+  MAKER=$(addr maker)
+  for id in $(maker_offers); do
+    send maker "$DESK" cancel_offer --offer_id "$id"
+    step "cancel standing offer $id" "$HASH"
+  done
+  if [ "$(credit_of "$MAKER")" != 0 ]; then
+    send maker "$DESK" withdraw --who "$MAKER"
+    step "maker withdraws its credit" "$HASH"
+  fi
+  # 200 and 200 test shares plus 100 Spiko shares, cash and bond: 505.8 USDC.
+  SHORT=$((510 * U - $(cash_of "$MAKER")))
+  if [ "$SHORT" -gt 0 ]; then
+    classic maker path-payment-strict-receive --send-asset native --send-max $((SHORT * 3)) \
+      --destination "$MAKER" --dest-asset "$USDC" --dest-amount $SHORT
+    step "maker buys USDC for XLM on the DEX" "$HASH"
+  fi
+  standing_offers
+  exit 0
+fi
 
 # ---------------------------------------------------------------- finish
 if [ "$MODE" = finish ]; then
@@ -388,7 +474,6 @@ send deployer "$TOKEN" mint --account "$SELLER" --amount 100000000 --caller "$(a
 step "mint 1,000 Spiko test shares to the seller" "$HASH"
 buy_usdc_more() { classic "$1" path-payment-strict-receive --send-asset native --send-max $(($2 * 3 * U)) --destination "$(addr "$1")" --dest-asset "$USDC" --dest-amount $(($2 * U)); step "$1 buys $2 more USDC" "$HASH"; }
 buy_usdc_more $K1 30
-spiko_of() { view "$TOKEN" balance --account "$1" | tr -d '"'; }
 refused "allowance offer on a token without allowances" 110 $K1 "$DESK" post_offer --lender "$L1" \
   --asset "$TOKEN" --price 1000000000 --rate_bps 500 --term_secs 3600 --grace_secs 3600 --bond_bps 200 \
   --min_units 1 --units 3000000 --expires_at $(($(date +%s) + 518400))

@@ -142,6 +142,18 @@ Topic 0 is the event name in snake case, then the topic fields in order. Data is
 | defaulted | repo_id, seller, lender | units, bond |
 | withdrawn | who | amount |
 
+## spiko_faucet (testnet only)
+
+Holds `WLISTER` and `MINTER` on this deployment's Spiko permission manager, so a visitor can try Signed delivery with no help from us.
+
+- `claim(who)`: `who` signs. Allowlists `who` on the token and mints it `amount()` (1,000 shares, raw `100000000`), once per address. No trustline is needed.
+- Views: `has_claimed(who) -> bool`, `amount()`, `token()`, `manager()`, `desk()`.
+- Errors: `301 AlreadyClaimed`, `302 DeskRefused`. A paused token fails the whole call, so nothing is recorded.
+- Event: `Claimed { who (topic), amount }`.
+- Contract id: `spiko_faucet.id` in `deployments/testnet.json`.
+
+A claimer who sells into the standing signed offer and calls `request_return` gets the shares back when the offer's lender signs `deliver`. If the lender has not delivered by `deliver_by`, `claim_failed` pays the claimer the bond.
+
 ## test_fund (testnet only)
 
 Constructor: `__constructor(share: Address, grant: i128)`. The contract is the admin of the share SAC.
