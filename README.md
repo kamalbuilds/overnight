@@ -9,7 +9,7 @@ Overnight is a repo desk for permissioned fund shares on Stellar. The shares go 
 - **The seller:** a treasury or fund desk that holds tokenized fund shares and needs USDC before the fund pays out a redemption.
 - **The lender:** another approved holder with idle USDC that wants a short, secured return.
 
-The first target is Spiko's USTBL. On mainnet it has 453 holders. All 453 are on Spiko's allowlist, all 453 accounts have one signer, their own key, and shares have moved between holders 198 times ([method and sources](gtm/overnight/KILL.md), read 2026-12-28).
+The first target is Spiko's money market funds. On Stellar mainnet USTBL has 453 holders, SAFO 1,250 and EUTBL 1,751, and every holder account can sign with its own key. USTBL shares have moved between holders 198 times ([method and sources](gtm/overnight/KILL.md), read 2026-12-28).
 
 ## The problem
 
@@ -45,6 +45,7 @@ There is no price oracle, no liquidation, no admin key, no upgrade path and no f
 | Desk | [CCPP35Q7SJ4LIPMM6SH5V2WMSWZJRLSXAVHUZRPQ2C3Z457DYM22RCQN](https://stellar.expert/explorer/testnet/contract/CCPP35Q7SJ4LIPMM6SH5V2WMSWZJRLSXAVHUZRPQ2C3Z457DYM22RCQN) |
 | Test fund (approves visitors and mints test shares) | [CAZVIYO3IQCLYSA2EUS44FRU6NC3XQ544OJH26EL3AY44XW2FFPZPMCN](https://stellar.expert/explorer/testnet/contract/CAZVIYO3IQCLYSA2EUS44FRU6NC3XQ544OJH26EL3AY44XW2FFPZPMCN) |
 | Test share | [CCSIILTHTCPDXVSSPNXJWZ2MLUVRMSJYUWBJWZ3ZIVGIZRTDLPQHVSN2](https://stellar.expert/explorer/testnet/contract/CCSIILTHTCPDXVSSPNXJWZ2MLUVRMSJYUWBJWZ3ZIVGIZRTDLPQHVSN2) |
+| Spiko faucet (allowlists visitors on our Spiko deployment) | [CAUPMB7MNEWQGFIC57BBSF6VVDIWBK2CJENRYTRH5GDNTBEA3BSGVYEJ](https://stellar.expert/explorer/testnet/contract/CAUPMB7MNEWQGFIC57BBSF6VVDIWBK2CJENRYTRH5GDNTBEA3BSGVYEJ) |
 | Spiko token, built from Spiko's source | [CASXLHOU2RCCXETDP4R3GGCK676GL7UG2OT2XR5XPDHRMD74QHUBCTNZ](https://stellar.expert/explorer/testnet/contract/CASXLHOU2RCCXETDP4R3GGCK676GL7UG2OT2XR5XPDHRMD74QHUBCTNZ) |
 
 | What happened | Transaction |
@@ -92,7 +93,7 @@ scripts/build-spiko.sh && cargo test
 cd web && npm ci && npm run dev
 ```
 
-Open **Try it** to run a sale, a buy back, a roll and a failed return with four throwaway testnet accounts. It needs no wallet.
+Open **Try it**. It needs no wallet: throwaway testnet accounts play every party. One run uses the Spiko token with signed delivery. The other uses a classic asset and goes through a sale, a buy back, a roll and a lender who fails.
 
 ## Where to look in the code
 
@@ -100,6 +101,7 @@ Open **Try it** to run a sale, a buy back, a roll and a failed return with four 
 |---|---|
 | `contracts/desk` | The repo desk |
 | `contracts/test_fund` | Plays the fund issuer on testnet: approves visitors and mints test shares |
+| `contracts/spiko_faucet` | Lets a testnet visitor onto the allowlist of our Spiko deployment |
 | `contracts/INTERFACE.md` | Functions, errors, events and token conditions |
 | `contracts/MUTATIONS.md` | Guards removed one at a time, and the tests that catch each |
 | `audit/FINDINGS.md` | Our internal adversarial review, with a test for each finding |
@@ -111,5 +113,6 @@ Open **Try it** to run a sale, a buy back, a roll and a failed return with four 
 - `TESTFUND` is a test share that we issue. It has the same three issuer controls as a regulated fund share: approval, freeze and clawback.
 - The Spiko token on testnet is **our own deployment** of [Spiko's public source](https://github.com/spiko-tech/stellar-contracts) at commit `60b7110`, unmodified. Its shares have no value. Spiko has not reviewed or endorsed Overnight.
 - The standing offers on the desk are ours.
+- No Spiko holder has used Overnight, and we have not asked Spiko whether its fund terms allow a repo.
 - Overnight runs on testnet. The review in `audit/` is our own work, not a third-party audit.
 - A lender who fails keeps the shares and has paid the price plus the bond. The app shows the seller that amount before they sign, so they can compare it with what the shares are worth to them.
