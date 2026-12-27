@@ -10,24 +10,26 @@ Source of truth for the web and script lanes. Soroban, soroban-sdk 30.0.0. Amoun
 4. `roll` also needs the seller to be authorized on the share (`SellerCannotReceive`).
 5. `Offer` and `Repo` carry their `id`. `Offer` also carries `cash_left` and `bond_left`.
 6. Signed offers are posted with `post_signed_offer`; `post_offer` keeps its signature and makes Allowance offers.
-7. `claim_failed` is signed by the seller (SPEC says anyone), and it moves 1 raw share unit from the seller to the seller. See "Signed delivery".
+7. `claim_failed` is signed by the seller (SPEC says anyone), and it moves 1 raw share unit from the seller to the seller. `deliver` has no deadline while the repo is Returning, and `deliver_by` is never before maturity. See "Signed delivery".
+8. Audit fixes: interest has a minimum (`billed` below). `sell` and `roll` fail with LenderFault if the new lender cannot deliver. `post_offer` accepts Stellar Asset Contract shares only (else BadAsset). A lender whose balance or allowance is below the units is at fault even while the seller is frozen.
 
 ## Signed delivery (tokens with no allowance, such as Spiko's)
 
 ```text
-sell ─> Open ─request_return(seller)─> Returning ─deliver(lender), now <= deliver_by──────────> Repurchased
+sell ─> Open ─request_return(seller)─> Returning ─deliver(lender), any time while Returning──> Repurchased
                                             ├─claim_failed(seller), now > deliver_by─────────> FailedDelivery
                                             └─close_default(anyone), now > deliver_by + 7d───> Unwound
 ```
 
-- `request_return`: interest stops, the desk holds `owed`, `deliver_by = now + delivery_secs`.
-- `deliver`: the lender signs the share transfer. Any failure reverts.
+- `request_return`: interest stops, the desk holds `owed`, `deliver_by = max(now, matures_at) + delivery_secs`. An early request never shortens the lender's time, so the seller's cash waits until then unless the lender delivers sooner.
+- `deliver`: the lender signs the share transfer. Any failure reverts. It works as long as the repo is Returning, also after `deliver_by`, so a pause lifted late does not cost the lender the bond. After `deliver_by` the lender's `deliver` and the seller's `claim_failed` race; the first wins.
 - `claim_failed`: seller is credited `owed` plus the bond and keeps the original cash. The call first transfers 1 raw unit from seller to seller. If the seller cannot receive (removed from the issuer's allowlist, token paused), that transfer fails and nothing is paid. **A seller must keep at least 1 raw unit** (`sell` enforces it: `KeepOneUnit`).
 - `close_default` on a Returning repo, after `deliver_by + 604800`: seller gets `owed` back, lender gets the bond back and keeps the shares. Nobody gains.
 - `roll` rejects Signed repos (`RollUnsupported`): the old lender's shares cannot move without the old lender.
-- A Signed offer on a Stellar Asset Contract is rejected (`UseAllowance`): there a holder can block receipt with a trustline limit and still pass the 1 unit proof. Signed mode assumes a token where a holder cannot make itself unable to receive (Spiko: renouncing the allowlist role panics).
+- A Signed offer on a Stellar Asset Contract is rejected (`UseAllowance`): there a holder can block receipt with a trustline limit and still pass the 1 unit proof.
+- **Condition for a Signed token: a holder cannot change its own right to receive, and there is no cap on a holding.** A holder who can block and unblock itself can block for the window and claim after unblocking; a capped holder can pass the 1 unit proof while the full delivery cannot land. The desk cannot detect either. Checked: Spiko's token at 60b7110 (renouncing the allowlist role panics, no cap). Whether Spiko's account settings let an investor remove a wallet is not checked. Show lenders which tokens were checked.
 - `deliver` does not try to guess who is at fault. A contract sees the same error for a missing signature and for a token `assert!`, so a lender could sign only a probe and fake a seller fault.
-- Remaining case, plainly: if the token is paused or the seller is off the allowlist for the whole delivery window and allowed again before `claim_failed`, the lender loses the bond although it could not deliver.
+- Remaining case, plainly: if the token is paused or the seller is off the allowlist through `deliver_by` and the seller claims before the lender delivers afterwards, the lender loses the bond although it could not deliver in time.
 
 ## desk
 
@@ -61,7 +63,7 @@ fn delivery_status(repo_id: u64) -> DeliveryStatus;
 
 Limits: price > 0; rate_bps 0..=10000; term_secs 3600..=2_592_000; grace_secs 3600..=259_200; bond_bps 1..=5000; min_units 1..=units; now < expires_at <= now + 604_800. An offer can be filled while now < expires_at. A fill below min_units is allowed only when it empties the offer. A fill whose cash or bond rounds to zero is rejected.
 
-`cash(fill) = floor(units * price / UNIT)`, `bond = floor(cash * bond_bps / 10000)`, `owed = cash + ceil(cash * rate_bps * elapsed / (10000 * 360 * 86400))`. Rounding dust left in a fully filled offer is credited to the lender.
+`cash(fill) = floor(units * price / UNIT)`, `bond = floor(cash * bond_bps / 10000)`, `owed = cash + ceil(cash * rate_bps * billed / (10000 * 360 * 86400))` with `billed = max(elapsed, min(term_secs, 86400))`. Rounding dust left in a fully filled offer is credited to the lender.
 
 Repurchase, request_return and roll are allowed while now <= grace_ends_at. close_default on an Open repo is allowed while now > grace_ends_at. delivery_secs 3600..=259_200.
 
@@ -108,11 +110,18 @@ struct DeliveryStatus { seller_can_receive: bool, lender_authorized: bool, lende
 | 113 | BelowMinUnits | 127 | OfferClosed |
 | 114 | InsufficientUnits | 128 | InvalidDelivery (delivery_secs) |
 | 129 | WrongDelivery | 130 | RepoNotReturning |
-| 131 | DeliveryExpired | 132 | DeliveryPending |
+| 131 | (unused) | 132 | DeliveryPending |
 | 133 | RollUnsupported | 134 | UseAllowance |
-| 135 | KeepOneUnit | | |
+| 135 | KeepOneUnit | 136 | CashBlocked (close_default) |
 
 `repurchase` on a Signed repo and `request_return` on an Allowance repo fail with WrongDelivery. `deliver` on a Signed repo ends it with the `repurchased` event.
+
+## Client notes (from the audit)
+
+- Beside every offer show what a seller ends with if the lender fails: `price * (1 + bond_bps / 10000)` per share. Above that share value the lender profits by failing; the desk has no price to check it.
+- `post_offer` and `repurchase` can fail if state moved between simulation and submission (another repurchase changed the allowance, or the lender repaired a fault). Simulate again and retry.
+
+- If the USDC issuer blocks the desk contract, `close_default` fails with CashBlocked. It only delays: once unblocked, a repo past grace can be closed and no longer repurchased.
 
 Desk codes start at 101. A failing token transfer surfaces the token's own code unchanged (SAC: 9 allowance, 10 balance, 11 deauthorized, 13 trustline missing), so codes below 101 are always from the share or USDC contract.
 

@@ -159,11 +159,13 @@ impl Sim {
                     let r = c.repo(&id);
                     // I5: the lender's cash line plays no part.
                     let want = r.status == RepoStatus::Returning
-                        && now <= r.deliver_by
                         && !self.paused
                         && self.allowed(&r.lender)
                         && self.allowed(&r.seller)
                         && self.s.shares().balance(&r.lender) >= r.units;
+                    if want && now > r.deliver_by {
+                        hit("late deliver");
+                    }
                     let lender_cash = w.entry(&r.lender, &w.cash_asset).flags == AUTHORIZED;
                     assert_eq!(c.try_deliver(&id).is_ok(), want, "deliver {:?}", r);
                     if want {
@@ -177,8 +179,9 @@ impl Sim {
             Op::Claim { repo } => {
                 if let Some(id) = self.repo_id(repo) {
                     let r = c.repo(&id);
-                    // I4: never inside the delivery window, never for a seller
-                    // who could not have received.
+                    // I4: never inside the delivery window (which never ends
+                    // before maturity), never for a seller who cannot receive.
+                    assert!(r.status != RepoStatus::Returning || r.deliver_by > r.matures_at);
                     let due = r.status == RepoStatus::Returning && now > r.deliver_by;
                     let receives = !self.paused
                         && self.allowed(&r.seller)
@@ -281,6 +284,7 @@ fn random_signed_sequences_hold_the_invariants() {
         "request",
         "deliver",
         "deliver with lender cash line broken",
+        "late deliver",
         "claim paid",
         "claim refused",
         "default",

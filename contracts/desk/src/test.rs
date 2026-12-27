@@ -577,6 +577,10 @@ fn close_default_only_after_grace() {
         assert_eq!(code(w.client().try_close_default(&id)), Error::GraceNotOver);
     }
     w.set_time(grace_end + 1);
+    let cash = StellarAssetClient::new(&w.env, &w.cash);
+    cash.set_authorized(&w.desk, &false);
+    assert_eq!(code(w.client().try_close_default(&id)), Error::CashBlocked);
+    cash.set_authorized(&w.desk, &true);
     w.client().close_default(&id);
     assert_eq!(w.client().repo(&id).status, RepoStatus::Defaulted);
     assert_eq!(w.client().credit(&lender), BOND);

@@ -235,7 +235,8 @@ fn request_return_stops_interest_and_holds_the_payment() {
         assert_eq!(code(c.try_request_return(&id, &(owed - 1))), Error::MaxPayExceeded);
         c.request_return(&id, &(owed + 7 * U));
         let r = c.repo(&id);
-        assert_eq!((r.status, r.owed, r.deliver_by), (RepoStatus::Returning, owed, t + DAY));
+        let due = t.max(START + WEEK) + DAY;
+        assert_eq!((r.status, r.owed, r.deliver_by), (RepoStatus::Returning, owed, due));
         assert_eq!(s.w.cash_token().balance(&seller), 1_100 * U - owed);
         assert_eq!(s.w.desk_cash(), owed + BOND);
         s.w.set_time(t + 3 * DAY);
@@ -265,27 +266,60 @@ fn modes_do_not_cross() {
     assert_eq!(code(c.try_roll(&allowance, &signed_offer, &(100 * U))), Error::WrongDelivery);
 }
 
+/// A repo requested one day in falls due one day after maturity.
+const DUE: u64 = START + WEEK + DAY;
+
 #[test]
-fn deliver_is_open_through_the_last_second_and_pays_the_lender() {
-    for (late, ok) in [(0, true), (DAY, true), (DAY + 1, false)] {
+fn an_early_request_does_not_bring_the_deadline_before_maturity() {
+    let s = Spiko::new();
+    let (_, _, id, _) = s.returning();
+    let c = s.w.client();
+    assert_eq!(c.repo(&id).deliver_by, DUE);
+    s.w.set_time(DUE);
+    assert_eq!(code(c.try_claim_failed(&id)), Error::DeliveryPending);
+    // Requested inside grace, the window runs from the request.
+    let s = Spiko::new();
+    let (_, _, id) = s.repo();
+    let t = START + WEEK + 100;
+    s.w.set_time(t);
+    let c = s.w.client();
+    c.request_return(&id, &c.owed(&id));
+    assert_eq!(c.repo(&id).deliver_by, t + DAY);
+}
+
+/// Until the seller claims, the lender may still deliver, also after the
+/// deadline: a pause lifted late must not cost an honest lender the bond.
+#[test]
+fn deliver_pays_the_lender_as_long_as_nobody_claimed() {
+    for t in [START + DAY, DUE, DUE + 1, DUE + 3 * DAY] {
         let s = Spiko::new();
         let (lender, seller, id, owed) = s.returning();
         let c = s.w.client();
-        s.w.set_time(START + DAY + late);
-        let r = c.try_deliver(&id);
-        if ok {
-            assert!(r.is_ok());
-            assert_eq!(s.shares().balance(&seller), LOT + 1);
-            assert_eq!(s.shares().balance(&lender), 0);
-            assert_eq!(c.repo(&id).status, RepoStatus::Repurchased);
-            assert_eq!(c.credit(&lender), owed + BOND);
-            assert_eq!(s.w.desk_cash(), owed + BOND);
-            assert_eq!(code(c.try_deliver(&id)), Error::RepoNotReturning);
-        } else {
-            assert_eq!(code(r), Error::DeliveryExpired);
-        }
+        s.w.set_time(t);
+        s.pause(true);
+        fails(c.try_deliver(&id));
+        s.pause(false);
+        c.deliver(&id);
+        assert_eq!(s.shares().balance(&seller), LOT + 1);
+        assert_eq!(s.shares().balance(&lender), 0);
+        assert_eq!(c.repo(&id).status, RepoStatus::Repurchased);
+        assert_eq!(c.credit(&lender), owed + BOND);
+        assert_eq!(s.w.desk_cash(), owed + BOND);
+        assert_eq!(code(c.try_deliver(&id)), Error::RepoNotReturning);
+        assert_eq!(code(c.try_claim_failed(&id)), Error::RepoNotReturning);
         assert_eq!(s.shares().balance(&s.w.desk), 0);
     }
+}
+
+/// `claim_failed` depends on Spiko's token accepting a transfer to oneself.
+#[test]
+fn spiko_accepts_a_one_unit_transfer_to_oneself() {
+    let s = Spiko::new();
+    let who = s.holder(0, 1);
+    s.shares().transfer(&who, &who, &1);
+    assert_eq!(s.shares().balance(&who), 1);
+    s.allow(&who, false);
+    assert!(s.shares().try_transfer(&who, &who, &1).is_err());
 }
 
 #[test]
@@ -293,9 +327,9 @@ fn a_missed_delivery_refunds_the_seller_and_pays_the_bond() {
     let s = Spiko::new();
     let (lender, seller, id, _) = s.returning();
     let c = s.w.client();
-    s.w.set_time(START + 2 * DAY);
+    s.w.set_time(DUE);
     assert_eq!(code(c.try_claim_failed(&id)), Error::DeliveryPending);
-    s.w.set_time(START + 2 * DAY + 1);
+    s.w.set_time(DUE + 1);
     c.claim_failed(&id);
     assert_eq!(s.w.cash_token().balance(&seller), 1_100 * U + BOND);
     assert_eq!(s.shares().balance(&seller), 1);
@@ -333,7 +367,7 @@ fn a_seller_who_cannot_receive_cannot_claim_the_bond() {
         if stops_delivery {
             fails(c.try_deliver(&id));
         }
-        s.w.set_time(START + 2 * DAY + 1);
+        s.w.set_time(DUE + 1);
         fails(c.try_claim_failed(&id));
         assert_eq!(c.repo(&id).status, RepoStatus::Returning);
         assert_eq!(s.w.desk_cash(), owed + BOND);
@@ -380,7 +414,7 @@ fn a_lender_who_cannot_deliver_pays_the_bond() {
             assert!(c.delivery_status(&id).lender_fault);
         }
         fails(c.try_deliver(&id));
-        s.w.set_time(START + 2 * DAY + 1);
+        s.w.set_time(DUE + 1);
         c.claim_failed(&id);
         assert_eq!(s.w.cash_token().balance(&seller), 1_100 * U + BOND);
     }
@@ -459,7 +493,7 @@ fn every_signed_step_needs_its_signer() {
     let c = s.w.client();
     assert!(c.try_request_return(&id, &(2 * CASH)).is_err());
     assert!(c.try_deliver(&returning).is_err());
-    s.w.set_time(START + DAY + 1);
+    s.w.set_time(DUE + 1);
     assert!(c.try_claim_failed(&returning).is_err());
 }
 
