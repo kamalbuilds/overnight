@@ -99,7 +99,7 @@ Open **Try it** to run a sale, a buy back, a roll and a failed return with four 
 | Path | What is there |
 |---|---|
 | `contracts/desk` | The repo desk |
-| `contracts/test_fund` | The testnet stand-in for a fund issuer |
+| `contracts/test_fund` | Plays the fund issuer on testnet: approves visitors and mints test shares |
 | `contracts/INTERFACE.md` | Functions, errors, events and token conditions |
 | `contracts/MUTATIONS.md` | Guards removed one at a time, and the tests that catch each |
 | `audit/FINDINGS.md` | Our internal adversarial review, with a test for each finding |
