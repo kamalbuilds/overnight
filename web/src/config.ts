@@ -49,3 +49,5 @@ function read(): Deployment | null {
 }
 
 export const DEPLOYMENT = read();
+export const LOAD_ERROR =
+  'Could not load contract addresses: this build found no desk and test_fund ids in deployments/testnet.json. Build again from a full checkout of the repository.';

@@ -1,5 +1,5 @@
 import { nativeToScVal } from '@stellar/stellar-sdk';
-import { DEPLOYMENT, USDC } from '../config.ts';
+import { DEPLOYMENT, LOAD_ERROR, USDC } from '../config.ts';
 import { addr, i128, invoke, sourceAuth, u32, u64, view, type Progress, type Signer } from './chain.ts';
 import { UserError } from './errors.ts';
 import { interest } from './format.ts';
@@ -49,7 +49,7 @@ export type Repo = {
 };
 
 function ids() {
-  if (!DEPLOYMENT) throw new UserError('The contracts are not deployed to testnet yet.');
+  if (!DEPLOYMENT) throw new UserError(LOAD_ERROR);
   return DEPLOYMENT;
 }
 

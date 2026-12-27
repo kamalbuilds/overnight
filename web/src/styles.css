@@ -26,7 +26,7 @@ a { color: var(--accent); text-underline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mono, td.num, dd { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.mono { font-size: 12px; white-space: nowrap; margin-right: 8px; }
+.mono { display: inline-block; font-size: 12px; white-space: nowrap; margin-right: 8px; }
 .muted { color: var(--muted); }
 .label { font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 4px; }
 
@@ -113,13 +113,13 @@ tbody tr:hover { background: var(--sunk); }
 tr.contract th, tr.contract td { border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
 
 .steps { list-style: none; margin: 0; padding: 0; }
-.steps li { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin-bottom: 6px; }
-.steps h2 { font-size: 14px; margin: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.steps > li { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin-bottom: 6px; }
+.steps h2 { font-size: 14px; margin: 0; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; }
 .steps .n { font: 600 12px/1 var(--mono); min-width: 18px; color: var(--muted); }
-.steps li.done p { margin: 4px 0 0 26px; }
-.steps li.later { background: transparent; color: var(--muted); }
-.steps li.later h2 { font-weight: 500; }
-.steps li.now { border: 2px solid var(--accent); }
+.steps > li.done p { margin: 4px 0 0 26px; }
+.steps > li.later { background: transparent; color: var(--muted); }
+.steps > li.later h2 { font-weight: 500; }
+.steps > li.now { border: 2px solid var(--accent); }
 .ticket { margin-top: 8px; }
 
 .moves { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }

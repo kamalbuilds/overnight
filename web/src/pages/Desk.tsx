@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { DEPLOYMENT, USDC } from '../config.ts';
+import { DEPLOYMENT, LOAD_ERROR, USDC } from '../config.ts';
 import { addr, balance, friendbot, trust, u64, view, type Progress, type Signer } from '../lib/chain.ts';
 import * as desk from '../lib/desk.ts';
 import { bondFor, cashFor, contractPrice, duration, fmt, parseAmount, pct, perShare } from '../lib/format.ts';
@@ -221,7 +221,11 @@ export function Desk() {
   }, [book.reload]);
 
   if (!DEPLOYMENT)
-    return <p className="panel failure">The contracts are not deployed to testnet yet, so the desk is empty.</p>;
+    return (
+      <p className="panel failure" role="alert">
+        {LOAD_ERROR}
+      </p>
+    );
 
   const s = share.data;
   const code = s?.code ?? 'shares';

@@ -215,11 +215,15 @@ export async function buyWithXlm(signer: Signer, code: string, issuer: string, a
   return submit(signer, op, false, progress);
 }
 
+// asked over RPC: a Horizon 404 for a new account would show up as a console error
 export async function accountExists(address: string): Promise<boolean> {
-  const { status } = await fetchJson(`${HORIZON_TESTNET}/accounts/${address}`);
-  if (status === 200) return true;
-  if (status === 404) return false;
-  throw new UserError('Testnet Horizon did not answer. Try again.');
+  try {
+    await withTimeout(server.getAccount(address));
+    return true;
+  } catch (err) {
+    if (/account not found/i.test(err instanceof Error ? err.message : String(err))) return false;
+    throw new UserError('Testnet RPC did not answer. Try again.');
+  }
 }
 
 export async function friendbot(address: string): Promise<string | null> {

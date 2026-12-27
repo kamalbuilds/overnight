@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Keypair } from '@stellar/stellar-sdk';
-import { DEPLOYMENT, USDC } from '../config.ts';
+import { DEPLOYMENT, LOAD_ERROR, USDC } from '../config.ts';
 import {
   balance,
   buyWithXlm,
@@ -424,7 +424,11 @@ export function TryIt() {
   const at = run.done.length;
 
   if (!DEPLOYMENT)
-    return <p className="panel failure">The contracts are not deployed to testnet yet, so there is nothing to try.</p>;
+    return (
+      <p className="panel failure" role="alert">
+        {LOAD_ERROR}
+      </p>
+    );
   if (!share.data)
     return (
       <div className="panel" aria-busy={share.loading}>
