@@ -11,7 +11,7 @@ type Fail = { message: string; hash?: string } | null;
 
 async function loadBook() {
   const [offers, repos] = await Promise.all([desk.allOffers(), desk.allRepos()]);
-  const open = repos.filter((r) => r.status === 0);
+  const open = repos.filter((r) => r.status === 0 || r.status === desk.RETURNING);
   const owed = new Map(await Promise.all(open.map(async (r) => [r.id, await desk.getOwed(r.id)] as const)));
   const assets = new Map(
     await Promise.all([...new Set([...offers, ...repos].map((x) => x.asset))].map(async (a) => [a, await desk.getAsset(a)] as const)),
@@ -92,6 +92,9 @@ const FIELDS = [
 function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: Ask) => void }) {
   const [v, setV] = useState<Record<string, string>>(Object.fromEntries(FIELDS.map((f) => [f[0], f[2]])));
   const [error, setError] = useState<Fail>(null);
+  const [signed, setSigned] = useState(false);
+  const [token, setToken] = useState('');
+  const [windowHours, setWindowHours] = useState('24');
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -102,11 +105,15 @@ function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: 
         if (!(n >= lo && n <= hi)) throw new Error(`${label} must be between ${lo} and ${hi}.`);
         return n;
       };
+      const a = signed ? await desk.getAsset(token.trim()) : share;
+      const deliverySecs = Math.round(Number(windowHours) * 3600);
+      if (signed && !(deliverySecs >= 3600 && deliverySecs <= 259_200))
+        throw new Error('Delivery window must be between 1 and 72 hours.');
       const terms: desk.OfferTerms = {
-        asset: share.sac,
-        units: parseAmount(v.units, share.decimals),
-        min_units: parseAmount(v.min, share.decimals),
-        price: contractPrice(parseAmount(v.price), share.decimals),
+        asset: a.sac,
+        units: parseAmount(v.units, a.decimals),
+        min_units: parseAmount(v.min, a.decimals),
+        price: contractPrice(parseAmount(v.price), a.decimals),
         rate_bps: Math.round(num('rate', 0, 100, 'Rate') * 100),
         term_secs: Math.round(num('term', 1, 720, 'Term') * 3600),
         grace_secs: Math.round(num('grace', 1, 72, 'Grace') * 3600),
@@ -127,9 +134,14 @@ function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: 
         moves: [
           { kind: 'cash', what: `${fmt(cash)} test USDC`, from: 'your wallet', to: 'contract' },
           { kind: 'cash', what: `${fmt(bond)} test USDC bond`, from: 'your wallet', to: 'contract' },
-          { kind: 'flag', what: `Allows the contract to move ${fmt(terms.units, share.decimals)} ${share.code} from you at buy back` },
+          {
+            kind: 'flag',
+            what: signed
+              ? `No allowance. You must sign the return of up to ${fmt(terms.units, a.decimals)} ${a.code} within ${duration(deliverySecs)} of a request, or lose the bond`
+              : `Allows the contract to move ${fmt(terms.units, a.decimals)} ${a.code} from you at buy back`,
+          },
         ],
-        run: (p) => desk.postOffer(me, terms, p),
+        run: (p) => (signed ? desk.postSignedOffer(me, terms, deliverySecs, p) : desk.postOffer(me, terms, p)),
       });
     } catch (err) {
       setError(toError(err));
@@ -140,6 +152,25 @@ function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: 
     <form className="panel" onSubmit={submit} aria-labelledby="post-h">
       <h2 id="post-h">Lend: post an offer</h2>
       <div className="fields">
+        <label>
+          How shares come back
+          <select value={signed ? 'signed' : 'allowance'} onChange={(e) => setSigned(e.target.value === 'signed')}>
+            <option value="allowance">Allowance ({share.code}, the test share)</option>
+            <option value="signed">You sign the return (tokens with no allowance)</option>
+          </select>
+        </label>
+        {signed && (
+          <>
+            <label>
+              Share token contract
+              <input value={token} onChange={(e) => setToken(e.target.value)} placeholder="C…" required />
+            </label>
+            <label>
+              Delivery window, hours (1 to 72)
+              <input inputMode="decimal" value={windowHours} onChange={(e) => setWindowHours(e.target.value)} required />
+            </label>
+          </>
+        )}
         {FIELDS.map(([k, label]) => (
           <label key={k}>
             {label}
@@ -220,6 +251,8 @@ export function Desk() {
       const fresh = await desk.getOffer(o.id);
       if (Date.now() / 1000 >= Number(fresh.expires_at)) throw new Error('This offer has expired.');
       const have = (await balance(a.sac, me!.address)) ?? 0n;
+      if (o.delivery === desk.SIGNED && units >= have)
+        throw new Error('Keep at least one smallest share unit in your wallet on a signed-delivery offer.');
       if (units > have) throw new Error(`You hold ${show(have)} ${a.code}, not ${show(units)}.`);
       const cash = cashFor(units, o.price);
       setAsking({
@@ -260,6 +293,88 @@ export function Desk() {
         run: (p) => desk.repurchase(me!, r.id, max, p),
       });
     });
+
+  const askReturn = (r: desk.Repo) =>
+    guard('Reading', async () => {
+      const owed = await desk.getOwed(r.id);
+      const max = desk.maxPay(owed, r);
+      const have = (await balance(USDC.sac, me!.address)) ?? 0n;
+      if (have < max) throw new Error(`Not enough USDC. The request needs up to ${fmt(max)} and you hold ${fmt(have)}.`);
+      setAsking({
+        title: `Request shares back, repo #${r.id}`,
+        moves: [
+          { kind: 'cash', what: `${fmt(owed)} test USDC (ceiling ${fmt(max)}), held until delivery`, from: 'your wallet', to: 'contract' },
+          { kind: 'flag', what: `Interest stops. The lender has ${duration(Number(r.delivery_secs))} to sign ${qty(r.units, r.asset)} back, or you get this cash back plus the bond` },
+        ],
+        run: (p) => desk.requestReturn(me!, r.id, max, p),
+      });
+    });
+
+  const repoActions = (r: desk.Repo) => {
+    const toGrace = Number(r.grace_ends_at) - now;
+    const toDeliver = Number(r.deliver_by) - now;
+    const button = (label: string, onClick: () => void) => (
+      <button key={label} className="btn" onClick={onClick} disabled={!!busy}>
+        {label}
+      </button>
+    );
+    const out = [];
+    if (r.status === 0 && r.seller === me!.address && toGrace > 0)
+      out.push(r.delivery === desk.SIGNED ? button('Request return', () => void askReturn(r)) : button('Buy back', () => void buyBack(r)));
+    if (r.status === 0 && toGrace <= 0)
+      out.push(
+        button('Close as defaulted', () =>
+          setAsking({
+            title: `Close repo #${r.id} as defaulted`,
+            moves: [
+              { kind: 'flag', what: 'The lender keeps the shares.' },
+              { kind: 'cash', what: `${fmt(r.bond)} test USDC bond, credited to the lender` },
+            ],
+            run: (p) => desk.closeDefault(me!, r.id, p),
+          }),
+        ),
+      );
+    if (r.status === desk.RETURNING && r.lender === me!.address && toDeliver >= 0)
+      out.push(
+        button('Deliver shares', () =>
+          setAsking({
+            title: `Deliver repo #${r.id}`,
+            moves: [
+              { kind: 'share', what: qty(r.units, r.asset), from: 'your wallet', to: 'the seller' },
+              { kind: 'cash', what: `${fmt(r.owed + r.bond)} test USDC, credited to you`, from: 'contract' },
+            ],
+            run: (p) => desk.deliver(me!, r.id, p),
+          }),
+        ),
+      );
+    if (r.status === desk.RETURNING && r.seller === me!.address && toDeliver < 0)
+      out.push(
+        button('Claim bond', () =>
+          setAsking({
+            title: `Claim failed delivery, repo #${r.id}`,
+            moves: [
+              { kind: 'cash', what: `${fmt(r.owed + r.bond)} test USDC (your cash back plus the bond), credited to you`, from: 'contract' },
+              { kind: 'flag', what: 'Moves one smallest share unit from you to yourself, to prove you can receive' },
+            ],
+            run: (p) => desk.claimFailed(me!, r.id, p),
+          }),
+        ),
+      );
+    if (r.status === desk.RETURNING && toDeliver < -desk.UNWIND_AFTER)
+      out.push(
+        button('Unwind', () =>
+          setAsking({
+            title: `Unwind repo #${r.id}`,
+            moves: [
+              { kind: 'cash', what: `${fmt(r.owed)} test USDC back to the seller, ${fmt(r.bond)} bond to the lender` },
+              { kind: 'flag', what: 'The lender keeps the shares. Nobody gains.' },
+            ],
+            run: (p) => desk.closeDefault(me!, r.id, p),
+          }),
+        ),
+      );
+    return out;
+  };
 
   return (
     <>
@@ -367,6 +482,9 @@ export function Desk() {
                   <div><dt>Rate</dt><dd>{pct(o.rate_bps)}</dd></div>
                   <div><dt>Term + grace</dt><dd>{duration(Number(o.term_secs))} + {duration(Number(o.grace_secs))}</dd></div>
                   <div><dt>Bond</dt><dd>{pct(o.bond_bps)}</dd></div>
+                  {o.delivery === desk.SIGNED && (
+                    <div><dt>Lender signs return within</dt><dd>{duration(Number(o.delivery_secs))}</dd></div>
+                  )}
                   <div><dt>Expires in</dt><dd>{left > 0 ? duration(left) : 'expired'}</dd></div>
                 </dl>
                 {me && (
@@ -410,7 +528,8 @@ export function Desk() {
             const toMaturity = Number(r.matures_at) - now;
             const toGrace = Number(r.grace_ends_at) - now;
             const owed = book.data!.owed.get(r.id);
-            const tone = r.status === 1 || r.status === 4 ? 'ok' : r.status === 0 ? (toMaturity > 0 ? '' : 'warn') : 'bad';
+            const tone =
+              r.status === 1 || r.status === 4 ? 'ok' : r.status === desk.RETURNING ? 'warn' : open ? (toMaturity > 0 ? '' : 'warn') : 'bad';
             return (
               <article key={String(r.id)} className="row">
                 <h3>
@@ -426,7 +545,15 @@ export function Desk() {
                   <div><dt>Cash</dt><dd>{fmt(r.cash)}</dd></div>
                   <div><dt>Rate</dt><dd>{pct(r.rate_bps)}</dd></div>
                   <div><dt>Bond</dt><dd>{fmt(r.bond)}</dd></div>
-                  {open && <div><dt>Owed now</dt><dd>{owed === undefined ? '…' : fmt(owed)}</dd></div>}
+                  {(open || r.status === desk.RETURNING) && (
+                    <div><dt>{open ? 'Owed now' : 'Owed, held'}</dt><dd>{owed === undefined ? '…' : fmt(owed)}</dd></div>
+                  )}
+                  {r.status === desk.RETURNING && (
+                    <div>
+                      <dt>Lender must deliver in</dt>
+                      <dd>{Number(r.deliver_by) > now ? duration(Number(r.deliver_by) - now) : 'window closed'}</dd>
+                    </div>
+                  )}
                   {open && (
                     <div>
                       <dt>{toMaturity > 0 ? 'Matures in' : toGrace > 0 ? 'Grace ends in' : 'Grace over'}</dt>
@@ -434,32 +561,7 @@ export function Desk() {
                     </div>
                   )}
                 </dl>
-                {me && open && (
-                  <p className="actions">
-                    {r.seller === me.address && toGrace > 0 && s && (
-                      <button className="btn" onClick={() => void buyBack(r)} disabled={!!busy}>
-                        Buy back
-                      </button>
-                    )}
-                    {toGrace <= 0 && (
-                      <button
-                        className="btn"
-                        onClick={() =>
-                          setAsking({
-                            title: `Close repo #${r.id} as defaulted`,
-                            moves: [
-                              { kind: 'flag', what: 'The lender keeps the shares.' },
-                              { kind: 'cash', what: `${fmt(r.bond)} test USDC bond, credited to the lender` },
-                            ],
-                            run: (p) => desk.closeDefault(me, r.id, p),
-                          })
-                        }
-                      >
-                        Close as defaulted
-                      </button>
-                    )}
-                  </p>
-                )}
+                {me && <p className="actions">{repoActions(r)}</p>}
               </article>
             );
           })}

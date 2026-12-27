@@ -177,6 +177,10 @@ export function Home() {
             <dd>The seller keeps the cash, pays nothing, and receives the lender’s bond.</dd>
           </div>
           <div>
+            <dt>The share token has no allowance</dt>
+            <dd>The seller asks for the shares back. The lender signs them over within a window, or the seller is paid the bond.</dd>
+          </div>
+          <div>
             <dt>The seller does not buy back</dt>
             <dd>After the grace period the lender keeps the shares and gets the bond back.</dd>
           </div>

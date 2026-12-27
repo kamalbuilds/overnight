@@ -1,3 +1,4 @@
+import { nativeToScVal } from '@stellar/stellar-sdk';
 import { DEPLOYMENT } from '../config.ts';
 import { addr, i128, invoke, u32, u64, view, type Progress, type Signer } from './chain.ts';
 import { UserError } from './errors.ts';
@@ -17,9 +18,16 @@ export type Offer = {
   expires_at: bigint;
   cash_left: bigint;
   bond_left: bigint;
+  /** 0 allowance, 1 the lender signs the return */
+  delivery: number;
+  delivery_secs: bigint;
 };
 
-export const STATUS = ['Open', 'Repurchased', 'FailedDelivery', 'Defaulted', 'Rolled'] as const;
+export const SIGNED = 1;
+export const RETURNING = 5;
+export const STATUS = ['Open', 'Repurchased', 'FailedDelivery', 'Defaulted', 'Rolled', 'Returning', 'Unwound'] as const;
+/** close_default on a Returning repo opens this long after deliver_by. */
+export const UNWIND_AFTER = 604_800;
 
 export type Repo = {
   id: bigint;
@@ -34,6 +42,10 @@ export type Repo = {
   grace_ends_at: bigint;
   bond: bigint;
   status: number;
+  delivery: number;
+  delivery_secs: bigint;
+  owed: bigint;
+  deliver_by: bigint;
 };
 
 function ids() {
@@ -109,6 +121,38 @@ export type OfferTerms = {
   units: bigint;
   life_secs: number;
 };
+
+export const postSignedOffer = (s: Signer, t: OfferTerms, deliverySecs: number, progress?: Progress) =>
+  invoke(
+    s,
+    ids().desk,
+    'post_signed_offer',
+    [addr(s.address), addr(t.asset), u64(deliverySecs), termsStruct(t)],
+    progress,
+  );
+
+function termsStruct(t: OfferTerms) {
+  const fields = {
+    price: [t.price, 'i128'],
+    rate_bps: [t.rate_bps, 'u32'],
+    term_secs: [t.term_secs, 'u64'],
+    grace_secs: [t.grace_secs, 'u64'],
+    bond_bps: [t.bond_bps, 'u32'],
+    min_units: [t.min_units, 'i128'],
+    units: [t.units, 'i128'],
+    expires_at: [Math.floor(Date.now() / 1000) + t.life_secs, 'u64'],
+  } as const;
+  return nativeToScVal(Object.fromEntries(Object.entries(fields).map(([k, [v]]) => [k, v])), {
+    type: Object.fromEntries(Object.entries(fields).map(([k, [, type]]) => [k, ['symbol', type]])),
+  });
+}
+
+export const requestReturn = (s: Signer, repo: bigint, max: bigint, progress?: Progress) =>
+  invoke(s, ids().desk, 'request_return', [u64(repo), i128(max)], progress);
+export const deliver = (s: Signer, repo: bigint, progress?: Progress) =>
+  invoke(s, ids().desk, 'deliver', [u64(repo)], progress);
+export const claimFailed = (s: Signer, repo: bigint, progress?: Progress) =>
+  invoke(s, ids().desk, 'claim_failed', [u64(repo)], progress);
 
 export const postOffer = (s: Signer, t: OfferTerms, progress?: Progress) =>
   invoke(
