@@ -144,6 +144,10 @@ function sellStep(title: string, to: 'supplier' | 'seller', repoKey: string): St
         { kind: 'share', what: shares(c, c.lot), from: NAMES.seller, to: 'Lender A' },
         { kind: 'cash', what: usdc(cash), from: 'contract', to: NAMES[to] },
         { kind: 'flag', what: `You may buy back the same shares for ${usdc(cash)} plus interest at ${pct(RATE)}` },
+        {
+          kind: 'flag',
+          what: `If the lender does not return your shares you end with ${usdc(desk.failedValue(PRICE_PER_SHARE, BOND))} per share`,
+        },
       ];
     },
     run: async (c, p, sent) => {

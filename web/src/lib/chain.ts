@@ -103,7 +103,7 @@ async function submit(
     const sent = await withTimeout(server.sendTransaction(signed), 30_000);
     if (sent.status === 'ERROR') {
       const reason = sent.errorResult?.result.type ?? 'unknown';
-      throw new UserError(`The network refused the transaction (${reason}). Nothing moved.`);
+      throw Object.assign(new UserError(`The network refused the transaction (${reason}). Nothing moved.`), { refused: true });
     }
     if (sent.status === 'TRY_AGAIN_LATER') throw new UserError('The network is busy. Nothing was sent. Try again.');
     progress?.('pending', hash);
@@ -132,7 +132,9 @@ async function settle(hash: string): Promise<unknown> {
       return res.returnValue ? scValToNative(res.returnValue) : null;
     if (res.status === rpc.Api.GetTransactionStatus.FAILED) {
       const code = res.resultXdr?.result.type ?? 'failed';
-      throw new UserError(`The transaction failed on the ledger (${code}). Nothing moved.`, hash);
+      throw Object.assign(new UserError(`The transaction failed on the ledger (${code}). Nothing moved.`, hash), {
+        refused: true,
+      });
     }
   }
   throw new UserError(
@@ -147,9 +149,34 @@ export function invoke(
   fn: string,
   args: xdr.ScVal[],
   progress?: Progress,
+  auth?: xdr.SorobanAuthorizationEntry[],
 ) {
-  return submit(signer, new Contract(contract).call(fn, ...args), true, progress);
+  // a supplied auth tree replaces whatever simulation would have recorded
+  const op = Operation.invokeContractFunction({ contract, function: fn, args, auth });
+  return submit(signer, op, true, progress);
 }
+
+type Call = { contract: string; fn: string; args: xdr.ScVal[]; calls?: Call[] };
+
+function invocation(c: Call): xdr.SorobanAuthorizedInvocation {
+  return new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+      new xdr.InvokeContractArgs({
+        contractAddress: new Address(c.contract).toScAddress(),
+        functionName: c.fn,
+        args: c.args,
+      }),
+    ),
+    subInvocations: (c.calls ?? []).map(invocation),
+  });
+}
+
+/** Auth tree signed by the transaction source, written out rather than recorded. */
+export const sourceAuth = (root: Call) =>
+  new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+    rootInvocation: invocation(root),
+  });
 
 export function trust(signer: Signer, code: string, issuer: string, progress?: Progress) {
   return submit(signer, Operation.changeTrust({ asset: new Asset(code, issuer) }), false, progress);

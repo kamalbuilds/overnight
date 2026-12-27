@@ -1,6 +1,6 @@
 import { nativeToScVal } from '@stellar/stellar-sdk';
-import { DEPLOYMENT } from '../config.ts';
-import { addr, i128, invoke, u32, u64, view, type Progress, type Signer } from './chain.ts';
+import { DEPLOYMENT, USDC } from '../config.ts';
+import { addr, i128, invoke, sourceAuth, u32, u64, view, type Progress, type Signer } from './chain.ts';
 import { UserError } from './errors.ts';
 import { interest } from './format.ts';
 
@@ -154,7 +154,21 @@ export const deliver = (s: Signer, repo: bigint, progress?: Progress) =>
 export const claimFailed = (s: Signer, repo: bigint, progress?: Progress) =>
   invoke(s, ids().desk, 'claim_failed', [u64(repo)], progress);
 
-export const postOffer = (s: Signer, t: OfferTerms, progress?: Progress) =>
+const allowance = (share: string, owner: string) => view<bigint>(share, 'allowance', [addr(owner), addr(ids().desk)]);
+
+/** The signed approve pins the allowance sum, so if a fill or buy back moved it, simulate and sign once more. */
+export async function postOffer(s: Signer, t: OfferTerms, progress?: Progress) {
+  const before = await allowance(t.asset, s.address);
+  try {
+    return await sendOffer(s, t, progress);
+  } catch (e) {
+    if (e instanceof UserError && e.refused && (await allowance(t.asset, s.address)) !== before)
+      return sendOffer(s, t, progress);
+    throw e;
+  }
+}
+
+const sendOffer = (s: Signer, t: OfferTerms, progress?: Progress) =>
   invoke(
     s,
     ids().desk,
@@ -180,8 +194,24 @@ export const cancelOffer = (s: Signer, id: bigint, progress?: Progress) =>
 export const sell = (s: Signer, offer: bigint, units: bigint, payTo: string, progress?: Progress) =>
   invoke(s, ids().desk, 'sell', [addr(s.address), u64(offer), i128(units), addr(payTo)], progress);
 
-export const repurchase = (s: Signer, repo: bigint, max: bigint, progress?: Progress) =>
-  invoke(s, ids().desk, 'repurchase', [u64(repo), i128(max)], progress);
+/**
+ * Always signs the cash transfer too, so the signature still works if the lender
+ * repairs a fault between simulation and the ledger.
+ */
+export function repurchase(s: Signer, repo: bigint, max: bigint, progress?: Progress) {
+  const desk = ids().desk;
+  const args = [u64(repo), i128(max)];
+  const auth = sourceAuth({
+    contract: desk,
+    fn: 'repurchase',
+    args,
+    calls: [{ contract: USDC.sac, fn: 'transfer', args: [addr(s.address), addr(desk), i128(max)] }],
+  });
+  return invoke(s, desk, 'repurchase', args, progress, [auth]);
+}
+
+/** What a seller ends with per share if the lender fails: price * (1 + bond). */
+export const failedValue = (price: bigint, bondBps: number) => (price * BigInt(10_000 + bondBps)) / 10_000n;
 
 export const roll = (s: Signer, repo: bigint, offer: bigint, max: bigint, progress?: Progress) =>
   invoke(s, ids().desk, 'roll', [u64(repo), u64(offer), i128(max)], progress);

@@ -41,6 +41,8 @@ const CONTRACT: Record<number, string> = {
 
 export class UserError extends Error {
   hash?: string;
+  /** the ledger or the network definitively refused it, so nothing moved */
+  refused?: boolean;
   constructor(message: string, hash?: string) {
     super(message);
     this.hash = hash;

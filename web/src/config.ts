@@ -21,7 +21,12 @@ export const USDC = {
   sac: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
 };
 
-export type Deployment = { desk: string; testFund: string };
+export type Deployment = {
+  desk: string;
+  testFund: string;
+  /** signed-delivery tokens whose holders cannot block themselves and have no cap */
+  checkedSigned: string[];
+};
 
 // resolved at build time; absent until the contracts are deployed
 const files = import.meta.glob<{ default: Record<string, unknown> }>('../../deployments/testnet.json', { eager: true });
@@ -39,7 +44,8 @@ function read(): Deployment | null {
   };
   const desk = pick('desk');
   const testFund = pick('test_fund', 'testFund');
-  return desk && testFund ? { desk, testFund } : null;
+  const signed = pick('spiko_token', 'spiko', 'signed_share');
+  return desk && testFund ? { desk, testFund, checkedSigned: signed ? [signed] : [] } : null;
 }
 
 export const DEPLOYMENT = read();

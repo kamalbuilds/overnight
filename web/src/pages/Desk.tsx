@@ -171,6 +171,18 @@ function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: 
             </label>
           </>
         )}
+        {signed && token.trim() !== '' && !DEPLOYMENT!.checkedSigned.includes(token.trim()) && (
+          <p className="warning" role="alert">
+            This token has not been checked. A seller able to block its own account on it could stop your delivery and
+            take your bond. Signed delivery is safe only where a holder cannot change its own right to receive and there
+            is no holding cap.
+          </p>
+        )}
+        {signed && DEPLOYMENT!.checkedSigned.length > 0 && (
+          <p className="muted">
+            Checked tokens: {DEPLOYMENT!.checkedSigned.map((c) => <Account key={c} id={c} />)}
+          </p>
+        )}
         {FIELDS.map(([k, label]) => (
           <label key={k}>
             {label}
@@ -261,6 +273,10 @@ export function Desk() {
           { kind: 'share', what: `${show(units)} ${a.code}`, from: 'your wallet', to: 'the lender' },
           { kind: 'cash', what: `${fmt(cash)} test USDC`, from: 'contract', to: 'your wallet' },
           { kind: 'flag', what: `Buy back within ${duration(Number(o.term_secs))} at ${pct(o.rate_bps)} a year` },
+          {
+            kind: 'flag',
+            what: `If the lender does not return your shares you end with ${fmt(desk.failedValue(perShare(o.price, a.decimals), o.bond_bps))} USDC per share`,
+          },
         ],
         run: (p) => desk.sell(me!, o.id, units, me!.address, p),
       });
@@ -300,11 +316,16 @@ export function Desk() {
       const max = desk.maxPay(owed, r);
       const have = (await balance(USDC.sac, me!.address)) ?? 0n;
       if (have < max) throw new Error(`Not enough USDC. The request needs up to ${fmt(max)} and you hold ${fmt(have)}.`);
+      const due = Math.max(Date.now() / 1000, Number(r.matures_at)) + Number(r.delivery_secs);
       setAsking({
         title: `Request shares back, repo #${r.id}`,
         moves: [
           { kind: 'cash', what: `${fmt(owed)} test USDC (ceiling ${fmt(max)}), held until delivery`, from: 'your wallet', to: 'contract' },
-          { kind: 'flag', what: `Interest stops. The lender has ${duration(Number(r.delivery_secs))} to sign ${qty(r.units, r.asset)} back, or you get this cash back plus the bond` },
+          {
+            kind: 'flag',
+            what: `Your USDC is locked until the lender delivers. The lender owes delivery only from maturity, so they have until ${new Date(due * 1000).toLocaleString()} to sign ${qty(r.units, r.asset)} back`,
+          },
+          { kind: 'flag', what: 'Interest stops now. After that time you can claim this cash back plus the bond' },
         ],
         run: (p) => desk.requestReturn(me!, r.id, max, p),
       });
@@ -334,7 +355,7 @@ export function Desk() {
           }),
         ),
       );
-    if (r.status === desk.RETURNING && r.lender === me!.address && toDeliver >= 0)
+    if (r.status === desk.RETURNING && r.lender === me!.address)
       out.push(
         button('Deliver shares', () =>
           setAsking({
@@ -487,6 +508,10 @@ export function Desk() {
                   )}
                   <div><dt>Expires in</dt><dd>{left > 0 ? duration(left) : 'expired'}</dd></div>
                 </dl>
+                <p className="outcome">
+                  If the lender does not return your shares you end with{' '}
+                  <strong>{fmt(desk.failedValue(perShare(o.price, asset(o.asset).decimals), o.bond_bps))} USDC per share</strong>.
+                </p>
                 {me && (
                   <p className="actions">
                     {o.lender === me.address ? (
@@ -551,7 +576,7 @@ export function Desk() {
                   {r.status === desk.RETURNING && (
                     <div>
                       <dt>Lender must deliver in</dt>
-                      <dd>{Number(r.deliver_by) > now ? duration(Number(r.deliver_by) - now) : 'window closed'}</dd>
+                      <dd>{Number(r.deliver_by) > now ? duration(Number(r.deliver_by) - now) : 'overdue: claimable until delivered'}</dd>
                     </div>
                   )}
                   {open && (
