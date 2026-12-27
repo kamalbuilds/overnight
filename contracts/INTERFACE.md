@@ -9,6 +9,25 @@ Source of truth for the web and script lanes. Soroban, soroban-sdk 30.0.0. Amoun
 3. `post_offer` approves until the ledger `floor(max_live_until_ledger / 120_960) * 120_960`, not the raw maximum, because the raw maximum moves every ledger and would break the lender's signed approval.
 4. `roll` also needs the seller to be authorized on the share (`SellerCannotReceive`).
 5. `Offer` and `Repo` carry their `id`. `Offer` also carries `cash_left` and `bond_left`.
+6. Signed offers are posted with `post_signed_offer`; `post_offer` keeps its signature and makes Allowance offers.
+7. `claim_failed` is signed by the seller (SPEC says anyone), and it moves 1 raw share unit from the seller to the seller. See "Signed delivery".
+
+## Signed delivery (tokens with no allowance, such as Spiko's)
+
+```text
+sell ─> Open ─request_return(seller)─> Returning ─deliver(lender), now <= deliver_by──────────> Repurchased
+                                            ├─claim_failed(seller), now > deliver_by─────────> FailedDelivery
+                                            └─close_default(anyone), now > deliver_by + 7d───> Unwound
+```
+
+- `request_return`: interest stops, the desk holds `owed`, `deliver_by = now + delivery_secs`.
+- `deliver`: the lender signs the share transfer. Any failure reverts.
+- `claim_failed`: seller is credited `owed` plus the bond and keeps the original cash. The call first transfers 1 raw unit from seller to seller. If the seller cannot receive (removed from the issuer's allowlist, token paused), that transfer fails and nothing is paid. **A seller must keep at least 1 raw unit** (`sell` enforces it: `KeepOneUnit`).
+- `close_default` on a Returning repo, after `deliver_by + 604800`: seller gets `owed` back, lender gets the bond back and keeps the shares. Nobody gains.
+- `roll` rejects Signed repos (`RollUnsupported`): the old lender's shares cannot move without the old lender.
+- A Signed offer on a Stellar Asset Contract is rejected (`UseAllowance`): there a holder can block receipt with a trustline limit and still pass the 1 unit proof. Signed mode assumes a token where a holder cannot make itself unable to receive (Spiko: renouncing the allowlist role panics).
+- `deliver` does not try to guess who is at fault. A contract sees the same error for a missing signature and for a token `assert!`, so a lender could sign only a probe and fake a seller fault.
+- Remaining case, plainly: if the token is paused or the seller is off the allowlist for the whole delivery window and allowed again before `claim_failed`, the lender loses the bond although it could not deliver.
 
 ## desk
 
@@ -21,7 +40,13 @@ fn cancel_offer(offer_id: u64);                                                 
 fn sell(seller: Address, offer_id: u64, units: i128, pay_to: Address) -> u64;     // seller signs; returns repo id
 fn repurchase(repo_id: u64, max_pay: i128) -> RepoStatus;                          // seller signs; Repurchased or FailedDelivery
 fn roll(repo_id: u64, offer_id: u64, max_pay: i128) -> u64;                        // seller signs; returns new repo id
-fn close_default(repo_id: u64);                                                    // anyone, after grace_ends_at
+fn close_default(repo_id: u64);                                                    // anyone, after grace_ends_at (Open)
+                                                                                   // or deliver_by + 604800 (Returning)
+// Signed delivery
+fn post_signed_offer(lender: Address, asset: Address, delivery_secs: u64, terms: Terms) -> u64;  // lender signs
+fn request_return(repo_id: u64, max_pay: i128);                                    // seller signs
+fn deliver(repo_id: u64);                                                          // lender signs
+fn claim_failed(repo_id: u64);                                                     // seller signs
 fn withdraw(who: Address) -> i128;                                                 // who signs
 // views
 fn cash() -> Address;
@@ -38,22 +63,31 @@ Limits: price > 0; rate_bps 0..=10000; term_secs 3600..=2_592_000; grace_secs 36
 
 `cash(fill) = floor(units * price / UNIT)`, `bond = floor(cash * bond_bps / 10000)`, `owed = cash + ceil(cash * rate_bps * elapsed / (10000 * 360 * 86400))`. Rounding dust left in a fully filled offer is credited to the lender.
 
-Repurchase and roll are allowed while now <= grace_ends_at. close_default is allowed while now > grace_ends_at.
+Repurchase, request_return and roll are allowed while now <= grace_ends_at. close_default on an Open repo is allowed while now > grace_ends_at. delivery_secs 3600..=259_200.
+
+Shares need not have 7 decimals (Spiko uses 5): price is cash units per 10_000_000 raw share units. Read `decimals`.
 
 ## Types
 
 ```rust
 struct Offer { id: u64, lender: Address, asset: Address, price: i128, rate_bps: u32, term_secs: u64,
                grace_secs: u64, bond_bps: u32, min_units: i128, units_left: i128, expires_at: u64,
-               cash_left: i128, bond_left: i128 }
+               cash_left: i128, bond_left: i128, delivery: Delivery, delivery_secs: u64 }  // 0 when Allowance
 struct Repo  { id: u64, seller: Address, lender: Address, asset: Address, units: i128, cash: i128,
-               rate_bps: u32, opened_at: u64, matures_at: u64, grace_ends_at: u64, bond: i128, status: RepoStatus }
-enum RepoStatus { Open = 0, Repurchased = 1, FailedDelivery = 2, Defaulted = 3, Rolled = 4 }  // u32 on the wire
+               rate_bps: u32, opened_at: u64, matures_at: u64, grace_ends_at: u64, bond: i128, status: RepoStatus,
+               delivery: Delivery, delivery_secs: u64, owed: i128, deliver_by: u64 }     // owed, deliver_by: 0 until request_return
+struct Terms { price: i128, rate_bps: u32, term_secs: u64, grace_secs: u64, bond_bps: u32,
+               min_units: i128, units: i128, expires_at: u64 }
+enum Delivery { Allowance = 0, Signed = 1 }                                             // u32 on the wire
+enum RepoStatus { Open = 0, Repurchased = 1, FailedDelivery = 2, Defaulted = 3, Rolled = 4,
+                  Returning = 5, Unwound = 6 }                                           // u32 on the wire
 struct DeliveryStatus { seller_can_receive: bool, lender_authorized: bool, lender_balance: i128,
                         lender_allowance: i128, lender_fault: bool }
 ```
 
-`delivery_status` cannot see classic selling liabilities (`lender_balance` includes locked shares). The call itself detects them.
+`delivery_status` cannot see classic selling liabilities (`lender_balance` includes locked shares). The call itself detects them. For a Signed repo only `lender_balance` is meaningful: the three flags are `true`, `lender_allowance` is 0 and `lender_fault` means balance < units.
+
+`owed(repo_id)` also works on a Returning repo and returns the amount fixed at request_return.
 
 ## Error codes (desk)
 
@@ -72,7 +106,13 @@ struct DeliveryStatus { seller_can_receive: bool, lender_authorized: bool, lende
 | 111 | LenderNotAuthorized | 125 | NothingToWithdraw |
 | 112 | BadParty | 126 | Overflow |
 | 113 | BelowMinUnits | 127 | OfferClosed |
-| 114 | InsufficientUnits | | |
+| 114 | InsufficientUnits | 128 | InvalidDelivery (delivery_secs) |
+| 129 | WrongDelivery | 130 | RepoNotReturning |
+| 131 | DeliveryExpired | 132 | DeliveryPending |
+| 133 | RollUnsupported | 134 | UseAllowance |
+| 135 | KeepOneUnit | | |
+
+`repurchase` on a Signed repo and `request_return` on an Allowance repo fail with WrongDelivery. `deliver` on a Signed repo ends it with the `repurchased` event.
 
 Desk codes start at 101. A failing token transfer surfaces the token's own code unchanged (SAC: 9 allowance, 10 balance, 11 deauthorized, 13 trustline missing), so codes below 101 are always from the share or USDC contract.
 
@@ -82,11 +122,13 @@ Topic 0 is the event name in snake case, then the topic fields in order. Data is
 
 | event | topics | data |
 |---|---|---|
-| offer_posted | offer_id, lender, asset | price, rate_bps, term_secs, grace_secs, bond_bps, min_units, units, expires_at |
+| offer_posted | offer_id, lender, asset | price, rate_bps, term_secs, grace_secs, bond_bps, min_units, units, expires_at, delivery, delivery_secs |
 | offer_cancelled | offer_id, lender | units, refund |
 | sold | repo_id, seller, lender | offer_id, asset, units, cash, bond, pay_to, matures_at, grace_ends_at |
 | repurchased | repo_id, seller, lender | units, paid, interest, bond |
-| failed_delivery | repo_id, seller, lender | units, cash_kept, bond |
+| failed_delivery | repo_id, seller, lender | units, cash_kept, bond, refund (owed returned; 0 for Allowance) |
+| return_requested | repo_id, seller, lender | units, owed, deliver_by |
+| unwound | repo_id, seller, lender | units, refund, bond |
 | rolled | repo_id, seller, lender | new_repo_id, new_lender, offer_id, owed, new_cash |
 | defaulted | repo_id, seller, lender | units, bond |
 | withdrawn | who | amount |
