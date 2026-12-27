@@ -1,0 +1,56 @@
+--- /Users/apple/Desktop/stellar/roundtrip/audit/poc/src/lib.rs	2026-12-28 00:33:46
++++ /Users/apple/Desktop/stellar/roundtrip/audit/poc/target/fixcheck/src/lib.rs	2026-12-28 00:39:01
+@@ -265,7 +265,7 @@
+         let cash = Self::cash(env.clone());
+         let desk = env.current_contract_address();
+         let now = env.ledger().timestamp();
+-        if asset == cash {
++        if asset == cash || asset.executable() != Some(soroban_sdk::Executable::StellarAsset) {
+             return Err(Error::BadAsset);
+         }
+         if price <= 0 {
+@@ -376,6 +376,9 @@
+         TokenClient::new(&env, &offer.asset).transfer(&seller, &offer.lender, &units);
+         pay(&env, &pay_to, cash);
+         let repo = open_repo(&env, &offer, &seller, units, cash, bond);
++        if delivery(&env, &repo).lender_fault {
++            return Err(Error::LenderFault);
++        }
+         Sold {
+             repo_id: repo.id,
+             seller,
+@@ -405,7 +408,9 @@
+         if now > repo.grace_ends_at {
+             return Err(Error::GraceExpired);
+         }
+-        if !authorized(&env, &repo.asset, &repo.seller) {
++        let d = delivery(&env, &repo);
++        let gone = d.lender_balance < repo.units || d.lender_allowance < repo.units;
++        if !d.seller_can_receive && !gone {
+             return Err(Error::SellerCannotReceive);
+         }
+         let owed = owed_at(&repo, now)?;
+@@ -508,6 +513,9 @@
+         repo.status = RepoStatus::Rolled;
+         save_repo(&env, &repo);
+         let next = open_repo(&env, &offer, &repo.seller, repo.units, cash, bond);
++        if delivery(&env, &next).lender_fault {
++            return Err(Error::LenderFault);
++        }
+         Rolled {
+             repo_id,
+             seller: repo.seller,
+@@ -718,10 +726,12 @@
+ 
+ /// Cash plus actual/360 interest for the time elapsed, rounded up.
+ fn owed_at(repo: &Repo, now: u64) -> Result<i128, Error> {
++    let term = repo.matures_at - repo.opened_at;
++    let billed = (now - repo.opened_at).max(term.min(86_400));
+     let interest = repo
+         .cash
+         .checked_mul(repo.rate_bps as i128)
+-        .and_then(|v| v.checked_mul((now - repo.opened_at) as i128))
++        .and_then(|v| v.checked_mul(billed as i128))
+         .and_then(|v| v.checked_add(YEAR - 1))
+         .ok_or(Error::Overflow)?
+         / YEAR;
