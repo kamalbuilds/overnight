@@ -109,14 +109,13 @@ impl Sim {
         if w.now() > r.grace_ends_at {
             return Err(Some(Error::GraceExpired));
         }
-        if !w.share_admin().authorized(&r.seller) {
+        let lender = w.entry(&r.lender, &w.share_asset);
+        let gone = (lender.balance as i128) < r.units
+            || w.share_token().allowance(&r.lender, &w.desk) < r.units;
+        if !w.share_admin().authorized(&r.seller) && !gone {
             return Err(Some(Error::SellerCannotReceive));
         }
-        let lender = w.entry(&r.lender, &w.share_asset);
-        let visible_fault = !w.share_admin().authorized(&r.lender)
-            || (lender.balance as i128) < r.units
-            || w.share_token().allowance(&r.lender, &w.desk) < r.units;
-        if visible_fault {
+        if gone || !w.share_admin().authorized(&r.lender) {
             return Ok(RepoStatus::FailedDelivery);
         }
         let owed = expected_owed(r.cash, r.rate_bps as i128, (w.now() - r.opened_at) as i128);

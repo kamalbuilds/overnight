@@ -520,8 +520,9 @@ fn rounding_dust_of_a_filled_offer_goes_back_to_the_lender() {
     assert_eq!(pulled, bonds + dust + w.cash_token().balance(&seller));
 }
 
+/// For the 7 day term of these tests: at least one day of interest.
 fn expected_owed(cash: i128, rate: i128, elapsed: i128) -> i128 {
-    let num = cash * rate * elapsed;
+    let num = cash * rate * elapsed.max(86_400);
     let q = num / YEAR;
     cash + if num % YEAR == 0 { q } else { q + 1 }
 }
@@ -530,13 +531,15 @@ fn expected_owed(cash: i128, rate: i128, elapsed: i128) -> i128 {
 fn interest_is_actual_360_and_rounds_up() {
     let w = World::new();
     let (_, _, id) = w.repo();
-    assert_eq!(w.client().owed(&id), CASH);
-    w.set_time(START + 1);
-    // 1000 USDC at 5% is 16.07... units a second.
-    assert_eq!(w.client().owed(&id), CASH + 17);
-    w.set_time(START + 86_400);
-    assert_eq!(w.client().owed(&id), expected_owed(CASH, 500, 86_400));
-    assert_eq!(w.client().owed(&id), CASH + 1_388_889);
+    // One day is charged from the first second: 1000 USDC at 5% is
+    // 1,388,888.9 units a day, rounded up.
+    for t in [START, START + 1, START + 86_400] {
+        w.set_time(t);
+        assert_eq!(w.client().owed(&id), CASH + 1_388_889);
+    }
+    // Then by the second, at 16.07... units each.
+    w.set_time(START + 86_401);
+    assert_eq!(w.client().owed(&id), CASH + 1_388_905);
     // A full 360 day year would be exactly 5%: no rounding when it divides.
     assert_eq!(expected_owed(CASH, 500, 360 * 86_400), CASH + 50 * U);
 }
@@ -598,6 +601,70 @@ fn repurchase_pulls_max_pay_and_returns_the_rest() {
     assert_eq!(w.cash_token().balance(&seller), 1_100 * U - owed);
     assert_eq!(w.client().credit(&lender), owed + BOND);
     assert_eq!(code(w.client().try_repurchase(&id, &owed)), Error::RepoNotOpen);
+}
+
+/// A term shorter than a day is charged in full from the start.
+#[test]
+fn short_terms_are_charged_for_the_whole_term() {
+    let w = World::new();
+    let lender = w.holder(10_000 * U, 0);
+    let seller = w.holder(100 * U, 1_000 * U);
+    let offer = w.client().post_offer(
+        &lender, &w.share, &U, &500, &3_600, &3_600, &200, &U, &(1_000 * U), &(START + 100),
+    );
+    let id = w.client().sell(&seller, &offer, &(1_000 * U), &seller);
+    let hour = CASH + 57_871;
+    assert_eq!(w.client().owed(&id), hour);
+    w.set_time(START + 3_600);
+    assert_eq!(w.client().owed(&id), hour);
+    w.set_time(START + 3_601);
+    assert_eq!(w.client().owed(&id), hour + 16);
+}
+
+/// A lender that can no longer deliver must not take new sales: the seller could
+/// claim the bond in the same ledger.
+#[test]
+fn sell_and_roll_reject_a_lender_who_cannot_deliver() {
+    let w = World::new();
+    let (_, seller, id) = w.repo();
+    let second = w.holder(10_000 * U, 0);
+    let offer = w.post(&second, U, 1_000 * U);
+    w.share_token().approve(&second, &w.desk, &0, &0);
+    assert_eq!(code(w.client().try_roll(&id, &offer, &(100 * U))), Error::LenderFault);
+    let holder = w.holder(0, 1_000 * U);
+    assert_eq!(code(w.client().try_sell(&holder, &offer, &U, &holder)), Error::LenderFault);
+    assert_eq!(w.client().offer(&offer).units_left, 1_000 * U);
+    assert_eq!(w.client().repo(&id).status, RepoStatus::Open);
+    assert_eq!(w.share_token().balance(&seller), 0);
+}
+
+/// A lender whose shares are gone is at fault even while the seller is frozen:
+/// otherwise the lender would get the bond back after grace with nothing to give.
+#[test]
+fn lender_without_the_shares_pays_even_a_frozen_seller() {
+    let w = World::new();
+    let (lender, seller, id) = w.repo();
+    let sink = w.holder(0, 0);
+    w.share_admin().set_authorized(&seller, &false);
+    w.share_token().transfer(&lender, &sink, &(1_000 * U));
+    assert_eq!(w.client().repurchase(&id, &0), RepoStatus::FailedDelivery);
+    assert_eq!(w.cash_token().balance(&seller), 1_100 * U + BOND);
+    assert_eq!(w.client().credit(&lender), 0);
+}
+
+/// Allowance offers take Stellar Asset Contract shares only.
+#[test]
+fn allowance_offers_reject_other_contracts() {
+    let w = World::new();
+    let lender = w.holder(10_000 * U, 0);
+    for asset in [w.desk.clone(), w.account()] {
+        assert_eq!(
+            code(w.client().try_post_offer(
+                &lender, &asset, &U, &500, &WEEK, &3600, &200, &U, &U, &(START + 100),
+            )),
+            Error::BadAsset
+        );
+    }
 }
 
 /// Seller keeps the cash, pays nothing and gets the bond.
@@ -678,7 +745,7 @@ fn lender_with_spare_shares_behind_a_dex_offer_still_delivers() {
     let (lender, seller, id) = w.repo();
     w.share_admin().mint(&lender, &(5 * U));
     w.set_liabilities(&lender, &w.share_asset, 0, (5 * U) as i64);
-    assert_eq!(w.client().repurchase(&id, &CASH), RepoStatus::Repurchased);
+    assert_eq!(w.client().repurchase(&id, &w.client().owed(&id)), RepoStatus::Repurchased);
     assert_eq!(w.share_token().balance(&seller), 1_000 * U);
 }
 
@@ -720,15 +787,15 @@ fn seller_with_a_low_trustline_limit_reverts() {
     let w = World::new();
     let (lender, seller, id) = w.repo();
     w.set_limit(&seller, &w.share_asset, (999 * U) as i64);
-    assert_eq!(code(w.client().try_repurchase(&id, &CASH)), Error::ShareTransferFailed);
+    assert_eq!(code(w.client().try_repurchase(&id, &w.client().owed(&id))), Error::ShareTransferFailed);
     assert_untouched(&w, &lender, &seller, id);
     w.set_limit(&seller, &w.share_asset, BIG);
     // Same through buying liabilities from a classic offer.
     w.set_liabilities(&seller, &w.share_asset, BIG, 0);
-    assert_eq!(code(w.client().try_repurchase(&id, &CASH)), Error::ShareTransferFailed);
+    assert_eq!(code(w.client().try_repurchase(&id, &w.client().owed(&id))), Error::ShareTransferFailed);
     assert_untouched(&w, &lender, &seller, id);
     w.set_liabilities(&seller, &w.share_asset, 0, 0);
-    assert_eq!(w.client().repurchase(&id, &CASH), RepoStatus::Repurchased);
+    assert_eq!(w.client().repurchase(&id, &w.client().owed(&id)), RepoStatus::Repurchased);
 }
 
 #[test]
@@ -746,13 +813,14 @@ fn lender_without_a_cash_trustline_cannot_block_repurchase() {
     let key = w.trustline_key(&lender, &w.cash_asset);
     let (w, p) = w.without(key, &[&seller, &lender]);
     let (seller, lender) = (p[0].clone(), p[1].clone());
-    assert_eq!(w.client().repurchase(&id, &CASH), RepoStatus::Repurchased);
+    let owed = w.client().owed(&id);
+    assert_eq!(w.client().repurchase(&id, &owed), RepoStatus::Repurchased);
     assert_eq!(w.share_token().balance(&seller), 1_000 * U);
     token_code(w.client().try_withdraw(&lender), 13);
-    assert_eq!(w.client().credit(&lender), CASH + BOND);
+    assert_eq!(w.client().credit(&lender), owed + BOND);
     w.open_trustline(&lender, &w.cash_asset, AUTHORIZED);
-    assert_eq!(w.client().withdraw(&lender), CASH + BOND);
-    assert_eq!(w.cash_token().balance(&lender), CASH + BOND);
+    assert_eq!(w.client().withdraw(&lender), owed + BOND);
+    assert_eq!(w.cash_token().balance(&lender), owed + BOND);
 }
 
 #[test]
@@ -941,3 +1009,4 @@ fn views_page_through_offers_and_repos() {
 }
 
 mod property;
+mod signed;

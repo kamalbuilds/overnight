@@ -1,13 +1,15 @@
 //! Overnight desk: title-transfer repo for permissioned shares.
 //!
 //! The contract holds only cash. It never holds the shares, not even inside a
-//! transaction: they move holder to holder through `transfer` and `transfer_from`.
+//! transaction: they move holder to holder. An offer returns them by allowance
+//! (`transfer_from`, Stellar Asset Contract shares) or under the lender's own
+//! signature (`Signed`, tokens with no allowance).
 #![no_std]
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype,
     token::{StellarAssetClient, TokenClient},
-    Address, Env, Vec,
+    Address, Env, Executable, Vec,
 };
 
 pub const UNIT: i128 = 10_000_000;
@@ -22,6 +24,11 @@ pub const MAX_OFFER_LIFE: u64 = 7 * 86_400;
 pub const MAX_BOND_BPS: u32 = 5_000;
 pub const MAX_RATE_BPS: u32 = 10_000;
 pub const PAGE: u32 = 50;
+/// Interest is charged for at least this long, or the whole term if shorter, so
+/// selling and buying back at once is not a free way to use up an offer.
+pub const MIN_CHARGE_SECS: u64 = 86_400;
+/// How long after `deliver_by` the seller has to claim before anyone may unwind.
+pub const CLAIM_SECS: u64 = 7 * 86_400;
 
 const DAY: u32 = 17_280;
 const TTL_LOW: u32 = 45 * DAY;
@@ -63,6 +70,36 @@ pub enum Error {
     NothingToWithdraw = 125,
     Overflow = 126,
     OfferClosed = 127,
+    InvalidDelivery = 128,
+    WrongDelivery = 129,
+    RepoNotReturning = 130,
+    DeliveryExpired = 131,
+    DeliveryPending = 132,
+    RollUnsupported = 133,
+    UseAllowance = 134,
+    KeepOneUnit = 135,
+}
+
+#[contracttype]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum Delivery {
+    Allowance = 0,
+    Signed = 1,
+}
+
+/// The terms of a Signed offer (`post_offer` takes the same as arguments).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Terms {
+    pub price: i128,
+    pub rate_bps: u32,
+    pub term_secs: u64,
+    pub grace_secs: u64,
+    pub bond_bps: u32,
+    pub min_units: i128,
+    pub units: i128,
+    pub expires_at: u64,
 }
 
 #[contracttype]
@@ -81,6 +118,8 @@ pub struct Offer {
     pub expires_at: u64,
     pub cash_left: i128,
     pub bond_left: i128,
+    pub delivery: Delivery,
+    pub delivery_secs: u64,
 }
 
 #[contracttype]
@@ -92,6 +131,8 @@ pub enum RepoStatus {
     FailedDelivery = 2,
     Defaulted = 3,
     Rolled = 4,
+    Returning = 5,
+    Unwound = 6,
 }
 
 #[contracttype]
@@ -109,6 +150,10 @@ pub struct Repo {
     pub grace_ends_at: u64,
     pub bond: i128,
     pub status: RepoStatus,
+    pub delivery: Delivery,
+    pub delivery_secs: u64,
+    pub owed: i128,
+    pub deliver_by: u64,
 }
 
 #[contracttype]
@@ -147,6 +192,8 @@ pub struct OfferPosted {
     pub min_units: i128,
     pub units: i128,
     pub expires_at: u64,
+    pub delivery: Delivery,
+    pub delivery_secs: u64,
 }
 
 #[contractevent]
@@ -201,6 +248,33 @@ pub struct FailedDelivery {
     pub lender: Address,
     pub units: i128,
     pub cash_kept: i128,
+    pub bond: i128,
+    pub refund: i128,
+}
+
+#[contractevent]
+pub struct ReturnRequested {
+    #[topic]
+    pub repo_id: u64,
+    #[topic]
+    pub seller: Address,
+    #[topic]
+    pub lender: Address,
+    pub units: i128,
+    pub owed: i128,
+    pub deliver_by: u64,
+}
+
+#[contractevent]
+pub struct Unwound {
+    #[topic]
+    pub repo_id: u64,
+    #[topic]
+    pub seller: Address,
+    #[topic]
+    pub lender: Address,
+    pub units: i128,
+    pub refund: i128,
     pub bond: i128,
 }
 
@@ -261,69 +335,7 @@ impl Desk {
         units: i128,
         expires_at: u64,
     ) -> Result<u64, Error> {
-        lender.require_auth();
-        let cash = Self::cash(env.clone());
-        let desk = env.current_contract_address();
-        let now = env.ledger().timestamp();
-        if asset == cash {
-            return Err(Error::BadAsset);
-        }
-        if price <= 0 {
-            return Err(Error::InvalidPrice);
-        }
-        if rate_bps > MAX_RATE_BPS {
-            return Err(Error::InvalidRate);
-        }
-        if !(MIN_TERM..=MAX_TERM).contains(&term_secs) {
-            return Err(Error::InvalidTerm);
-        }
-        if !(MIN_GRACE..=MAX_GRACE).contains(&grace_secs) {
-            return Err(Error::InvalidGrace);
-        }
-        if bond_bps == 0 || bond_bps > MAX_BOND_BPS {
-            return Err(Error::InvalidBond);
-        }
-        if min_units <= 0 || min_units > units {
-            return Err(Error::InvalidUnits);
-        }
-        if expires_at <= now || expires_at - now > MAX_OFFER_LIFE {
-            return Err(Error::InvalidExpiry);
-        }
-        if !authorized(&env, &asset, &lender) {
-            return Err(Error::LenderNotAuthorized);
-        }
-        let (cash_total, bond_total) = quote(units, price, bond_bps)?;
-        let pull = cash_total.checked_add(bond_total).ok_or(Error::Overflow)?;
-        TokenClient::new(&env, &cash).transfer(&lender, &desk, &pull);
-
-        let share = TokenClient::new(&env, &asset);
-        let allowance = share.allowance(&lender, &desk).saturating_add(units);
-        let live_until = env.ledger().max_live_until_ledger() / ALLOWANCE_BUCKET * ALLOWANCE_BUCKET;
-        share.approve(&lender, &desk, &allowance, &live_until);
-
-        let id = next_id(&env, &Key::LastOffer);
-        save_offer(
-            &env,
-            &Offer {
-                id,
-                lender: lender.clone(),
-                asset: asset.clone(),
-                price,
-                rate_bps,
-                term_secs,
-                grace_secs,
-                bond_bps,
-                min_units,
-                units_left: units,
-                expires_at,
-                cash_left: cash_total,
-                bond_left: bond_total,
-            },
-        );
-        OfferPosted {
-            offer_id: id,
-            lender,
-            asset,
+        let terms = Terms {
             price,
             rate_bps,
             term_secs,
@@ -332,9 +344,20 @@ impl Desk {
             min_units,
             units,
             expires_at,
-        }
-        .publish(&env);
-        Ok(id)
+        };
+        post(&env, lender, asset, terms, Delivery::Allowance, 0)
+    }
+
+    /// An offer on shares that have no allowance: the lender returns them by
+    /// signing `deliver` within `delivery_secs` of the seller's request.
+    pub fn post_signed_offer(
+        env: Env,
+        lender: Address,
+        asset: Address,
+        delivery_secs: u64,
+        terms: Terms,
+    ) -> Result<u64, Error> {
+        post(&env, lender, asset, terms, Delivery::Signed, delivery_secs)
     }
 
     pub fn cancel_offer(env: Env, offer_id: u64) -> Result<(), Error> {
@@ -373,9 +396,25 @@ impl Desk {
             return Err(Error::BadParty);
         }
         let (cash, bond) = fill(&env, &mut offer, units)?;
-        TokenClient::new(&env, &offer.asset).transfer(&seller, &offer.lender, &units);
+        let share = TokenClient::new(&env, &offer.asset);
+        share.transfer(&seller, &offer.lender, &units);
         pay(&env, &pay_to, cash);
         let repo = open_repo(&env, &offer, &seller, units, cash, bond);
+        match repo.delivery {
+            // A lender who revoked or spent the allowance would hand the seller
+            // the bond at once.
+            Delivery::Allowance => {
+                if delivery(&env, &repo).lender_fault {
+                    return Err(Error::LenderFault);
+                }
+            }
+            // `claim_failed` moves one raw unit to prove the seller can receive.
+            Delivery::Signed => {
+                if share.balance(&seller) < 1 {
+                    return Err(Error::KeepOneUnit);
+                }
+            }
+        }
         Sold {
             repo_id: repo.id,
             seller,
@@ -401,17 +440,25 @@ impl Desk {
             return Err(Error::RepoNotOpen);
         }
         repo.seller.require_auth();
+        if repo.delivery != Delivery::Allowance {
+            return Err(Error::WrongDelivery);
+        }
         let now = env.ledger().timestamp();
         if now > repo.grace_ends_at {
             return Err(Error::GraceExpired);
         }
-        if !authorized(&env, &repo.asset, &repo.seller) {
+        let status = delivery(&env, &repo);
+        // A seller who cannot receive never costs the lender the bond, unless the
+        // lender no longer holds or has released the units anyway.
+        let lender_gone =
+            status.lender_balance < repo.units || status.lender_allowance < repo.units;
+        if !status.seller_can_receive && !lender_gone {
             return Err(Error::SellerCannotReceive);
         }
         let owed = owed_at(&repo, now)?;
         let desk = env.current_contract_address();
 
-        if !delivery(&env, &repo).lender_fault {
+        if !status.lender_fault {
             if max_pay < owed {
                 return Err(Error::MaxPayExceeded);
             }
@@ -443,23 +490,97 @@ impl Desk {
             }
         }
 
-        repo.status = RepoStatus::FailedDelivery;
-        save_repo(&env, &repo);
-        // A seller who was paid through `pay_to` may have no cash trustline.
-        let cash = TokenClient::new(&env, &Self::cash(env.clone()));
-        if cash.try_transfer(&desk, &repo.seller, &repo.bond).is_err() {
-            add_credit(&env, &repo.seller, repo.bond);
+        fail_delivery(&env, &mut repo, 0);
+        Ok(RepoStatus::FailedDelivery)
+    }
+
+    /// Signed delivery, step 1: the seller pays what is owed into the desk and
+    /// interest stops. The lender then has `delivery_secs` to hand the shares back.
+    pub fn request_return(env: Env, repo_id: u64, max_pay: i128) -> Result<(), Error> {
+        let mut repo = load_repo(&env, repo_id)?;
+        if repo.status != RepoStatus::Open {
+            return Err(Error::RepoNotOpen);
         }
-        FailedDelivery {
+        repo.seller.require_auth();
+        if repo.delivery != Delivery::Signed {
+            return Err(Error::WrongDelivery);
+        }
+        let now = env.ledger().timestamp();
+        if now > repo.grace_ends_at {
+            return Err(Error::GraceExpired);
+        }
+        let owed = owed_at(&repo, now)?;
+        if max_pay < owed {
+            return Err(Error::MaxPayExceeded);
+        }
+        TokenClient::new(&env, &Self::cash(env.clone())).transfer(
+            &repo.seller,
+            &env.current_contract_address(),
+            &max_pay,
+        );
+        pay(&env, &repo.seller, max_pay - owed);
+        repo.status = RepoStatus::Returning;
+        repo.owed = owed;
+        repo.deliver_by = now + repo.delivery_secs;
+        save_repo(&env, &repo);
+        ReturnRequested {
             repo_id,
             seller: repo.seller,
             lender: repo.lender,
             units: repo.units,
-            cash_kept: repo.cash,
+            owed,
+            deliver_by: repo.deliver_by,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Signed delivery, step 2: the lender signs the shares back to the seller.
+    /// Any failure reverts. The contract sees the same error for a missing
+    /// signature and for a token's own refusal, so it must not guess who is at
+    /// fault here.
+    pub fn deliver(env: Env, repo_id: u64) -> Result<(), Error> {
+        let mut repo = load_repo(&env, repo_id)?;
+        if repo.status != RepoStatus::Returning {
+            return Err(Error::RepoNotReturning);
+        }
+        repo.lender.require_auth();
+        if env.ledger().timestamp() > repo.deliver_by {
+            return Err(Error::DeliveryExpired);
+        }
+        TokenClient::new(&env, &repo.asset).transfer(&repo.lender, &repo.seller, &repo.units);
+        add_credit(&env, &repo.lender, repo.owed + repo.bond);
+        repo.status = RepoStatus::Repurchased;
+        save_repo(&env, &repo);
+        Repurchased {
+            repo_id,
+            seller: repo.seller,
+            lender: repo.lender,
+            units: repo.units,
+            paid: repo.owed,
+            interest: repo.owed - repo.cash,
             bond: repo.bond,
         }
         .publish(&env);
-        Ok(RepoStatus::FailedDelivery)
+        Ok(())
+    }
+
+    /// The lender missed `deliver_by`. The seller takes back what it paid plus
+    /// the bond, after showing it could have received the shares by moving one
+    /// raw unit to itself under its own signature.
+    pub fn claim_failed(env: Env, repo_id: u64) -> Result<(), Error> {
+        let mut repo = load_repo(&env, repo_id)?;
+        if repo.status != RepoStatus::Returning {
+            return Err(Error::RepoNotReturning);
+        }
+        repo.seller.require_auth();
+        if env.ledger().timestamp() <= repo.deliver_by {
+            return Err(Error::DeliveryPending);
+        }
+        TokenClient::new(&env, &repo.asset).transfer(&repo.seller, &repo.seller, &1);
+        let owed = repo.owed;
+        fail_delivery(&env, &mut repo, owed);
+        Ok(())
     }
 
     /// Moves an open repo to a new lender's offer. The seller pays at most
@@ -470,11 +591,17 @@ impl Desk {
             return Err(Error::RepoNotOpen);
         }
         repo.seller.require_auth();
+        if repo.delivery != Delivery::Allowance {
+            return Err(Error::RollUnsupported);
+        }
         let now = env.ledger().timestamp();
         if now > repo.grace_ends_at {
             return Err(Error::GraceExpired);
         }
         let mut offer = load_offer(&env, offer_id)?;
+        if offer.delivery != Delivery::Allowance {
+            return Err(Error::WrongDelivery);
+        }
         if offer.asset != repo.asset {
             return Err(Error::AssetMismatch);
         }
@@ -508,6 +635,9 @@ impl Desk {
         repo.status = RepoStatus::Rolled;
         save_repo(&env, &repo);
         let next = open_repo(&env, &offer, &repo.seller, repo.units, cash, bond);
+        if delivery(&env, &next).lender_fault {
+            return Err(Error::LenderFault);
+        }
         Rolled {
             repo_id,
             seller: repo.seller,
@@ -522,27 +652,49 @@ impl Desk {
         Ok(next.id)
     }
 
-    /// Anyone may close a repo once grace is over: the lender keeps the shares
-    /// and takes the bond back.
+    /// Anyone may close a stale repo. Open and past grace: the lender keeps the
+    /// shares and takes the bond back. Returning and never settled: the seller
+    /// gets its payment back and the lender its bond, so nobody gains by waiting.
     pub fn close_default(env: Env, repo_id: u64) -> Result<(), Error> {
         let mut repo = load_repo(&env, repo_id)?;
-        if repo.status != RepoStatus::Open {
-            return Err(Error::RepoNotOpen);
+        let now = env.ledger().timestamp();
+        match repo.status {
+            RepoStatus::Open => {
+                if now <= repo.grace_ends_at {
+                    return Err(Error::GraceNotOver);
+                }
+                repo.status = RepoStatus::Defaulted;
+                save_repo(&env, &repo);
+                add_credit(&env, &repo.lender, repo.bond);
+                Defaulted {
+                    repo_id,
+                    seller: repo.seller,
+                    lender: repo.lender,
+                    units: repo.units,
+                    bond: repo.bond,
+                }
+                .publish(&env);
+            }
+            RepoStatus::Returning => {
+                if now <= repo.deliver_by + CLAIM_SECS {
+                    return Err(Error::DeliveryPending);
+                }
+                repo.status = RepoStatus::Unwound;
+                save_repo(&env, &repo);
+                add_credit(&env, &repo.seller, repo.owed);
+                add_credit(&env, &repo.lender, repo.bond);
+                Unwound {
+                    repo_id,
+                    seller: repo.seller,
+                    lender: repo.lender,
+                    units: repo.units,
+                    refund: repo.owed,
+                    bond: repo.bond,
+                }
+                .publish(&env);
+            }
+            _ => return Err(Error::RepoNotOpen),
         }
-        if env.ledger().timestamp() <= repo.grace_ends_at {
-            return Err(Error::GraceNotOver);
-        }
-        repo.status = RepoStatus::Defaulted;
-        save_repo(&env, &repo);
-        add_credit(&env, &repo.lender, repo.bond);
-        Defaulted {
-            repo_id,
-            seller: repo.seller,
-            lender: repo.lender,
-            units: repo.units,
-            bond: repo.bond,
-        }
-        .publish(&env);
         Ok(())
     }
 
@@ -573,10 +725,11 @@ impl Desk {
 
     pub fn owed(env: Env, repo_id: u64) -> Result<i128, Error> {
         let repo = load_repo(&env, repo_id)?;
-        if repo.status != RepoStatus::Open {
-            return Err(Error::RepoNotOpen);
+        match repo.status {
+            RepoStatus::Open => owed_at(&repo, env.ledger().timestamp()),
+            RepoStatus::Returning => Ok(repo.owed),
+            _ => Err(Error::RepoNotOpen),
         }
-        owed_at(&repo, env.ledger().timestamp())
     }
 
     pub fn credit(env: Env, who: Address) -> i128 {
@@ -606,6 +759,144 @@ fn authorized(env: &Env, asset: &Address, who: &Address) -> bool {
     )
 }
 
+fn post(
+    env: &Env,
+    lender: Address,
+    asset: Address,
+    terms: Terms,
+    mode: Delivery,
+    delivery_secs: u64,
+) -> Result<u64, Error> {
+    lender.require_auth();
+    let Terms {
+        price,
+        rate_bps,
+        term_secs,
+        grace_secs,
+        bond_bps,
+        min_units,
+        units,
+        expires_at,
+    } = terms;
+    let cash = Desk::cash(env.clone());
+    let desk = env.current_contract_address();
+    let now = env.ledger().timestamp();
+    if asset == cash {
+        return Err(Error::BadAsset);
+    }
+    // Lender-fault detection relies on the Stellar Asset Contract: it makes no
+    // nested calls a caller could starve. Signed mode is for everything else.
+    match (mode, asset.executable()) {
+        (Delivery::Allowance, Some(Executable::StellarAsset)) => {}
+        (Delivery::Signed, Some(Executable::Wasm(_))) => {}
+        (Delivery::Signed, Some(Executable::StellarAsset)) => return Err(Error::UseAllowance),
+        _ => return Err(Error::BadAsset),
+    }
+    if price <= 0 {
+        return Err(Error::InvalidPrice);
+    }
+    if rate_bps > MAX_RATE_BPS {
+        return Err(Error::InvalidRate);
+    }
+    if !(MIN_TERM..=MAX_TERM).contains(&term_secs) {
+        return Err(Error::InvalidTerm);
+    }
+    if !(MIN_GRACE..=MAX_GRACE).contains(&grace_secs) {
+        return Err(Error::InvalidGrace);
+    }
+    if bond_bps == 0 || bond_bps > MAX_BOND_BPS {
+        return Err(Error::InvalidBond);
+    }
+    if min_units <= 0 || min_units > units {
+        return Err(Error::InvalidUnits);
+    }
+    if expires_at <= now || expires_at - now > MAX_OFFER_LIFE {
+        return Err(Error::InvalidExpiry);
+    }
+    if mode == Delivery::Signed && !(MIN_GRACE..=MAX_GRACE).contains(&delivery_secs) {
+        return Err(Error::InvalidDelivery);
+    }
+    if mode == Delivery::Allowance && !authorized(env, &asset, &lender) {
+        return Err(Error::LenderNotAuthorized);
+    }
+    let (cash_total, bond_total) = quote(units, price, bond_bps)?;
+    let pull = cash_total.checked_add(bond_total).ok_or(Error::Overflow)?;
+    TokenClient::new(env, &cash).transfer(&lender, &desk, &pull);
+
+    if mode == Delivery::Allowance {
+        let share = TokenClient::new(env, &asset);
+        let allowance = share.allowance(&lender, &desk).saturating_add(units);
+        let live_until =
+            env.ledger().max_live_until_ledger() / ALLOWANCE_BUCKET * ALLOWANCE_BUCKET;
+        share.approve(&lender, &desk, &allowance, &live_until);
+    }
+
+    let id = next_id(env, &Key::LastOffer);
+    save_offer(
+        env,
+        &Offer {
+            id,
+            lender: lender.clone(),
+            asset: asset.clone(),
+            price,
+            rate_bps,
+            term_secs,
+            grace_secs,
+            bond_bps,
+            min_units,
+            units_left: units,
+            expires_at,
+            cash_left: cash_total,
+            bond_left: bond_total,
+            delivery: mode,
+            delivery_secs,
+        },
+    );
+    OfferPosted {
+        offer_id: id,
+        lender,
+        asset,
+        price,
+        rate_bps,
+        term_secs,
+        grace_secs,
+        bond_bps,
+        min_units,
+        units,
+        expires_at,
+        delivery: mode,
+        delivery_secs,
+    }
+    .publish(env);
+    Ok(id)
+}
+
+/// The lender did not deliver: the seller keeps the cash and takes the bond,
+/// plus `refund` if it had already paid into the desk.
+fn fail_delivery(env: &Env, repo: &mut Repo, refund: i128) {
+    repo.status = RepoStatus::FailedDelivery;
+    save_repo(env, repo);
+    // A seller who was paid through `pay_to` may have no cash trustline.
+    let total = refund + repo.bond;
+    let cash = TokenClient::new(env, &Desk::cash(env.clone()));
+    if cash
+        .try_transfer(&env.current_contract_address(), &repo.seller, &total)
+        .is_err()
+    {
+        add_credit(env, &repo.seller, total);
+    }
+    FailedDelivery {
+        repo_id: repo.id,
+        seller: repo.seller.clone(),
+        lender: repo.lender.clone(),
+        units: repo.units,
+        cash_kept: repo.cash,
+        bond: repo.bond,
+        refund,
+    }
+    .publish(env);
+}
+
 /// The lender-fault reads. A read that fails counts against the lender. Running
 /// out of budget or footprint is not catchable, so a caller cannot force that.
 fn delivery(env: &Env, repo: &Repo) -> DeliveryStatus {
@@ -621,6 +912,17 @@ fn delivery(env: &Env, repo: &Repo) -> DeliveryStatus {
         Ok(Ok(v)) => v,
         _ => 0,
     };
+    // A token without allowances says nothing about who is approved; only the
+    // balance can be read.
+    if repo.delivery == Delivery::Signed {
+        return DeliveryStatus {
+            seller_can_receive: true,
+            lender_authorized: true,
+            lender_balance,
+            lender_allowance: 0,
+            lender_fault: lender_balance < repo.units,
+        };
+    }
     DeliveryStatus {
         seller_can_receive: authorized(env, &repo.asset, &repo.seller),
         lender_authorized,
@@ -711,17 +1013,24 @@ fn open_repo(
         grace_ends_at: matures_at + offer.grace_secs,
         bond,
         status: RepoStatus::Open,
+        delivery: offer.delivery,
+        delivery_secs: offer.delivery_secs,
+        owed: 0,
+        deliver_by: 0,
     };
     save_repo(env, &repo);
     repo
 }
 
-/// Cash plus actual/360 interest for the time elapsed, rounded up.
+/// Cash plus actual/360 interest for the time elapsed (at least
+/// `MIN_CHARGE_SECS` or the term), rounded up.
 fn owed_at(repo: &Repo, now: u64) -> Result<i128, Error> {
+    let term = repo.matures_at - repo.opened_at;
+    let billed = (now - repo.opened_at).max(term.min(MIN_CHARGE_SECS));
     let interest = repo
         .cash
         .checked_mul(repo.rate_bps as i128)
-        .and_then(|v| v.checked_mul((now - repo.opened_at) as i128))
+        .and_then(|v| v.checked_mul(billed as i128))
         .and_then(|v| v.checked_add(YEAR - 1))
         .ok_or(Error::Overflow)?
         / YEAR;
