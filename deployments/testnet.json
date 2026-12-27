@@ -1,0 +1,124 @@
+{
+  "network": "Test SDF Network ; September 2015",
+  "deployed_at": "2026-12-27T19:24:52Z",
+  "desk": {
+    "id": "CCPP35Q7SJ4LIPMM6SH5V2WMSWZJRLSXAVHUZRPQ2C3Z457DYM22RCQN",
+    "wasm_hash": "808cbe2ba5aeddce5f1bcdc8a2a80a96d697689921d520c875999280be6344c2"
+  },
+  "test_fund": {
+    "id": "CAZVIYO3IQCLYSA2EUS44FRU6NC3XQ544OJH26EL3AY44XW2FFPZPMCN",
+    "wasm_hash": "6fbf4d8cf0ce5880a0899ab7be0bf4017bb5386eaac63d2a1e9c1c739909a966"
+  },
+  "share": {
+    "sac": "CCSIILTHTCPDXVSSPNXJWZ2MLUVRMSJYUWBJWZ3ZIVGIZRTDLPQHVSN2",
+    "code": "TESTFUND",
+    "issuer": "GCB23SIRSNJTV7MXP66IHJKDMQAC35D2QIPCACIUKYQS5AVVOJJNBKA6",
+    "test_asset": true
+  },
+  "cash": {
+    "sac": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+  },
+  "spiko_token": {
+    "id": "CASXLHOU2RCCXETDP4R3GGCK676GL7UG2OT2XR5XPDHRMD74QHUBCTNZ",
+    "wasm_hash": "4b3319d6cf84c7022db92714431a0bcd0f46a266d03d807d50068dfe1ed97d89",
+    "decimals": 5,
+    "test_deployment": true
+  },
+  "spiko_permission_manager": {
+    "id": "CDWIGPKXVDTTZRTP3U3W7DQ7H3BJW7EVMHF7WU5JHAIYJPNDOO2Q2QBL",
+    "wasm_hash": "aa4ef20c77b9264c7bd036a883f20258e96e618319ebb26ab576ce569444b397"
+  },
+  "spiko_source": {
+    "repo": "https://github.com/spiko-tech/stellar-contracts",
+    "commit": "60b7110d042bdb7ab888013f72ace76db3ca0309"
+  },
+  "accounts": {
+    "deployer": "GB3CN4PIQG6GLDBHXROLNZRZGTWMTQNAR5SQPJQ7WWEZWSHMEFZTYUM7",
+    "maker": "GAB6CD3K2P3DO5NYGYOZV25DHK6VRLWHB56QRLC6RMFSS5U4WIBORPR7"
+  },
+  "pending": {},
+  "costs": {},
+  "steps": [
+    {
+      "step": "issuer sets the three flags",
+      "hash": "f494205e0817965632cbf378093cc7685c69a231356cfd4f5062b89964bcaca2",
+      "expect": "success"
+    },
+    {
+      "step": "deploy share asset contract",
+      "hash": "95bff760ba219224289b9875ecc57137627553d504713ca01dc79d0fa2ffd991",
+      "expect": "success"
+    },
+    {
+      "step": "deploy test_fund",
+      "hash": "1909b1ac784b35412b9085e8943849243f7ec51994dccf93d46af15d77123710",
+      "expect": "success"
+    },
+    {
+      "step": "share admin handed to test_fund",
+      "hash": "5ab4637197bdcc736e0514cca9bbee0a72c39c5f7f2fca772940a0d5855c2bb8",
+      "expect": "success"
+    },
+    {
+      "step": "deploy desk",
+      "hash": "dc2ccc09f3fd808016beb3d1a5b219701674e046411a41db5366af3d46f400a9",
+      "expect": "success"
+    },
+    {
+      "step": "deploy Spiko permission manager",
+      "hash": "1eb015e6d924ffc6174a40570b9075fbdb351dee1432eb78adc455dcb06a92a8",
+      "expect": "success"
+    },
+    {
+      "step": "deploy Spiko token",
+      "hash": "d9a138d420a7e09f6cee4f976234635b326f40e66c49547de0f28238c3867355",
+      "expect": "success"
+    },
+    {
+      "step": "token uses the permission manager",
+      "hash": "f68dfaae4a63aebceec76b76af58c7ef7a1d7404e73c5a33fab325a82383ebab",
+      "expect": "success"
+    },
+    {
+      "step": "grant WLISTER to the deployer",
+      "hash": "8afcf167afd60bfd79c6662ab5d4347b79ca18d7ad19b0f68d1f76de838e3c8c",
+      "expect": "success"
+    },
+    {
+      "step": "grant MINTER to the deployer",
+      "hash": "9a1ec9c5582a218f45a7be943934951d95e973359f42af943e329006ff417277",
+      "expect": "success"
+    },
+    {
+      "step": "onboard maker (10,000 test shares)",
+      "hash": "57a04a6c360f6cc9700d7e45333434d326c85aaf17db9b2513e93b9de93e5e13",
+      "expect": "success"
+    },
+    {
+      "step": "maker buys 520 USDC for XLM on the DEX",
+      "hash": "505e00102b9b37f4dee3873ebfb308552abbe7478fa352828aac0070d87d3da8",
+      "expect": "success"
+    },
+    {
+      "step": "allowlist maker on the Spiko token",
+      "hash": "114acf482b99adcf3fd320c40e77ca1ca7b6407f779ca561b005496f204db08e",
+      "expect": "success"
+    },
+    {
+      "step": "standing offer 1: 200 test shares",
+      "hash": "18aef66c743935dea88adfe2ba5b15c9778a85b1593cfdb33aa4b64786c2f3d3",
+      "expect": "success"
+    },
+    {
+      "step": "standing offer 2: 200 test shares",
+      "hash": "5006b7994eebf55b042b9c4d2e0945a5549167c8d14033d671bdd3725d64b041",
+      "expect": "success"
+    },
+    {
+      "step": "standing offer 3: 100 Spiko test shares, signed",
+      "hash": "2e4275d5c0a04776f712a55e988422ae4595d192f5adb6fc132bec7a7d1e2256",
+      "expect": "success"
+    }
+  ]
+}
