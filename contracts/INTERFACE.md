@@ -59,22 +59,22 @@ struct DeliveryStatus { seller_can_receive: bool, lender_authorized: bool, lende
 
 | code | name | code | name |
 |---|---|---|---|
-| 1 | OfferNotFound | 15 | OfferExpired |
-| 2 | RepoNotFound | 16 | TooSmall |
-| 3 | InvalidPrice | 17 | SellerCannotReceive |
-| 4 | InvalidRate | 18 | ShareTransferFailed |
-| 5 | InvalidTerm | 19 | LenderFault (roll only) |
-| 6 | InvalidGrace | 20 | RepoNotOpen |
-| 7 | InvalidExpiry | 21 | GraceExpired |
-| 8 | InvalidBond | 22 | GraceNotOver |
-| 9 | InvalidUnits | 23 | AssetMismatch |
-| 10 | BadAsset (asset == cash) | 24 | MaxPayExceeded |
-| 11 | LenderNotAuthorized | 25 | NothingToWithdraw |
-| 12 | BadParty | 26 | Overflow |
-| 13 | BelowMinUnits | 27 | OfferClosed |
-| 14 | InsufficientUnits | | |
+| 101 | OfferNotFound | 115 | OfferExpired |
+| 102 | RepoNotFound | 116 | TooSmall |
+| 103 | InvalidPrice | 117 | SellerCannotReceive |
+| 104 | InvalidRate | 118 | ShareTransferFailed |
+| 105 | InvalidTerm | 119 | LenderFault (roll only) |
+| 106 | InvalidGrace | 120 | RepoNotOpen |
+| 107 | InvalidExpiry | 121 | GraceExpired |
+| 108 | InvalidBond | 122 | GraceNotOver |
+| 109 | InvalidUnits | 123 | AssetMismatch |
+| 110 | BadAsset (asset == cash) | 124 | MaxPayExceeded |
+| 111 | LenderNotAuthorized | 125 | NothingToWithdraw |
+| 112 | BadParty | 126 | Overflow |
+| 113 | BelowMinUnits | 127 | OfferClosed |
+| 114 | InsufficientUnits | | |
 
-Errors from the share or cash token surface as their own contract errors (SAC: 9 allowance, 10 balance, 11 deauthorized, 13 trustline missing).
+Desk codes start at 101. A failing token transfer surfaces the token's own code unchanged (SAC: 9 allowance, 10 balance, 11 deauthorized, 13 trustline missing), so codes below 101 are always from the share or USDC contract.
 
 ## Events (desk)
 
@@ -104,6 +104,6 @@ fn grant() -> i128;
 fn is_onboarded(who: Address) -> bool;
 ```
 
-Errors: 1 AlreadyOnboarded, 2 NotOnboarded. Events: onboarded(who){amount}, frozen(who){}, unfrozen(who){}.
+Errors: 201 AlreadyOnboarded, 202 NotOnboarded. Events: onboarded(who){amount}, frozen(who){}, unfrozen(who){}.
 
 Because every function needs the signature of `who`, nobody can approve or freeze another account, and the desk contract (which never calls test_fund) can never be approved.

@@ -16,8 +16,8 @@ const TTL_HIGH: u32 = 120 * DAY;
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    AlreadyOnboarded = 1,
-    NotOnboarded = 2,
+    AlreadyOnboarded = 201,
+    NotOnboarded = 202,
 }
 
 #[contracttype]
