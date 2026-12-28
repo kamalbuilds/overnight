@@ -191,6 +191,26 @@
       "step": "failed delivery: seller pays and asks for the shares",
       "hash": "0e6f6e1403d5ec71a3fa117be2a3cea98515d615ebbc5732be4abb9e176c6c27",
       "expect": "success"
+    },
+    {
+      "step": "default: anyone closes it, lender keeps the shares",
+      "hash": "c2065d822f5575652fc74975140c327ff8ead4dd7992479345cd96096267b3f4",
+      "expect": "success"
+    },
+    {
+      "step": "default: lender collects the bond",
+      "hash": "265a29ef85834e6cdd78e9e2ecc22acbc35f85c3fdbce9d2d0ecc56e438b0e1a",
+      "expect": "success"
+    },
+    {
+      "step": "failed delivery: seller claims",
+      "hash": "306e210387a721e80e3e774f335ed9e41c677d6f3536806399e89f51765a6f51",
+      "expect": "success"
+    },
+    {
+      "step": "failed delivery: seller collects its payment and the bond",
+      "hash": "ced8779fab7fcafbe1eaa18f44642992a0c3552907e296b5bac12524e5cfacc5",
+      "expect": "success"
     }
   ],
   "repo": "CARK26SO5IR6IRKFUAGGFYVI5RGJUGIX6IX5MXRT5JERQ2EU3IF4QWGM",
@@ -247,12 +267,12 @@
     "default": {
       "id": "CCHITCYV76XNUXL7LKXPYTFQ3MDDJRWKA65UKBDEAD24AL463NCLPWF4",
       "after": 1798462196,
-      "closed": false
+      "closed": true
     },
     "claim": {
       "id": "CAJFTVU3QPCTPPSCJNUVL5ML7KI6R6QML343GLRVE5EYJX2E27UPRTFV",
       "after": 1798462231,
-      "closed": false
+      "closed": true
     }
   }
 }
