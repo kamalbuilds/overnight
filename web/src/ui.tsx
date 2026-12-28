@@ -62,9 +62,9 @@ export function toError(e: unknown) {
   return { message: explain(e), hash: e instanceof UserError ? e.hash : undefined };
 }
 
-/** Loads on mount and on demand; keeps the last good value while reloading. */
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
-  const [data, setData] = useState<T>();
+/** Loads on mount and on demand; keeps the last good value while reloading. `first` shows until the first read lands. */
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[], first?: T) {
+  const [data, setData] = useState(first);
   const [error, setError] = useState<{ message: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const seq = useRef(0);

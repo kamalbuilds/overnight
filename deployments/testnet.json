@@ -468,6 +468,71 @@
       "step": "claim_failed repo 14: lender never delivered",
       "hash": "f4b114f316b018198938742448e4a93e0445751b4995d07b52fd6f8291883449",
       "expect": "success"
+    },
+    {
+      "step": "cancel standing offer 31",
+      "hash": "a3f2587f0dbbb5b42e41f14d561ae07af9d40ae28f2c7eab7dd3d8e18fae0fd2",
+      "expect": "success"
+    },
+    {
+      "step": "cancel standing offer 32",
+      "hash": "63aa8bda7787f3d0042bbc03e2e459fd00c4f55666108d40cb57cf8edb2507fc",
+      "expect": "success"
+    },
+    {
+      "step": "cancel standing offer 33",
+      "hash": "6ffe40139ab2b4e19ba426683f19fbb07241d6652b657a10bd5ee354bf88ab65",
+      "expect": "success"
+    },
+    {
+      "step": "maker buys USDC for XLM on the DEX",
+      "hash": "a75f6744c8c875e5d839e4bd23b9de7a5a8da6fedcfd795e2a1f688f22daf21c",
+      "expect": "success"
+    },
+    {
+      "step": "standing offer 57: 200 test shares",
+      "hash": "940ff3bf002ebcdc1eef469f85c621b45da24346828f0f49d1cc10b242c84225",
+      "expect": "success"
+    },
+    {
+      "step": "standing offer 58: 200 test shares",
+      "hash": "c6b96654488a9914bdbda3112c1b6da974b58e75550949e979d31f79ec654162",
+      "expect": "success"
+    },
+    {
+      "step": "standing offer 59: 100 Spiko test shares, signed",
+      "hash": "71f8a1443a28207641f1d72c32f342a0b7271dc4dde6647cb505b426bb75d2f2",
+      "expect": "success"
+    },
+    {
+      "step": "standing offer 60: 200 Spiko test shares, Friday to Monday, signed",
+      "hash": "90add812ca05f2f625e4e1d5c9dacfaa17f8f0ca0407435aa26dc282aa53120c",
+      "expect": "success"
+    },
+    {
+      "step": "faucet claim: allowlisted and minted 1,000 shares",
+      "hash": "461082e5b365be3888fc0ef35dff3381595b19a46b6121c70a11d704a5cee186",
+      "expect": "success"
+    },
+    {
+      "step": "claimer sells 100 share(s) into standing offer 60, repo 67",
+      "hash": "cc4711e541fb5ec2a70f6de1e558c378cd4fb9ab203a0b2907b4b8a237829181",
+      "expect": "success"
+    },
+    {
+      "step": "claimer buys 1 USDC for the interest",
+      "hash": "b9dc257a599fc6823e72157bf250e20a4325738c0197b2029c398c6963e3de4f",
+      "expect": "success"
+    },
+    {
+      "step": "claimer request_return repo 67",
+      "hash": "c9a56bacdccf67bef141485b187eaa1e24f4dafa9dd9492f700feab15294893d",
+      "expect": "success"
+    },
+    {
+      "step": "maker delivers repo 67",
+      "hash": "e7b0d6ab9e45d19aefba975b170d29692b55bafd8757dada90a86006b965bddb",
+      "expect": "success"
     }
   ],
   "spiko_faucet": {
@@ -475,5 +540,48 @@
     "wasm_hash": "5fdddbba5b1bbd04160686a35ffed7eecdde7fbe847fa306f5b3044587ac7d32",
     "amount": "100000000",
     "test_deployment": true
+  },
+  "home": {
+    "read_at": "2026-12-28T13:10:14Z",
+    "desk_cash": "7506519231",
+    "repo": {
+      "asset": "CASXLHOU2RCCXETDP4R3GGCK676GL7UG2OT2XR5XPDHRMD74QHUBCTNZ",
+      "bond": "29700000",
+      "cash": "990000000",
+      "deliver_by": 1798808991,
+      "delivery": 1,
+      "delivery_secs": 86400,
+      "grace_ends_at": 1798808991,
+      "id": 67,
+      "lender": "GAB6CD3K2P3DO5NYGYOZV25DHK6VRLWHB56QRLC6RMFSS5U4WIBORPR7",
+      "matures_at": 1798722591,
+      "opened_at": 1798463391,
+      "owed": "990137500",
+      "rate_bps": 500,
+      "seller": "GCXDANXLHL42TD5KOY2XXDVDGZZRPFT6NKPGHAOS4GMXTBODQ5UQUZ4C",
+      "status": 1,
+      "units": "10000000"
+    },
+    "offer": {
+      "asset": "CASXLHOU2RCCXETDP4R3GGCK676GL7UG2OT2XR5XPDHRMD74QHUBCTNZ",
+      "bond_bps": 300,
+      "bond_left": "29700000",
+      "cash_left": "990000000",
+      "delivery": 1,
+      "delivery_secs": 86400,
+      "expires_at": 1799068078,
+      "grace_secs": 86400,
+      "id": 60,
+      "lender": "GAB6CD3K2P3DO5NYGYOZV25DHK6VRLWHB56QRLC6RMFSS5U4WIBORPR7",
+      "min_units": "100000",
+      "price": "990000000",
+      "rate_bps": 500,
+      "term_secs": 259200,
+      "units_left": "10000000"
+    },
+    "share": {
+      "code": "tUSTBL",
+      "decimals": 5
+    }
   }
 }

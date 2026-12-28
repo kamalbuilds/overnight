@@ -35,6 +35,17 @@ export type Deployment = {
   checkedSigned: string[];
   /** transactions recorded while this deployment was exercised */
   steps: Step[];
+  /** a finished repo and the offer it was sold into, as `bench/demo.sh weekend` read them */
+  home: Recorded | undefined;
+};
+
+type Fields = Record<string, string | number>;
+export type Recorded = {
+  read_at: string;
+  desk_cash: string;
+  share: { code: string; decimals: number };
+  repo: Fields;
+  offer: Fields;
 };
 
 export type Step = { step: string; hash?: string; expect?: string };
@@ -60,7 +71,7 @@ function read(): Deployment | null {
   const manager = pick('spiko_permission_manager');
   const maker = (json.accounts as Record<string, string> | undefined)?.maker;
   return desk && testFund && signed && faucet && manager
-    ? { desk, testFund, spikoToken: signed, spikoFaucet: faucet, spikoManager: manager, maker, checkedSigned: [signed], steps: (json.steps ?? []) as Step[] }
+    ? { desk, testFund, spikoToken: signed, spikoFaucet: faucet, spikoManager: manager, maker, checkedSigned: [signed], steps: (json.steps ?? []) as Step[], home: json.home as Recorded | undefined }
     : null;
 }
 

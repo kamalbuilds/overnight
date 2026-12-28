@@ -5,6 +5,8 @@
 #   bench/demo.sh deploy     deploy, seed standing offers, write deployments/testnet.json
 #   bench/demo.sh faucet     deploy spiko_faucet, grant its roles, try it from a new account
 #   bench/demo.sh renew      replace the maker's standing offers with fresh 7 day ones
+#   bench/demo.sh weekend    sell into the standing three day offer from a new account, buy back,
+#                              and record that repo and offer for the home page
 #   bench/demo.sh play       play the scenarios against that deployment
 #   bench/demo.sh finish     after the term and windows end: close the default and claim
 #                              the failed delivery that `play` left open (about 2 hours)
@@ -22,12 +24,14 @@ CASH=CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA
 USDC=USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
 OUT=deployments/testnet.json
 U=10000000
+GRANT=100000000 # what the Spiko faucet mints: 1,000 shares at 5 decimals
+WEEKEND=259200  # three days
 
 TMP=$(mktemp -d)
 LOG="$TMP/log"
 trap 'rm -rf "$TMP"' EXIT
 MODE=${1:-all}
-case $MODE in all | deploy | play | finish | faucet | renew) ;; *) echo "usage: $0 [deploy|play|finish|faucet|renew]" >&2; exit 2 ;; esac
+case $MODE in all | deploy | play | finish | faucet | renew | weekend) ;; *) echo "usage: $0 [deploy|play|finish|faucet|renew|weekend]" >&2; exit 2 ;; esac
 if [ "$MODE" = all ]; then
   bench/demo.sh deploy && exec bench/demo.sh play
   exit 1
@@ -124,7 +128,7 @@ repo_field() { view "$DESK" repo --repo_id "$1" | jq -r ".$2"; }
 spiko_of() { view "$TOKEN" balance --account "$1" | tr -d '"'; }
 agree() { [ "$1" = "$2" ] || miss "$3: got $1, want $2"; }
 
-standing_offers() { # the three offers anyone can sell into; maker lends
+standing_offers() { # the four offers anyone can sell into; maker lends
   local expires
   # The longest life the desk allows (7 days), less a minute of ledger clock skew.
   expires=$(($(date +%s) + 604740))
@@ -135,9 +139,38 @@ standing_offers() { # the three offers anyone can sell into; maker lends
   }
   offer 9950000 500 3600 3600 200
   offer 9800000 600 604800 86400 300
-  send maker "$DESK" post_signed_offer --lender "$(addr maker)" --asset "$TOKEN" --delivery_secs 86400 --terms \
-    "{\"price\":\"980000000\",\"rate_bps\":600,\"term_secs\":604800,\"grace_secs\":86400,\"bond_bps\":300,\"min_units\":\"100000\",\"units\":\"10000000\",\"expires_at\":$expires}"
-  step "standing offer $RESULT: 100 Spiko test shares, signed" "$HASH"
+  signed_offer() { # price, rate, term, raw units, label
+    send maker "$DESK" post_signed_offer --lender "$(addr maker)" --asset "$TOKEN" --delivery_secs 86400 --terms \
+      "{\"price\":\"$1\",\"rate_bps\":$2,\"term_secs\":$3,\"grace_secs\":86400,\"bond_bps\":300,\"min_units\":\"100000\",\"units\":\"$4\",\"expires_at\":$expires}"
+    step "standing offer $RESULT: $5" "$HASH"
+  }
+  signed_offer 980000000 600 604800 10000000 "100 Spiko test shares, signed"
+  signed_offer 990000000 500 $WEEKEND 20000000 "200 Spiko test shares, Friday to Monday, signed"
+}
+claim_shares() { # new account on the Spiko allowlist by its own signature; sets JK and JUDGE
+  JK=judge$RUN
+  account $JK
+  JUDGE=$(addr $JK)
+  send $JK "$FAUCET" claim --who "$JUDGE"
+  step "faucet claim: allowlisted and minted 1,000 shares" "$HASH"
+  agree "$(spiko_of "$JUDGE")" $GRANT "claimed amount"
+}
+claimer_repo() { # offer, raw units: JK sells, asks for the shares and the maker delivers; sets REPO
+  local offer=$1 units=$2
+  classic $JK change-trust --line "$USDC"
+  send $JK "$DESK" sell --seller "$JUDGE" --offer_id "$offer" --units "$units" --pay_to "$JUDGE"
+  REPO=$RESULT
+  step "claimer sells $((units / 100000)) share(s) into standing offer $offer, repo $REPO" "$HASH"
+  classic $JK path-payment-strict-receive --send-asset native --send-max $((5 * U)) \
+    --destination "$JUDGE" --dest-asset "$USDC" --dest-amount $U
+  step "claimer buys 1 USDC for the interest" "$HASH"
+  send $JK "$DESK" request_return --repo_id "$REPO" --max_pay $(($(view "$DESK" owed --repo_id "$REPO" | tr -d '"') + 100000))
+  step "claimer request_return repo $REPO" "$HASH"
+  send maker "$DESK" deliver --repo_id "$REPO"
+  step "maker delivers repo $REPO" "$HASH"
+  agree "$(repo_field "$REPO" status)" 1 "status Repurchased"
+  agree "$(spiko_of "$JUDGE")" $GRANT "claimer has the shares back"
+  agree "$(spiko_of "$DESK")" 0 "desk Spiko shares"
 }
 maker_offers() { # ids of the maker's offers that still have units; optional jq condition
   local start=1 page maker
@@ -197,7 +230,7 @@ if [ "$MODE" = deploy ]; then
 
   echo "== standing offers"
   onboard maker
-  buy_usdc maker 520
+  buy_usdc maker 720
   allow maker
   standing_offers
 
@@ -233,7 +266,6 @@ ISSUER=$(get .share.issuer) TOKEN=$(get .spiko_token.id) MANAGER=$(get .spiko_pe
 if [ "$MODE" = faucet ]; then
   timeout 900 stellar contract build >"$LOG" 2>&1 || miss "build"
   WASM=target/wasm32v1-none/release/spiko_faucet.wasm
-  GRANT=100000000 # 1,000 shares at 5 decimals
   deploy_wasm $WASM --token "$TOKEN" --manager "$MANAGER" --desk "$DESK" --amount $GRANT
   FAUCET=$ID
   record --arg id "$FAUCET" --arg h "$(shasum -a 256 $WASM | cut -d' ' -f1)" --arg a $GRANT \
@@ -245,31 +277,28 @@ if [ "$MODE" = faucet ]; then
   done
 
   echo "== a new account, its own signature only"
-  JK=judge$RUN
-  account $JK
-  JUDGE=$(addr $JK)
-  send $JK "$FAUCET" claim --who "$JUDGE"
-  step "faucet claim: allowlisted and minted 1,000 shares" "$HASH"
-  agree "$(spiko_of "$JUDGE")" $GRANT "claimed amount"
+  claim_shares
   denied "second claim by the same account" 301 $JK "$FAUCET" claim --who "$JUDGE"
   agree "$(view "$MANAGER" has_role --account "$DESK" --role WLISTED)" null "desk is not allowlisted"
 
   SOFFER=$(maker_offers '.delivery == 1' | tail -1)
   [ -n "$SOFFER" ] || miss "no standing signed offer"
-  classic $JK change-trust --line "$USDC"
-  send $JK "$DESK" sell --seller "$JUDGE" --offer_id "$SOFFER" --units 100000 --pay_to "$JUDGE"
-  REPO=$RESULT
-  step "claimer sells 1 share into standing offer $SOFFER, repo $REPO" "$HASH"
-  classic $JK path-payment-strict-receive --send-asset native --send-max $((5 * U)) \
-    --destination "$JUDGE" --dest-asset "$USDC" --dest-amount $U
-  step "claimer buys 1 USDC for the interest" "$HASH"
-  send $JK "$DESK" request_return --repo_id "$REPO" --max_pay $(($(view "$DESK" owed --repo_id "$REPO" | tr -d '"') + 100000))
-  step "claimer request_return repo $REPO" "$HASH"
-  send maker "$DESK" deliver --repo_id "$REPO"
-  step "maker delivers repo $REPO" "$HASH"
-  agree "$(repo_field "$REPO" status)" 1 "status Repurchased"
-  agree "$(spiko_of "$JUDGE")" $GRANT "claimer has the shares back"
-  agree "$(spiko_of "$DESK")" 0 "desk Spiko shares"
+  claimer_repo "$SOFFER" 100000
+  exit 0
+fi
+
+# ---------------------------------------------------------------- weekend
+if [ "$MODE" = weekend ]; then
+  FAUCET=$(get .spiko_faucet.id)
+  WOFFER=$(maker_offers ".delivery == 1 and .term_secs == $WEEKEND and (.units_left | tonumber) >= 10000000 and .expires_at > $(date +%s)" | tail -1)
+  [ -n "$WOFFER" ] || miss "no live three day offer: run bench/demo.sh renew"
+  claim_shares
+  claimer_repo "$WOFFER" 10000000
+  # The home page shows this at once and then reads the same repo and offer again.
+  record --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg cash "$(cash_of "$DESK")" \
+    --argjson r "$(view "$DESK" repo --repo_id "$REPO")" --argjson o "$(view "$DESK" offer --offer_id "$WOFFER")" \
+    --arg code "$(view "$TOKEN" symbol | tr -d '"')" --argjson dec "$(view "$TOKEN" decimals)" \
+    '.home = {read_at:$at, desk_cash:$cash, share:{code:$code, decimals:$dec}, repo:$r, offer:$o}'
   exit 0
 fi
 
@@ -284,8 +313,8 @@ if [ "$MODE" = renew ]; then
     send maker "$DESK" withdraw --who "$MAKER"
     step "maker withdraws its credit" "$HASH"
   fi
-  # 200 and 200 test shares plus 100 Spiko shares, cash and bond: 505.8 USDC.
-  SHORT=$((510 * U - $(cash_of "$MAKER")))
+  # 200 and 200 test shares plus 100 and 200 Spiko shares, cash and bond: 709.8 USDC.
+  SHORT=$((715 * U - $(cash_of "$MAKER")))
   if [ "$SHORT" -gt 0 ]; then
     classic maker path-payment-strict-receive --send-asset native --send-max $((SHORT * 3)) \
       --destination "$MAKER" --dest-asset "$USDC" --dest-amount $SHORT

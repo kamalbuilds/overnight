@@ -1,29 +1,40 @@
 import { Networks, rpc } from '@stellar/stellar-sdk';
 import { DEPLOYMENT, MAINNET_RPC, REPO_URL, SEALED, SPIKO_API, SPIKO_TOKENS, USDC } from '../config.ts';
 import { balance, view } from '../lib/chain.ts';
-import { SIGNED, STATUS, allOffers, allRepos, getAsset, getRepo } from '../lib/desk.ts';
-import { bondFor, cashFor, duration, fmt, interest, pct, repoHashes, scale, short } from '../lib/format.ts';
+import { SIGNED, allOffers, getAsset, getRepo, recordedOffer, recordedRepo } from '../lib/desk.ts';
+import { bondFor, cashFor, fmt, interest, pct, repoHashes, scale, short } from '../lib/format.ts';
 import { Account, Failure, TxLink, useLoad } from '../ui.tsx';
+import { playOnOpen } from './TryIt.tsx';
 
+const RECORD = DEPLOYMENT?.home;
+const SCHEDULE = 'https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle';
+
+/** The recorded repo, so the page has it on first paint. The desk's balances and the repo are then read again. */
+const recorded = RECORD && {
+  repo: recordedRepo(RECORD),
+  share: RECORD.share,
+  deskShares: 0n,
+  deskCash: BigInt(RECORD.desk_cash),
+  readAt: new Date(RECORD.read_at),
+};
 async function readFinished() {
-  const repo = (await allRepos()).filter((r) => STATUS[r.status] === 'Repurchased').at(-1);
-  const readAt = new Date();
-  if (!repo) return { done: null, readAt };
+  if (!recorded) return undefined;
+  const { asset, id } = recorded.repo;
   const desk = DEPLOYMENT!.desk;
-  const [share, deskShares, deskCash] = await Promise.all([
-    getAsset(repo.asset),
-    balance(repo.asset, desk),
+  const [repo, share, deskShares, deskCash] = await Promise.all([
+    getRepo(id),
+    getAsset(asset),
+    balance(asset, desk),
     balance(USDC.sac, desk),
   ]);
-  return { done: { repo, share, deskShares: deskShares ?? 0n, deskCash: deskCash ?? 0n }, readAt };
+  return { repo, share, deskShares: deskShares ?? 0n, deskCash: deskCash ?? 0n, readAt: new Date() };
 }
 
 function Finished() {
-  const { data, error, loading, reload } = useLoad(readFinished, []);
-  const done = data?.done;
+  const { data: done, error, loading, reload } = useLoad(readFinished, [], recorded);
   const repo = done?.repo;
   const units = done ? `${fmt(done.repo.units, done.share.decimals)} ${done.share.code}` : '';
-  // repo ids start at 1, so 0 matches nothing before the read lands
+  // repo ids start at 1, so 0 matches nothing
   const tx = repoHashes(DEPLOYMENT?.steps ?? [], repo?.id ?? 0n);
   const signed = repo?.delivery === SIGNED;
   const interestRule = repo ? `${fmt(repo.cash)} USDC plus interest at ${pct(repo.rate_bps)} a year` : '';
@@ -56,20 +67,12 @@ function Finished() {
       <h2 id="done-h">
         {repo ? `Repo #${repo.id} on testnet: finished, the shares came back` : 'A finished repo on testnet'}
       </h2>
-      {!data && loading && <p role="status">Reading the desk on testnet…</p>}
-      {data && !done && (
-        <p role="status">
-          No repo on this desk has finished yet. <a href="#/try">Run one now</a>.
-        </p>
-      )}
-      <Failure error={error && { message: `Could not read the desk. ${error.message}` }} />
-      {error && (
+      {!done && (
         <p>
-          <button className="btn" onClick={() => void reload()} disabled={loading}>
-            {loading ? 'Reading…' : 'Retry'}
-          </button>
+          This build has no record of a finished repo. <a href="#/try">Run one now</a>.
         </p>
       )}
+      <Failure error={error && { message: `Could not read the desk, so this is the record. ${error.message}` }} />
       {done && (
         <dl className="metrics">
           <div>
@@ -128,9 +131,10 @@ function Finished() {
           </li>
         ))}
       </ol>
-      {data && (
-        <p className="muted">
-          Read {data.readAt.toLocaleString()} from the desk contract <Account id={DEPLOYMENT!.desk} />
+      {done && (
+        <p className="muted" role="status">
+          {loading ? 'Reading it again on testnet. Last read' : 'Read'} {done.readAt.toLocaleString()} from the desk contract{' '}
+          <Account id={DEPLOYMENT!.desk} />
           <button className="link" onClick={() => void reload()} disabled={loading}>
             Read again
           </button>
@@ -140,36 +144,71 @@ function Finished() {
   );
 }
 
-/** The live offer with the longest term, priced for up to 100 shares. */
-async function readOnOffer() {
+const THREE_DAYS = 259_200n;
+
+/** Our standing three day offer: the newest one still open, or the newest one. */
+async function readWeekend() {
+  if (!RECORD) return undefined;
+  const first = recordedOffer(RECORD);
   const now = BigInt(Math.floor(Date.now() / 1000));
-  const [offer] = (await allOffers())
-    .filter((o) => o.expires_at > now && o.units_left > 0n && o.units_left >= o.min_units)
-    .sort((a, b) => Number(b.term_secs - a.term_secs) || b.delivery - a.delivery);
-  if (!offer) return null;
-  const share = await getAsset(offer.asset);
-  const lot = 100n * scale(share.decimals);
-  const units = offer.units_left < lot ? offer.units_left : lot;
-  const cash = cashFor(units, offer.price);
-  return { offer, share, units, cash, cost: interest(cash, offer.rate_bps, offer.term_secs) };
+  const ours = (await allOffers()).filter(
+    (o) => o.lender === first.lender && o.asset === first.asset && o.term_secs === THREE_DAYS,
+  );
+  const live = ours.filter((o) => o.expires_at > now && o.units_left > 0n).at(-1);
+  return { offer: live ?? ours.at(-1) ?? first, state: live ? 'live' : 'closed' };
 }
 
-function OnOffer() {
-  const { data, error } = useLoad(readOnOffer, []);
-  if (!data && !error) return null;
+function Weekend() {
+  const { data, error } = useLoad(readWeekend, [], RECORD && { offer: recordedOffer(RECORD), state: 'reading' });
+  if (!data) return null;
+  const { offer, state } = data;
+  const { code, decimals } = RECORD!.share;
+  const lot = 100n * scale(decimals);
+  const units = state === 'live' && offer.units_left < lot ? offer.units_left : lot;
+  const cash = cashFor(units, offer.price);
+  const cost = interest(cash, offer.rate_bps, offer.term_secs);
+  const shares = `${fmt(units, decimals)} ${code}`;
   return (
-    <section className="panel" aria-labelledby="offer-h">
-      <h2 id="offer-h">What the cash costs, from a live offer</h2>
-      <Failure error={error} />
-      {data && (
-        <p>
-          Offer #{String(data.offer.id)}: sell {fmt(data.units, data.share.decimals)} {data.share.code} (test share) for{' '}
-          <strong>{fmt(data.cash)} USDC</strong> now. Buy the same shares back after {duration(Number(data.offer.term_secs)).replace(' 0h', '')} for{' '}
-          <strong>{fmt(data.cash + data.cost)} USDC</strong>. That is {pct(data.offer.rate_bps)} a year, and less if you buy
-          back sooner. If the lender fails, the bond is {fmt(bondFor(data.cash, data.offer.bond_bps))} USDC.{' '}
-          <a href="#/desk">See it on the desk</a>.
+    <section className="panel" aria-labelledby="week-h">
+      <h2 id="week-h">You need dollars on Friday afternoon</h2>
+      <div className="week">
+        <ol className="days" aria-hidden="true">
+          <li>Fri</li>
+          <li>Sat</li>
+          <li>Sun</li>
+          <li>Mon</li>
+        </ol>
+        <h3>Redeem with the fund</h3>
+        <p className="span wait">
+          <span>Order placed after the cut-off waits</span>
+          <span>Executed Monday, 4 to 8 PM Paris time</span>
         </p>
-      )}
+        <h3>Sell on the desk</h3>
+        <p className="span paid">
+          <span>
+            <strong>{fmt(cash)} USDC</strong> in your wallet, in the same transaction
+          </span>
+          <span>
+            Buy back for <strong>{fmt(cash + cost)} USDC</strong>
+          </span>
+        </p>
+      </div>
+      <Failure error={error} />
+      <p>
+        Three days of cash cost <strong>{fmt(cost)} USDC</strong> on {shares} (test token). That is {pct(offer.rate_bps)} a
+        year, at the price of{' '}
+        {state === 'live' ? `offer #${offer.id}, open on the desk now` : `offer #${offer.id}${state === 'closed' ? ', which has closed' : ''}`}.
+        The same number of shares comes back, so what they gain over the weekend is yours. If the lender fails, you keep the
+        cash and take a bond of {fmt(bondFor(cash, offer.bond_bps))} USDC. <a href="#/desk">See it on the desk</a>.
+      </p>
+      <p className="muted">
+        <a href={SCHEDULE} target="_blank" rel="noreferrer">
+          Spiko’s order schedule
+        </a>
+        , <a href={`${REPO_URL}/blob/main/evidence/schedule.md`} target="_blank" rel="noreferrer">quoted and read 28 Dec 2026</a>: the
+        cut-off is 11:30 AM Paris time for USTBL and 3 PM for SAFO, and later orders wait for the next
+        business day.
+      </p>
     </section>
   );
 }
@@ -199,6 +238,13 @@ function Shares() {
       <p>
         A permissioned fund share can only sit in a wallet its issuer has approved. A lending pool needs that approval
         for itself before it can take one share. A repo does not: title passes from one approved holder to another.
+      </p>
+      <p>
+        <a href="https://ascend.gl/blog/first-institutional-repo-on-stellar" target="_blank" rel="noreferrer">
+          Ascend’s repo on Stellar
+        </a>{' '}
+        keeps the collateral in a smart contract opened for its client. Here the shares never enter a contract. They only move
+        between holders the issuer has already approved.
       </p>
       <p>
         Spiko’s money market funds are the first target. Spiko documents that investors can allowlist a wallet they hold
@@ -275,7 +321,16 @@ function Need() {
         <a href="https://docs.spiko.io/documentation/account_management/deposits_withdrawals" target="_blank" rel="noreferrer">
           instantly in euros only, up to €500,000 a day
         </a>
-        . A holder of the dollar funds USTBL or SAFO waits for the fund’s own schedule. The one contract we found on
+        . A dollar withdrawal follows the fund’s daily schedule, on business days. Holders do move shares outside it: on Sunday
+        27 December two USTBL transfers between wallets carried{' '}
+        <a href="https://stellar.expert/explorer/public/tx/372e768fb7ff4b5bfb5e02ba9de86febda03ad2aab35d9f9090a72aea0b018d2" target="_blank" rel="noreferrer">
+          753,708
+        </a>{' '}
+        and{' '}
+        <a href="https://stellar.expert/explorer/public/tx/cf186700ffd4a2532c64b9f25aa71ba2cdc82af6fafe4f230415ba35cbb00b99" target="_blank" rel="noreferrer">
+          76,755
+        </a>{' '}
+        shares. The one contract we found on
         Spiko’s mainnet allowlist is Spiko’s own redemption contract. We found no pool that can take these shares.
       </p>
       <p className="muted">
@@ -347,29 +402,28 @@ export function Home() {
   return (
     <>
       <div className="lead">
-        <h1>Sell your fund shares for USDC now, and buy the same shares back later at a price fixed today.</h1>
+        <h1>Sell your fund shares for USDC on Friday. Buy the same shares back on Monday, at a price fixed today.</h1>
         <p>
-          For treasury and fund desks that hold permissioned shares and need cash outside the redemption window, and for
-          approved holders who want a short, secured return on idle USDC.
+          <strong>
+            Redeem Spiko’s dollar funds after the Friday cut-off, and the order is not executed until Monday evening.
+          </strong>{' '}
+          The desk takes the sale at any hour, and you keep your position.
         </p>
         <p>
-          <a href="https://ascend.gl/blog/first-institutional-repo-on-stellar" target="_blank" rel="noreferrer">
-            Ascend’s repo on Stellar
-          </a>{' '}
-          keeps the collateral in a smart contract opened for its client. Here the shares never enter a contract. They only
-          move between holders the issuer has already approved.
+          For treasury and fund desks that hold permissioned shares, and for approved holders who want a short, secured return
+          on idle USDC.
         </p>
         <p className="actions">
-          <a className="btn primary" href="#/try">
-            Try it on testnet, no wallet needed
+          <a className="btn primary" href="#/try" onClick={playOnOpen}>
+            Play the whole repo, no wallet needed
           </a>
           <a className="btn" href="#/desk">
             Open the desk
           </a>
         </p>
       </div>
+      <Weekend />
       <Finished />
-      <OnOffer />
       <Need />
       <FailedLender />
       <SealedCash />

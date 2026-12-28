@@ -1,5 +1,5 @@
 import { nativeToScVal } from '@stellar/stellar-sdk';
-import { DEPLOYMENT, LOAD_ERROR, USDC } from '../config.ts';
+import { DEPLOYMENT, LOAD_ERROR, USDC, type Recorded } from '../config.ts';
 import { addr, i128, invoke, sourceAuth, u32, u64, view, type Progress, type Signer } from './chain.ts';
 import { UserError } from './errors.ts';
 import { interest } from './format.ts';
@@ -69,6 +69,17 @@ async function all<T>(fn: 'offers' | 'repos'): Promise<T[]> {
 }
 export const allOffers = () => all<Offer>('offers');
 export const allRepos = () => all<Repo>('repos');
+
+/** Integers come out of the record as strings or numbers. The u32 fields stay numbers, as the contract returns them. */
+const revive = <T>(raw: Record<string, string | number>) =>
+  Object.fromEntries(
+    Object.entries(raw).map(([k, v]) => [
+      k,
+      ['rate_bps', 'bond_bps', 'status', 'delivery'].includes(k) || !/^\d+$/.test(String(v)) ? v : BigInt(v),
+    ]),
+  ) as T;
+export const recordedRepo = (home: Recorded) => revive<Repo>(home.repo);
+export const recordedOffer = (home: Recorded) => revive<Offer>(home.offer);
 
 export type Asset = { sac: string; code: string; decimals: number };
 export type Share = Asset & { issuer: string; grant: bigint };

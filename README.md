@@ -1,6 +1,8 @@
 # Overnight
 
-**Sell your fund shares for USDC now. Buy the same shares back later at a price fixed today.**
+**Sell your fund shares for USDC on Friday. Buy the same shares back on Monday, at a price fixed today.**
+
+Redeem Spiko's dollar funds after the Friday cut-off, and the order is not executed until Monday evening. The desk takes the sale at any hour, and you keep your position.
 
 **Live on testnet: [kamalbuilds.github.io/overnight](https://kamalbuilds.github.io/overnight/)**
 
@@ -8,7 +10,16 @@ Overnight is a repo desk for permissioned fund shares on Stellar. An outright sa
 
 Repo already exists on Stellar: [Ascend](https://ascend.gl/blog/first-institutional-repo-on-stellar) completed an institutional one, with the collateral in a smart contract opened for that client. In Overnight the shares never enter a contract. They go straight from one approved holder's wallet to another, and the contract holds only cash, so the fund issuer never has to approve a contract.
 
-**What a week of cash costs**, at the terms of a standing offer on the desk: sell 100 shares for 98.00 USDC, buy the same 100 back seven days later for 98.1143334 USDC. That is 0.11 USDC of interest, 6% a year on the cash. The lender's bond is 2.94 USDC.
+## You need dollars on Friday afternoon
+
+| | Friday afternoon | Monday |
+|---|---|---|
+| Redeem with the fund | The order waits | Executed between 4 PM and 8 PM Paris time |
+| Sell on the desk | 99.00 USDC in your wallet, in the same transaction | Buy the same 100 shares back for 99.04125 USDC |
+
+Three days of cash cost 0.04125 USDC, 5% a year. These are the terms of our standing three day offer on the desk, for 100 test shares. The [home page](https://kamalbuilds.github.io/overnight/) computes them from the live offer. The lender's bond is 2.97 USDC. The same number of shares comes back, so what they gain over the weekend is yours.
+
+[Spiko's order schedule](https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle) sets the cut-off at 11:30 AM Paris time for USTBL and 3 PM for SAFO. Later orders "are deferred to the next business day's execution". Quotes and time read: [evidence/schedule.md](evidence/schedule.md). A repo sold into that offer and finished: [sale](https://stellar.expert/explorer/testnet/tx/cc4711e541fb5ec2a70f6de1e558c378cd4fb9ab203a0b2907b4b8a237829181), [return](https://stellar.expert/explorer/testnet/tx/e7b0d6ab9e45d19aefba975b170d29692b55bafd8757dada90a86006b965bddb).
 
 ![A finished repo on testnet: nine confirmed steps, the seller has all 1,000 shares back, the desk contract holds zero](web/shots/spiko-done-1200.png)
 
@@ -27,7 +38,7 @@ One command, from a clone, with Node 22 or newer and nothing else. It creates ne
 3. A sealed one, on Spiko's token: the price, buy back price and bond are not published in readable form, and an auditor key reads them.
 4. One where the lender is a treasury account. Its limited key posts the offer and delivers, and is refused everything else.
 
-It takes about five minutes. `bench/judge.sh quick` plays the first two in one. Or press the same buttons in the [live app](https://kamalbuilds.github.io/overnight/#/try), without a wallet.
+It takes about five minutes. `bench/judge.sh quick` plays the first two in one. Or press **Play the whole repo** in the [live app](https://kamalbuilds.github.io/overnight/). It runs all nine steps on Spiko's token in about a minute, without a wallet, and shows each transaction as testnet confirms it.
 
 ## Verify on testnet
 
@@ -69,7 +80,7 @@ Overnight is a liquidity tool for holders who already exist and cannot use a poo
 
 Sources, method and transfers to open: [evidence/holders.md](evidence/holders.md).
 
-Spiko's own instant withdrawal is [for euros only, up to €500,000 a day, to a bank account](https://docs.spiko.io/documentation/account_management/deposits_withdrawals). Its dollar funds pay out on the fund's schedule: [USTBL has a cut-off on business days](https://docs.spiko.io/documentation/product_overview/tbills/spiko_MMFs), and [SAFO pays the next business day](https://docs.spiko.io/documentation/product_overview/smart_cash/funds). Overnight serves the holder who needs dollars, on chain, and wants the position back.
+Spiko's own instant withdrawal is [for euros only, up to €500,000 a day, to a bank account](https://docs.spiko.io/documentation/account_management/deposits_withdrawals). Its dollar funds execute redemptions once per business day. Holders do move shares outside that schedule: on Sunday 27 December 2026 two USTBL transfers between wallets carried [753,708](https://stellar.expert/explorer/public/tx/372e768fb7ff4b5bfb5e02ba9de86febda03ad2aab35d9f9090a72aea0b018d2) and [76,755](https://stellar.expert/explorer/public/tx/cf186700ffd4a2532c64b9f25aa71ba2cdc82af6fafe4f230415ba35cbb00b99) shares. Overnight serves the holder who needs dollars, on chain, and wants the position back.
 
 ## The problem
 
@@ -137,6 +148,8 @@ A treasury should not hand its full key to whoever posts offers all day. In Over
 It uses delegated signing for account contracts ([CAP-71](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071.md)). The desk contract did not change. The issuer allowlists the treasury account, as it would any holder, and never the desk or the key. [contracts/METHODS.md](contracts/METHODS.md#treasury-an-account-contract-for-a-lender) says what a stolen key can cost and how to set the limits.
 
 ## Work on it
+
+The tests catch 49 of 49 guard removals. `bench/mutate.sh` takes one check out of a contract at a time and requires a test to fail. [contracts/MUTATIONS.md](contracts/MUTATIONS.md) records each one with the tests that caught it.
 
 The contracts need Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, `curl`, `git` and GNU `timeout`.
 
