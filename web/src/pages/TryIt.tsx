@@ -683,6 +683,7 @@ export function TryIt({ run }: { run?: string }) {
               <Link to={`/try/${k}`}>
                 <b>{RUNS[k].label}</b>
                 <span>
+                  {k === 'spiko' && 'Start here. '}
                   {RUNS[k].blurb} {RUNS[k].steps.length} steps.
                 </span>
               </Link>

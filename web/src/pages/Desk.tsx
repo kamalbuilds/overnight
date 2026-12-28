@@ -633,6 +633,9 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
               <dt>You hold the shares meanwhile</dt>
               <dd>They sit in your own approved account. The contract never holds them.</dd>
             </div>
+          </dl>
+          <h2>How you can lose</h2>
+          <dl className="rules lose">
             <div>
               <dt>The seller may walk away</dt>
               <dd>Then you keep the shares and your bond comes back. If the fund is worth less than your price, that loss is yours.</dd>

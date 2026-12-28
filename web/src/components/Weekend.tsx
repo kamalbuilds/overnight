@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useBox } from '../lib/box.ts';
 
 // Friday 17:00 to Monday 20:00, Paris time, in hours from the start
 const FIRST_HOUR = 17;
@@ -33,16 +34,6 @@ function lit(seed: number, hour: number) {
   return seed < 0.8 && (evening || hour < seed * 4.5 - 3 || (hour >= 6.6 + seed * 1.8 && hour < 8.9));
 }
 
-const phone = matchMedia('(max-width: 640px)');
-const usePhone = () =>
-  useSyncExternalStore(
-    (l) => {
-      phone.addEventListener('change', l);
-      return () => phone.removeEventListener('change', l);
-    },
-    () => phone.matches,
-  );
-
 const TOP = 552;
 const STREET = 764;
 /** Offices behind the shops: x, y, windows across, windows down. */
@@ -50,7 +41,7 @@ const BLOCKS = [[790, 396, 4, 3], [986, 444, 3, 2], [1138, 348, 5, 4]];
 
 /** One façade with two shopfronts: the fund's counter with its shutter down, and the desk with its light on. */
 function Facade({ t, cash }: { t: number; cash: string }) {
-  const small = usePhone();
+  const { ref, small, viewBox } = useBox();
   const hour = (FIRST_HOUR + t) % 24;
   const [high, middle, low] = skyAt(hour);
   const dark = 1 - (low[2] - 98) / 110;
@@ -59,13 +50,13 @@ function Facade({ t, cash }: { t: number; cash: string }) {
   const pane = mix([128, 162, 210], [7, 15, 40], dark);
   const up = hour > 8.7 && hour < 17.2;
   const across = up ? (hour - 8.7) / 8.5 : ((hour + 24 - 17.2) % 24) / 15.5;
-  const left = small ? 480 : 60;
-  const right = small ? 960 : 1380;
+  const left = small ? 510 : 60;
+  const right = small ? 930 : 1380;
   // to the right of the words, below the bar
   const sky = small
     ? { x: 800 + across * 110, y: 500 - Math.sin(across * Math.PI) * 60 }
     : { x: 1180 + across * 190, y: 470 - Math.sin(across * Math.PI) * 270 };
-  const shop = small ? 218 : 520;
+  const shop = small ? 189 : 520;
   const fund = left + 14;
   const desk = right - shop - 14;
   const open = Math.min(1, Math.max(0, (t - EXECUTES + 0.75) / 0.75));
@@ -74,10 +65,10 @@ function Facade({ t, cash }: { t: number; cash: string }) {
   const bottom = STREET - 8;
   const height = bottom - 636;
   return (
-    <svg className="facade" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <rect y="-1200" width="1440" height="1460" fill={css(high)} />
-      <rect y="260" width="1440" height="130" fill={css(middle)} />
-      <rect y="390" width="1440" height="410" fill={css(low)} />
+    <svg className="facade" ref={ref} viewBox={viewBox} aria-hidden="true">
+      <rect x="-3000" y="-1200" width="7440" height="1460" fill={css(high)} />
+      <rect x="-3000" y="260" width="7440" height="130" fill={css(middle)} />
+      <rect x="-3000" y="390" width="7440" height="410" fill={css(low)} />
       <circle cx={sky.x} cy={sky.y} r={up ? 52 : 34} fill={up ? '#ffe7a3' : '#e9eefb'} />
       {!small &&
         BLOCKS.map(([x, y, columns, rows]) => (
@@ -140,7 +131,7 @@ function Facade({ t, cash }: { t: number; cash: string }) {
           <line x1={middleX} y1="600" x2={middleX} y2="568" strokeWidth="3" transform={angle(hour % 1)} />
         </g>
       )}
-      <rect y={STREET} width="1440" height="36" fill="#060e26" />
+      <rect x="-3000" y={STREET} width="7440" height="36" fill="#060e26" />
       <path d={`M${desk} ${STREET}H${desk + shop}L${desk + shop + 50} 800H${desk - 50}Z`} fill="#ffcf5c" opacity=".3" />
     </svg>
   );

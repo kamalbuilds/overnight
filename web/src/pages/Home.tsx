@@ -46,7 +46,7 @@ export function Home() {
           Sell fund shares Friday. <br />
           Get them back Monday.
         </h1>
-        <p>USDC in the same transaction. The price of buying the same shares back is fixed before you sell.</p>
+        <p>Get digital dollars (USDC) in the same transaction. The price to buy the same shares back is fixed before you sell.</p>
         <p className="actions">
           <Link className="btn lamp" to="/try/spiko">
             Run a whole repo
