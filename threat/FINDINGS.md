@@ -4,30 +4,32 @@ Scope: `contracts/desk` and `contracts/test_fund`. Everything outside `threat/` 
 Part 1 is Allowance mode at commit af36a4a (desk/src/lib.rs sha256 20fe0c22...759e). Line numbers in part 1 refer to that commit.
 Part 2 is Signed mode, from the DESK.md design and the uncommitted desk/src/lib.rs with sha256 91e08f5f...f407. Line numbers in part 2 refer to that file.
 
-| id | severity | state in 91e08f5f |
+The table gives the state in the current contract (desk/src/lib.rs sha256 35a3dffe...e46d), read from `cargo test findings`. The sections below describe the versions they were found in.
+
+| id | severity | state today |
 |---|---|---|
-| F-01 lender profits by failing when the bond is below the haircut | High | open, needs a term shown to the seller |
-| S-01 early return request takes the bond from a lender who is away | High | open, fix tested |
-| S-03 seller blocks itself on the token and takes the bond | High where the token allows it | open, no on-chain fix |
+| F-01 lender profits by failing when the bond is below the haircut | High | accepted: the desk has no price, so the app shows the seller what a failed lender leaves them with before they sign |
+| S-01 early return request takes the bond from a lender who is away | High | fixed: delivery is never due before maturity |
+| S-03 seller blocks itself on the token and takes the bond | High where the token allows it | open on such a token, no on-chain fix. Spiko's token gives a holder no on-chain way to do it |
 | F-02 free round trips empty an offer | Medium | fixed: 100 rounds now cost 13.89 per 100,000 |
 | F-03 repo opened with a lender who cannot deliver | Medium | fixed |
 | F-04 call depth fakes a lender fault | Medium | fixed: Allowance mode takes only Stellar Asset Contracts |
-| S-02 issuer pause during the delivery window | Medium | open, part fix tested |
-| S-04 holding cap passes the one unit proof | Medium where the token has a cap | open, no on-chain fix |
+| S-02 issuer pause during the delivery window | Medium | fixed for a lender who delivers before a claim. After a pause the two still race |
+| S-04 holding cap passes the one unit proof | Medium where the token has a cap | open on such a token, no on-chain fix. Spiko's token has no cap |
 | F-05 lender without shares recovers the bond | Low | fixed |
-| F-06 cash issuer blocks the desk | Low, external | open |
-| F-07, F-08 signatures that miss a state change | Low | open, client side |
-| S-05 seller cash waits in Returning without pay | Low | open, by design |
-| F-09 I1 is not an equality | Info | open, DESK.md wording |
+| F-06 cash issuer blocks the desk | Low, external | fixed for defaults: a repo cannot be closed against a seller while the desk is blocked |
+| F-07, F-08 signatures that miss a state change | Low | handled in the app: it signs the full call for F-07 and retries for F-08. The contract tests stay red |
+| S-05 seller cash waits in Returning without pay | Low | accepted by design, no test |
+| F-09 I1 is not an equality | Info | fixed in DESK.md: the rule is now "at least". The test of the old equality stays red |
 
 How to run:
 
 ```
 cd threat/poc && ./sync.sh && cargo test sound      # attacks that failed, must be green
-cd threat/poc && ./sync.sh && cargo test findings   # each test states the safe property, red = finding open
+cd threat/poc && ./sync.sh && cargo test findings   # each test states the safe property. Red today: F-01, F-07, F-08, F-09, S-03, S-04, as the table explains
 ```
 
-`sync.sh` copies the current contract source. Commit 86f302d holds the crate with the af36a4a source, where every F test is red. The crate now holds 91e08f5f. `threat/fixes.patch` (against af36a4a) holds the fixes for F-02 to F-05 and `threat/fixes-signed.patch` (against 91e08f5f) those for S-01 and S-02. Each turned its tests green and left the sound tests green.
+`sync.sh` copies the current contract source. Commit 86f302d holds the crate with the af36a4a source, where every F test is red. The crate now holds the current contract. `threat/fixes.patch` (against af36a4a) holds the fixes for F-02 to F-05 and `threat/fixes-signed.patch` (against 91e08f5f) those for S-01 and S-02. Each turned its tests green and left the sound tests green.
 
 No Critical was found in either mode. No path was found that takes the desk's cash or another user's deposit.
 

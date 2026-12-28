@@ -15,13 +15,15 @@ Shares go straight from one approved holder's wallet to another. The contract ho
 - **The seller:** a treasury or fund desk that holds tokenized fund shares and needs USDC before the fund pays out a redemption.
 - **The lender:** another approved holder with idle USDC that wants a short, secured return.
 
-The first target is Spiko's money market funds. On Stellar mainnet USTBL has 453 holders, SAFO 1,250 and EUTBL 1,751, and every holder account can sign with its own key. USTBL shares have moved between holders 198 times (read 2026-12-28).
+The first target is Spiko's money market funds. On Stellar mainnet USTBL has 453 holders, SAFO 1,250 and EUTBL 1,751, and every holder account can sign with its own key. USTBL shares have moved between holders 198 times ([counts, method and two transfers to open](evidence/holders.md), read 2026-12-28).
 
 ## The problem
 
-An approved share can only sit in an approved wallet. A lending pool that takes shares as collateral needs the issuer to approve its contract. Without that the transfer fails on chain with `Error(Contract, #11): balance is deauthorized` ([testnet record](deployments/spike-1.txt)).
+An approved share can only sit in an approved wallet. A lending pool that takes shares as collateral needs the issuer to approve its contract. Without that the transfer fails with `Error(Contract, #11): balance is deauthorized`. On testnet, the same deposit [succeeds while the issuer approves the contract](https://stellar.expert/explorer/testnet/tx/30b89a06ca14a964616b6ec0ac3123d2b4dd2ae6f152ae9908d2f09eb7285f01) and [fails once approval is withdrawn](https://stellar.expert/explorer/testnet/tx/37b2cb825bc49c4e49aa6a03215e11c168e15d361cd0aeebb61b8dbe6a7b9339). `node bench/refusal.mjs` repeats it with new accounts.
 
 A repo needs no pool. Title passes to the lender, and a fixed price brings it back.
+
+Repo already exists on Stellar: [Ascend](https://ascend.gl/blog/first-institutional-repo-on-stellar) completed an institutional one, with the collateral in a smart contract opened for that client. In Overnight the shares never enter a contract. They move between two holders the issuer has already approved.
 
 ## How it works
 
@@ -116,7 +118,7 @@ Open **Try it**. It needs no wallet: throwaway testnet accounts play every party
 | `contracts/spiko_faucet` | Lets a testnet visitor onto the allowlist of our Spiko deployment |
 | `contracts/METHODS.md` | Functions, errors, events and token conditions |
 | `contracts/MUTATIONS.md` | Guards removed one at a time, and the tests that catch each |
-| `threat/FINDINGS.md` | Our internal adversarial review, with a test for each finding |
+| `threat/FINDINGS.md` | Our internal adversarial review, with the state of each finding today and its tests |
 | `web` | The app. Static, with no backend |
 
 ## Spiko shares and the test fund

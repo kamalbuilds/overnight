@@ -10,7 +10,7 @@ Source of truth for the web and script lanes. Soroban, soroban-sdk 30.0.0. Amoun
 4. `roll` also needs the seller to be authorized on the share (`SellerCannotReceive`).
 5. `Offer` and `Repo` carry their `id`. `Offer` also carries `cash_left` and `bond_left`.
 6. Signed offers are posted with `post_signed_offer`; `post_offer` keeps its signature and makes Allowance offers.
-7. `claim_failed` is signed by the seller (SPEC says anyone), and it moves 1 raw share unit from the seller to the seller. `deliver` has no deadline while the repo is Returning, and `deliver_by` is never before maturity. See "Signed delivery".
+7. `claim_failed` is signed by the seller, and it moves 1 raw share unit from the seller to the seller. `deliver` has no deadline while the repo is Returning, and `deliver_by` is never before maturity. See "Signed delivery".
 8. Audit fixes: interest has a minimum (`billed` below). `sell` and `roll` fail with LenderFault if the new lender cannot deliver. `post_offer` accepts Stellar Asset Contract shares only (else BadAsset). A lender whose balance or allowance is below the units is at fault even while the seller is frozen.
 
 ## Signed delivery (tokens with no allowance, such as Spiko's)

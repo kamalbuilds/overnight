@@ -1,0 +1,9 @@
+{
+  "share": "CANPUOSDMHKZFDNUFP6KKJOL2BAFNM3F2RKZLCJ7OI6S7VVNNJKQTBFX",
+  "contract": "CCPP35Q7SJ4LIPMM6SH5V2WMSWZJRLSXAVHUZRPQ2C3Z457DYM22RCQN",
+  "approved": "bc07ff7e1d5429b7f730baf5430eb8585e0e370a8ed9cf62ff4accf2b7d231f2",
+  "deposit_while_approved": "30b89a06ca14a964616b6ec0ac3123d2b4dd2ae6f152ae9908d2f09eb7285f01",
+  "approval_withdrawn": "e0642a9e55d8f25239b8c607354080041bdc31319785053cc158ea66248d3ca5",
+  "deposit_refused": "37b2cb825bc49c4e49aa6a03215e11c168e15d361cd0aeebb61b8dbe6a7b9339",
+  "error": "Error(Contract, #11): balance is deauthorized"
+}

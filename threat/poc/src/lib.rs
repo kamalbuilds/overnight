@@ -73,11 +73,11 @@ pub enum Error {
     InvalidDelivery = 128,
     WrongDelivery = 129,
     RepoNotReturning = 130,
-    DeliveryExpired = 131,
     DeliveryPending = 132,
     RollUnsupported = 133,
     UseAllowance = 134,
     KeepOneUnit = 135,
+    CashBlocked = 136,
 }
 
 #[contracttype]
@@ -521,7 +521,9 @@ impl Desk {
         pay(&env, &repo.seller, max_pay - owed);
         repo.status = RepoStatus::Returning;
         repo.owed = owed;
-        repo.deliver_by = now + repo.delivery_secs;
+        // Never before maturity: an early request must not shorten the lender's
+        // time to a few hours and hand the seller the bond.
+        repo.deliver_by = now.max(repo.matures_at) + repo.delivery_secs;
         save_repo(&env, &repo);
         ReturnRequested {
             repo_id,
@@ -535,8 +537,9 @@ impl Desk {
         Ok(())
     }
 
-    /// Signed delivery, step 2: the lender signs the shares back to the seller.
-    /// Any failure reverts. The contract sees the same error for a missing
+    /// Signed delivery, step 2: the lender signs the shares back to the seller,
+    /// for as long as nobody has claimed or unwound the repo (an issuer pause may
+    /// outlast `deliver_by`). Any failure reverts. The contract sees the same error for a missing
     /// signature and for a token's own refusal, so it must not guess who is at
     /// fault here.
     pub fn deliver(env: Env, repo_id: u64) -> Result<(), Error> {
@@ -545,9 +548,6 @@ impl Desk {
             return Err(Error::RepoNotReturning);
         }
         repo.lender.require_auth();
-        if env.ledger().timestamp() > repo.deliver_by {
-            return Err(Error::DeliveryExpired);
-        }
         TokenClient::new(&env, &repo.asset).transfer(&repo.lender, &repo.seller, &repo.units);
         add_credit(&env, &repo.lender, repo.owed + repo.bond);
         repo.status = RepoStatus::Repurchased;
@@ -657,6 +657,11 @@ impl Desk {
     /// gets its payment back and the lender its bond, so nobody gains by waiting.
     pub fn close_default(env: Env, repo_id: u64) -> Result<(), Error> {
         let mut repo = load_repo(&env, repo_id)?;
+        // While the cash issuer blocks the desk no seller can pay, so nobody is
+        // closed as a default for it.
+        if !authorized(&env, &Self::cash(env.clone()), &env.current_contract_address()) {
+            return Err(Error::CashBlocked);
+        }
         let now = env.ledger().timestamp();
         match repo.status {
             RepoStatus::Open => {

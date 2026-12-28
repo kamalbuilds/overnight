@@ -105,6 +105,13 @@ async function main() {
     check(tx.successful === want, s.step, `${s.hash} ${tx.successful ? "succeeded" : "failed"}`);
   }
 
+  console.log("\na contract the issuer has not approved cannot take the shares");
+  const refusal = JSON.parse(read("deployments/refusal.json"));
+  for (const [step, want] of [["deposit_while_approved", true], ["deposit_refused", false]]) {
+    const tx = await getJson(`${HORIZON}/transactions/${refusal[step]}`);
+    check(tx.successful === want, step, `${refusal[step]} ${tx.successful ? "succeeded" : "failed"}`);
+  }
+
   console.log("\ncontract code (local builds: stellar contract build, bench/build-spiko.sh)");
   for (const [name, file] of [
     ["desk", "target/wasm32v1-none/release/desk.wasm"],
