@@ -103,7 +103,7 @@ export const sealedSteps = (setup: Step[]): Step[] => [
   },
   {
     title: 'Open sealed cash accounts and name an auditor',
-    why: 'Each account gets a second key that opens its sealed amounts. You also make an auditor key in this tab: it can read every payment of these accounts and move none.',
+    why: 'Each account gets a second key that opens its sealed amounts. You also make an auditor key in this tab: it can read every payment of these accounts and move none. The keys live only in this tab: if you close it, the run ends.',
     signer: 'both accounts',
     action: 'Make the keys and register',
     preview: async () => [

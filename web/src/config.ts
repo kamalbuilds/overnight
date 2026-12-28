@@ -12,6 +12,7 @@ export const SPIKO_TOKENS = [
   'CBGV2QFQBBGEQRUKUMCPO3SZOHDDYO6SCP5CH6TW7EALKVHCXTMWDDOF',
   'CDGSC6BA4TCAOVSFQCUEHDMOIIHYYVNYBT6YEARS4MX3ITAHUINVGQHX',
 ];
+export const REPO_URL = 'https://github.com/kamalbuilds/overnight';
 export const FRIENDBOT = 'https://friendbot.stellar.org';
 export const EXPLORER = 'https://stellar.expert/explorer/testnet';
 

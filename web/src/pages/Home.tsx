@@ -1,7 +1,7 @@
 import { Networks, rpc } from '@stellar/stellar-sdk';
-import { DEPLOYMENT, MAINNET_RPC, SPIKO_API, SPIKO_TOKENS, USDC } from '../config.ts';
+import { DEPLOYMENT, MAINNET_RPC, REPO_URL, SEALED, SPIKO_API, SPIKO_TOKENS, USDC } from '../config.ts';
 import { balance, view } from '../lib/chain.ts';
-import { SIGNED, STATUS, allRepos, getAsset } from '../lib/desk.ts';
+import { SIGNED, STATUS, allRepos, getAsset, getRepo } from '../lib/desk.ts';
 import { fmt, pct, repoHashes, short } from '../lib/format.ts';
 import { Account, Failure, TxLink, useLoad } from '../ui.tsx';
 
@@ -210,6 +210,105 @@ function Shares() {
   );
 }
 
+/** Counts from evidence/holders.md, which holds the method. They need an event archive, so the browser cannot read them again. */
+const HOLDERS = [
+  { what: 'USTBL holders', n: '453', when: '28 Dec 2026' },
+  { what: 'SAFO holders', n: '1,250', when: '28 Dec 2026' },
+  { what: 'USTBL transfers between holders', n: '198', when: 'to 28 Dec 2026' },
+  { what: 'SAFO transfers between holders', n: '123', when: '21 to 28 Dec 2026' },
+];
+
+function Need() {
+  return (
+    <section className="panel" aria-labelledby="need-h">
+      <h2 id="need-h">For holders who already exist and cannot use a pool</h2>
+      <dl className="metrics">
+        {HOLDERS.map((h) => (
+          <div key={h.what}>
+            <dt>{h.what}</dt>
+            <dd>{h.n}</dd>
+            <span className="muted">{h.when}</span>
+          </div>
+        ))}
+        <div>
+          <dt>Spiko instant withdrawal</dt>
+          <dd>€500,000</dd>
+          <span className="muted">a day, euros only</span>
+        </div>
+      </dl>
+      <p>
+        Spiko pays out{' '}
+        <a href="https://docs.spiko.io/documentation/account_management/deposits_withdrawals" target="_blank" rel="noreferrer">
+          instantly in euros only, up to €500,000 a day
+        </a>
+        . A holder of the dollar funds USTBL or SAFO waits for the fund’s own schedule. The one contract we found on
+        Spiko’s mainnet allowlist is Spiko’s own redemption contract. We found no pool that can take these shares.
+      </p>
+      <p className="muted">
+        Stellar mainnet, read 28 Dec 2026.{' '}
+        <a href={`${REPO_URL}/blob/main/evidence/holders.md`} target="_blank" rel="noreferrer">
+          Sources, method and transfers to open
+        </a>
+      </p>
+    </section>
+  );
+}
+
+const CLAIMED = DEPLOYMENT?.steps.find((s) => s.step.startsWith('claim_failed repo'));
+const CLAIMED_REPO = BigInt(/repo (\d+)/.exec(CLAIMED?.step ?? '')?.[1] ?? 0);
+
+/** A lender that never gave the shares back, read from the chain. */
+function FailedLender() {
+  const { data, error } = useLoad(async () => {
+    const repo = await getRepo(CLAIMED_REPO);
+    return { repo, share: await getAsset(repo.asset) };
+  }, []);
+  if (!CLAIMED?.hash) return null;
+  return (
+    <section className="panel" aria-labelledby="failed-h">
+      <h2 id="failed-h">A lender who never gave the shares back</h2>
+      <Failure error={error} />
+      {data && (
+        <p>
+          Repo #{String(data.repo.id)}: the seller sold {fmt(data.repo.units, data.share.decimals)} {data.share.code} for{' '}
+          {fmt(data.repo.cash)} USDC, then paid {fmt(data.repo.owed)} USDC to get them back. The lender missed the deadline.
+          The seller’s claim returned that payment and moved the lender’s {fmt(data.repo.bond)} USDC bond to the seller. The
+          seller ended with <strong>{fmt(data.repo.cash + data.repo.bond)} USDC</strong> instead of the shares.
+        </p>
+      )}
+      <p>
+        <TxLink hash={CLAIMED.hash} /> The seller sees this amount before signing. If the shares are worth more than it, the
+        bond does not cover the difference.
+      </p>
+    </section>
+  );
+}
+
+function SealedCash() {
+  const price = SEALED?.audit?.find((a) => a.what === 'price');
+  if (!SEALED || !price) return null;
+  return (
+    <section className="panel" aria-labelledby="sealed-h">
+      <h2 id="sealed-h">Keep the price out of the public record</h2>
+      <p>
+        In a sealed repo the price, the buy back price and the bond move on OpenZeppelin’s confidential token. The issuer
+        still sees who holds its shares. The amounts are not published in readable form. Both parties and the auditor they
+        name can read them. OpenZeppelin states that these proofs carry no full zero-knowledge guarantee, so this keeps amounts
+        off the public record and does not promise secrecy against analysis.
+      </p>
+      <p>
+        <TxLink hash={price.hash} /> is one sale. The explorer shows 10 shares moving and an encrypted amount. The auditor
+        key of that run reads <strong>{price.usdc} USDC</strong>.
+      </p>
+      <p className="actions">
+        <a className="btn" href="#/try" onClick={() => sessionStorage.setItem('overnight.try.run', 'sealed')}>
+          Run a sealed repo
+        </a>
+      </p>
+    </section>
+  );
+}
+
 export function Home() {
   return (
     <>
@@ -229,6 +328,9 @@ export function Home() {
         </p>
       </div>
       <Finished />
+      <Need />
+      <FailedLender />
+      <SealedCash />
       <Shares />
       <section className="panel" aria-labelledby="rules-h">
         <h2 id="rules-h">What happens when something goes wrong</h2>

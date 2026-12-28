@@ -803,9 +803,15 @@ function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void 
               <h2>Done</h2>
               <p>{spec.done}</p>
               <p className="actions">
-                <a className="btn primary" href="#/desk">
-                  See these trades on the desk
-                </a>
+                {spec === RUNS.sealed ? (
+                  <a className="btn primary" href={`https://stellar.expert/explorer/testnet/contract/${run.ids.repo}`} target="_blank" rel="noreferrer">
+                    Open the repo contract
+                  </a>
+                ) : (
+                  <a className="btn primary" href="#/desk">
+                    See these trades on the desk
+                  </a>
+                )}
                 <button className="btn" onClick={startOver}>
                   Run it again
                 </button>

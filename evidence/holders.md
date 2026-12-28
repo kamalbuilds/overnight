@@ -10,6 +10,24 @@ Read on 2026-12-28 from mainnet. Contract addresses are from [Spiko's documentat
 | Holders, all G accounts | 453 | 1,250 | 1,751 |
 | Holders whose own key can sign | 453 | 1,250 | 1,751 |
 
+Read again on 2026-12-28 at 10:12 UTC with `total_supply()` through `https://mainnet.sorobanrpc.com`: all three supplies were the same to the last digit.
+
+## Transfers in the last seven days
+
+Every event of each contract from 2026-12-21 17:29 to 2026-12-28 10:11 UTC, read with `getEvents` on `https://mainnet.sorobanrpc.com`. This needs no key. The RPC keeps seven days, so a later read covers later days.
+
+| | USTBL | SAFO | EUTBL |
+|---|---|---|---|
+| Transfers | 18 | 166 | 468 |
+| Of these, between holders | 3 | 123 | 260 |
+| Pairs of accounts in those | 3 | 44 | 175 |
+
+"Between holders" means that neither side is Spiko's redemption contract.
+
+## Contracts on the allowlist
+
+Read on 2026-12-28 at 10:12 UTC with `has_role(address, "WLISTED")` on the permission manager. Of every contract address in the events of those seven days, one holds the role: Spiko's redemption contract `CAVZK26ERVGKGXLQGEOKPAQGIZS2YKN4BSXOYDMUY365EV66ZNSFEDBS`. No pool, vault or desk appeared.
+
 ## How to count again
 
 1. Fetch every event of the contract from `https://api.stellar.expert/explorer/public/contract/<CONTRACT>/events`, following the paging cursor. This API needs a paid key.

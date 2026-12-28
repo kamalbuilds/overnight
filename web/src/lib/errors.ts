@@ -36,6 +36,7 @@ const CONTRACT: Record<number, string> = {
   133: 'A signed-delivery repo cannot be rolled. Request the shares back instead.',
   134: 'A Stellar asset uses allowance delivery, not signed delivery.',
   135: 'Keep at least one smallest share unit in your wallet when selling into a signed-delivery offer.',
+  136: 'The desk cannot pay out USDC right now, so this repo cannot be closed yet.',
   201: 'This account already received its test shares.',
   202: 'This account has not been onboarded to the test fund.',
   301: 'This account already claimed from the faucet. It gives shares once per account.',

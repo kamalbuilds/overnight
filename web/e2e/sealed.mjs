@@ -134,7 +134,7 @@ async function play(record) {
 
   console.log('One repo: 10 shares');
   const one = await opened('repo');
-  await assert.rejects(sealed.underpay(s, seller.party, one.id, buyBack - 1n), /#415/);
+  await assert.rejects(sealed.underpay(s, seller.party, one.id, buyBack - 1n), /not the amount agreed at opening/);
   console.log('  a buy back one unit short is refused'.padEnd(60), 'Error(Contract, #415)');
   const asked = say('repo: seller pays the agreed price and asks for the shares', await sealed.requestSealedReturn(s, seller.party, one.id));
   const held = await shares(seller.signer.address);

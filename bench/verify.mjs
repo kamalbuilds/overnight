@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Read-only check of deployments/testnet.json against the network. No keys, no
-// dependencies (Node 22). Exit 1 on any mismatch.
+// Read-only check of deployments/testnet.json and deployments/sealed.json against
+// the network. No keys, no dependencies (Node 22). Exit 1 on any mismatch.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -12,6 +12,7 @@ const BENJI = "GBHNGLLIE3KWGKCHIKMHJ5HVZHYIK7WTBE4QF5PLAKL4CJGSEU7HZIW5";
 const root = new URL("..", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root));
 const record = JSON.parse(read("deployments/testnet.json"));
+const sealed = JSON.parse(read("deployments/sealed.json"));
 
 let failed = 0;
 function check(ok, label, detail = "") {
@@ -97,12 +98,14 @@ const field = (val, name) => val.map.find((e) => e.key.symbol === name)?.val;
 
 async function main() {
   console.log("transactions (Horizon testnet)");
-  const hashed = record.steps.filter((s) => s.hash);
-  check(hashed.length > 0, "the record has transactions", `${hashed.length}`);
-  for (const s of hashed) {
-    const tx = await getJson(`${HORIZON}/transactions/${s.hash}`);
-    const want = s.expect === "success";
-    check(tx.successful === want, s.step, `${s.hash} ${tx.successful ? "succeeded" : "failed"}`);
+  for (const [name, { steps }] of [["desk", record], ["sealed repo", sealed]]) {
+    const hashed = steps.filter((s) => s.hash);
+    check(hashed.length > 0, `the ${name} record has transactions`, `${hashed.length}`);
+    for (const s of hashed) {
+      const tx = await getJson(`${HORIZON}/transactions/${s.hash}`);
+      const want = s.expect === "success";
+      check(tx.successful === want, s.step, `${s.hash} ${tx.successful ? "succeeded" : "failed"}`);
+    }
   }
 
   console.log("\na contract the issuer has not approved cannot take the shares");
@@ -113,18 +116,23 @@ async function main() {
   }
 
   console.log("\ncontract code (local builds: stellar contract build, bench/build-spiko.sh)");
-  for (const [name, file] of [
-    ["desk", "target/wasm32v1-none/release/desk.wasm"],
-    ["test_fund", "target/wasm32v1-none/release/test_fund.wasm"],
-    ["spiko_token", "target/spiko/token.wasm"],
-    ["spiko_permission_manager", "target/spiko/permission_manager.wasm"],
-    ["spiko_faucet", "target/wasm32v1-none/release/spiko_faucet.wasm"],
+  const built = (name) => `target/wasm32v1-none/release/${name}.wasm`;
+  for (const [name, at, file] of [
+    ["desk", record.desk, built("desk")],
+    ["test_fund", record.test_fund, built("test_fund")],
+    ["spiko_token", record.spiko_token, "target/spiko/token.wasm"],
+    ["spiko_permission_manager", record.spiko_permission_manager, "target/spiko/permission_manager.wasm"],
+    ["spiko_faucet", record.spiko_faucet, built("spiko_faucet")],
+    ["sealed_cash", sealed.sealed_cash, built("sealed_cash")],
+    ["proof_keys", sealed.proof_keys, built("proof_keys")],
+    ["auditor_keys", sealed.auditor_keys, built("auditor_keys")],
+    ["sealed_repo", { id: sealed.repo, ...sealed.sealed_repo }, built("sealed_repo")],
   ]) {
     const local = createHash("sha256").update(read(file)).digest("hex");
-    const val = await ledgerEntry(instanceKey(record[name].id));
+    const val = await ledgerEntry(instanceKey(at.id));
     const deployed = val?.contract_instance.executable.wasm;
     check(
-      deployed === local && local === record[name].wasm_hash,
+      deployed === local && local === at.wasm_hash,
       `${name} deployed code matches the local build`,
       `deployed ${deployed} local ${local}`,
     );
@@ -173,6 +181,14 @@ async function main() {
   check(await role(record.accounts.seller, "WLISTED"), "the seller of the run is allowlisted");
   check(!(await role(desk, "WLISTED")), "desk is not allowlisted on the Spiko token");
 
+  console.log("\nthe sealed repo never holds shares");
+  const sold = await ledgerEntry(balanceKey(record.spiko_token.id, sealed.accounts.seller));
+  check(sold !== null && sold.i128 !== "0", "the same key finds its seller's Spiko balance", sold?.i128);
+  const kept = await ledgerEntry(balanceKey(record.spiko_token.id, sealed.repo));
+  check(kept === null || kept.i128 === "0", "sealed repo holds zero Spiko shares", kept === null ? "no balance entry" : `amount ${kept.i128}`);
+  check(await role(sealed.accounts.seller, "WLISTED"), "its seller is allowlisted");
+  check(!(await role(sealed.repo, "WLISTED")), "sealed repo is not allowlisted on the Spiko token");
+
   console.log("\nmainnet (live)");
   const assets = await getJson(`${MAINNET}/assets?asset_code=BENJI&asset_issuer=${BENJI}`);
   const benji = assets._embedded.records[0];
@@ -186,6 +202,6 @@ async function main() {
 main()
   .catch((e) => check(false, "verification could not finish", e.message))
   .finally(() => {
-    console.log(failed ? `\n${failed} check(s) failed` : "\ndesk checks hold");
+    console.log(failed ? `\n${failed} check(s) failed` : "\nall checks hold");
     process.exit(failed ? 1 : 0);
   });

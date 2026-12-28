@@ -104,11 +104,11 @@ green
 use sealed_repo
 nick "S1 only the agreed buy back price starts a return" \
   'must_carry(&env, &data, repo.notes.get(REPAY))?;' \
-  ''
+  'note(payload(&env, &data)?);'
 
 nick "S2 an unwind pays the seller exactly its payment" \
   'must_carry(&env, &data, repo.notes.get(REFUND))?;' \
-  ''
+  'note(payload(&env, &data)?);'
 
 nick "S3 the seller signs the opening itself" \
   'terms.seller.require_auth();

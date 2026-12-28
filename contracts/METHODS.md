@@ -170,3 +170,101 @@ fn is_onboarded(who: Address) -> bool;
 Errors: 201 AlreadyOnboarded, 202 NotOnboarded. Events: onboarded(who){amount}, frozen(who){}, unfrozen(who){}.
 
 Because every function needs the signature of `who`, nobody can approve or freeze another account, and the desk contract (which never calls test_fund) can never be approved.
+
+## sealed_repo (one contract per repo)
+
+A repo whose price, buy back price and bond move on a confidential token. The shares move wallet to wallet in public, as with Signed delivery. The contract is an account on the cash token and never holds shares. There is no admin, no upgrade and no fee.
+
+```text
+create ─> Created ─fund(lender)─> Funded ─open(both)─> Open ─request_return(seller)─> Returning ─deliver(lender)────> Repurchased
+                                    └─cancel(lender)─> Cancelled  └─close_default─> Defaulted    ├─claim_failed(seller)─> FailedDelivery
+                                                                                                  └─unwind(a party)──────> Unwound
+```
+
+```rust
+fn __constructor(terms: Terms);                        // the lender deploys it
+fn register(auditor_id: u32, data: Bytes);             // lender signs; opens the repo's account on the cash token
+fn fund(data: Bytes);                                  // lender signs; the bond
+fn open(data: Bytes, repay: Note, refund: Note);       // both sign; shares and price change hands
+fn request_return(data: Bytes);                        // seller signs, until grace_ends_at
+fn deliver();                                          // lender signs, while Returning
+fn claim_failed();                                     // seller signs, after deliver_by
+fn close_default();                                    // anyone, after grace_ends_at
+fn unwind(data: Bytes);                                // after deliver_by + 604800; only a party can prove data
+fn cancel();                                           // lender signs, while Funded
+fn collect(data: Bytes);                               // the party that owns the balance signs
+fn repo() -> Repo;
+
+struct Terms { lender: Address, seller: Address, shares: Address, units: i128, cash: Address,
+               open_by: u64, term_secs: u64, grace_secs: u64, delivery_secs: u64 }
+struct Note  { commitment: BytesN<64>, r_e_point: BytesN<64>, sigma: BytesN<32>, v_tilde: BytesN<32> }
+struct Repo  { terms: Terms, status: Status, notes: Map<Symbol, Note>,   // bond, price, repay, refund
+               matures_at: u64, grace_ends_at: u64, deliver_by: u64 }
+enum Status  { Created = 0, Funded = 1, Open = 2, Returning = 3, Repurchased = 4, FailedDelivery = 5,
+               Defaulted = 6, Unwound = 7, Cancelled = 8 }
+```
+
+`data` is the XDR of the cash token's `TransferData` or `RegisterData`: the payload and its proof.
+
+**How a contract enforces an amount that it cannot read**
+
+- A payment's commitment is fixed by its amount and its blinding. The token checks the proof that the payment carries that commitment. The parties agree the commitments of the buy back (`repay`) and of its refund (`refund`) at opening. The contract accepts those two payments only if they carry them, else `WrongAmount`.
+- Every final state gives the whole balance to one party, so `collect` needs no amount: Repurchased, Defaulted, Unwound and Cancelled pay the lender. FailedDelivery pays the seller its own payment and the bond.
+- Seller and lender each derive the key of the repo's account from their own viewing key and the other's public one. Either can prove a payout. Only the contract can authorize one, and only to the party that the state names.
+- `sealed_cash` lets a contract receive only in a call that it made itself. A stranger cannot change a repo's balance.
+
+**What each party checks before it signs `open`**
+
+The contract cannot tell a wrong amount from a right one at opening. The client (`web/src/lib/sealed/agree.ts`) stops unless all of this holds:
+
+- The address runs the published `sealed_repo` code, and every public term is the agreed one.
+- All three accounts name the agreed auditor, and the repo's account has the key that the two parties share.
+- Seller: the agreed bond is in the repo, the payment in `data` carries the agreed price, and `repay` and `refund` are the notes that the seller can pay and receive.
+- Lender: `repay` and `refund` carry the agreed buy back price.
+- Each party signs only the calls named in the client, not whatever a simulation returns.
+
+**Rules for the parties**
+
+- The buy back price is one fixed amount. It does not grow with time and an early return costs the same.
+- Keep the buy back amount in the sealed balance for the whole term. Circle can freeze an address. If it froze the sealed cash contract, sealed payments between accounts would still settle, and moving USDC in or out would wait.
+- A seller who cannot receive shares cannot claim. After `deliver_by` plus 7 days either party can unwind: the seller gets its payment back and the lender the bond.
+- A seller who does not claim within those 7 days can lose the bond to an unwind.
+- The seller must be an account with its own key, not a contract (`BadParty`).
+- The same token condition as Signed delivery holds: a holder cannot change its own right to receive, and there is no cap on a holding.
+- A lost sealed key means a lost sealed balance. An address registers once.
+
+**What is public and what is not**
+
+| Public | Encrypted, readable by both parties and the auditor |
+|---|---|
+| Both addresses, share token, share count, dates, status | Price |
+| That a payment happened, and between whom | Buy back price |
+| USDC moved into or out of the sealed balance | Bond |
+
+[OpenZeppelin states](https://github.com/OpenZeppelin/stellar-contracts/blob/bb10b0a51dd331e6cacb6adf7bf87b706e413a12/packages/confidential/README.md) that its proofs carry no full zero-knowledge guarantee. The amounts are not published in readable form. That is the whole claim.
+
+| code | name | code | name |
+|---|---|---|---|
+| 401 | BadParty | 409 | OfferExpired |
+| 402 | BadAsset | 410 | GraceExpired |
+| 403 | InvalidUnits | 411 | GraceNotOver |
+| 404 | InvalidTerm | 412 | DeliveryPending |
+| 405 | InvalidGrace | 413 | KeepOneUnit |
+| 406 | InvalidDelivery | 414 | BadPayment |
+| 407 | InvalidExpiry | 415 | WrongAmount |
+| 408 | WrongStatus | | |
+
+Codes from 3500 come from the cash token. 3506 means that the proof does not match the payer's current balance.
+
+| event | topics | data |
+|---|---|---|
+| funded | lender, seller | shares, units |
+| opened | lender, seller | units, matures_at, grace_ends_at |
+| return_requested | lender, seller | deliver_by |
+| closed | status, paid | |
+
+## sealed_cash, proof_keys, auditor_keys
+
+- `sealed_cash` is OpenZeppelin's `ConfidentialToken` over Circle's USDC with one rule added (above). It has no admin, no freeze and no clawback of its own.
+- `proof_keys` holds OpenZeppelin's five verification keys, set once in the constructor. Nobody can replace one.
+- `auditor_keys`: `add_key(point) -> u32` is open to anyone, `get_key(id)`. A key cannot be replaced.

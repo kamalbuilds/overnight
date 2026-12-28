@@ -2,6 +2,7 @@
 
 Scope: `contracts/desk` and `contracts/test_fund`. Everything outside `threat/` was read only.
 Part 1 is Allowance mode at commit af36a4a (desk/src/lib.rs sha256 20fe0c22...759e). Line numbers in part 1 refer to that commit.
+Part 3 is the sealed repo.
 Part 2 is Signed mode, from the DESK.md design and the uncommitted desk/src/lib.rs with sha256 91e08f5f...f407. Line numbers in part 2 refer to that file.
 
 The table gives the state in the current contract (desk/src/lib.rs sha256 35a3dffe...e46d), read from `cargo test findings`. The sections below describe the versions they were found in.
@@ -177,6 +178,30 @@ Run by a test in `signed.rs`:
 - At deliver_by only deliver works. One second later claim_failed works.
 - The three ways out of Returning (deliver, claim, unwind) each pay exactly what the desk holds, once. A second exit, a second request and a repurchase are refused. max_pay above the debt goes back at once.
 - A hostile token inside deliver and claim_failed cannot re-enter the desk, spend another lender's cash, or get the desk approved. Control: with every signature granted the same attack does move the cash.
+
+## Part 3: Sealed repo
+
+Scope: `contracts/sealed_repo`, `sealed_cash`, `proof_keys`, `auditor_keys` and the client in `web/src/lib/sealed`, reviewed on 2026-12-28 before the current deployment. No path was found that takes cash from the contract against its state rules. The seven High findings were all in the client: the contract cannot read an amount, so a party that signs without checking accepts whatever the other side put in.
+
+| id | severity | what could happen | state today |
+|---|---|---|---|
+| C-01 seller does not check the code behind the repo address | High | a hostile contract answers with perfect terms and takes the shares | fixed: the client compares the code hash before anything else |
+| C-02 seller reads one price and signs another | High | shares sold for one raw unit | fixed: the client opens the payment that it signs |
+| C-03 public terms not compared, and calls signed unread | High | more shares, a shorter term, or a hostile share token | fixed: every term must equal the agreed one, and each party signs only the calls that the client names |
+| C-04 lender does not check the refund | High | the lender loses the bond in an unwind | fixed: the client recomputes both notes and compares every byte |
+| C-05 repo account names another auditor | High | the seller's client cannot pay and defaults | fixed: all three accounts must name the agreed auditor |
+| C-06 a note that opens but can never be paid | High | the seller cannot buy back | fixed with C-04 |
+| C-07 a stranger's dust makes a balance unprovable | High | the seller cannot buy back | fixed: the client counts every incoming payment since its last merge and checks its balance against the chain before each proof |
+| C-08 a seller with a contract wallet blocks an unwind | Medium | the bond stays locked | fixed in the contract: `open` returns `BadParty` |
+| C-09 a silent seller loses the bond 7 days after the deadline | Medium | the lender unwinds | accepted, same as the desk. The app shows the last day to claim |
+| C-10 Circle freezes the sealed cash contract | Medium, external | USDC cannot enter or leave. Payments inside go on | accepted. Rule: keep the buy back amount in the sealed balance for the whole term |
+| C-11 the share issuer removes, pauses or upgrades | Medium, external | as S-02, S-03 and S-04 | accepted. The app offers sealed repos only for the checked Spiko token |
+| C-12 sealed keys live in the browser tab | Medium | a closed tab loses the sealed balance | open in the testnet app, which uses throwaway accounts |
+| C-13 a stored note was the agreed one and not the proved one | Low | none found | fixed: the contract stores the note that the proof carried |
+
+Each client check has a test that cheats in that one way (`web/test/agree.test.ts`), and each contract guard is in `bench/mutate.sh`.
+
+The proofs are OpenZeppelin's. We did not review its circuits or its verifier. Its documentation states that the proofs carry no full zero-knowledge guarantee.
 
 ## Not checked
 - This crate runs Signed mode only against a contract token written for the audit. Spiko's own Wasm is covered elsewhere: `contracts/desk/src/test/signed.rs` runs against it, and on testnet the seller to seller transfer (`09628a8f5dabf8c7ce6eff9c2c1e90d39c76c3e16a18f5687e68415fdba8c28c`) and a paid claim (`f4b114f316b018198938742448e4a93e0445751b4995d07b52fd6f8291883449`) both succeeded.

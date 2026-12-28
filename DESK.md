@@ -63,6 +63,24 @@ An offer carries `delivery`: Allowance or Signed.
 
 The desk reads no price, so it cannot know the share value V. A lender who fails keeps the shares and has paid price * (1 + bond). Failing pays the lender whenever V is above that, so the break-even bond is V / price - 1: 2.05% at price 0.98, 5.27% at 0.95. The app shows the seller "if the lender fails you end with price * (1 + bond) per share" beside every offer, before signing. Offer terms never change after posting, so the signature fixes that number.
 
+## Sealed repo (added 2026-12-28)
+
+A second way to run the same trade, for desks that do not want the price of their cash on the public record. The desk above does not change.
+
+- One contract per repo, on OpenZeppelin's confidential token at commit bb10b0a, unmodified behind one added rule (`sealed_cash`). The repo contract is an account on that token, so the rule holds: the contract holds only cash, never shares, and the issuer never approves it.
+- Why one contract each: a balance on the token is one commitment. With one repo per balance, every final state gives the whole balance to one party, and no payout needs an amount that the contract cannot read.
+- Two payments need an amount check: the buy back and its refund after an unwind. Both parties fix their commitments at opening. The contract compares.
+- The seller and the lender derive the repo's account key from each other's viewing keys, so either can prove a payout. Only the contract authorizes one.
+- Interest is fixed at opening, because a growing amount has no fixed commitment.
+- An auditor named at registration can read every payment. The contract does not choose the auditor.
+- Claim limit: amounts are not published in readable form. OpenZeppelin states that the proofs carry no full zero-knowledge guarantee, so no text here or in the app promises more.
+
+Invariants, property tested in `contracts/sealed_repo/src/test/property.rs` with a model that can read the amounts:
+- S1 the share balance of the repo is 0 after every call.
+- S2 a repo reaches one final state, once, and that state names one owner of the whole balance.
+- S3 no value appears or disappears across the seller, the lender and the repo.
+- S4 a seller gets the bond only after the lender missed the deadline.
+
 ## Contract `test_fund` (testnet only)
 
 Admin of a share SAC whose classic issuer has AUTH_REQUIRED, REVOCABLE and CLAWBACK set. `onboard(who)` approves and mints a capped amount once per address. `freeze(who)` / `unfreeze(who)` only by `who` itself, so a visitor can test a freeze on their own account and nobody else's. It must never approve the desk contract.
