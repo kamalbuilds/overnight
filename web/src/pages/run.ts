@@ -1,6 +1,6 @@
 // What every run on the Try it page shares.
 import { USDC } from '../config.ts';
-import { balance, buyWithXlm, quoteBuy, type Progress, type Signer } from '../lib/chain.ts';
+import { balance, buyWithXlm, MAX_XLM, type Progress, type Signer } from '../lib/chain.ts';
 import type { Share } from '../lib/desk.ts';
 import { fmt, plain } from '../lib/format.ts';
 import type { Move } from '../ui.tsx';
@@ -46,9 +46,8 @@ export async function topUp(s: Signer, target: bigint, p: Progress, sent: (h: st
 export async function dexMove(s: Signer, name: string, target: bigint): Promise<Move[]> {
   const short = target - (await bal(USDC.sac, s.address));
   if (short <= 0n) return [{ kind: 'flag', what: `${name} already holds ${usdc(target)}. Nothing to buy.` }];
-  const q = await quoteBuy(USDC.code, USDC.issuer, plain(short));
   return [
-    { kind: 'xlm', what: `about ${q.xlm.toFixed(2)} test XLM (at most 5% more)`, from: name, to: 'testnet DEX' },
+    { kind: 'xlm', what: `at most ${fmt(short * BigInt(MAX_XLM))} test XLM`, from: name, to: 'testnet DEX' },
     { kind: 'cash', what: usdc(short), from: 'testnet DEX', to: name },
   ];
 }

@@ -2,7 +2,6 @@ import { Networks } from '@stellar/stellar-sdk';
 
 export const PASSPHRASE = Networks.TESTNET;
 export const RPC_URL = 'https://soroban-testnet.stellar.org';
-export const HORIZON_TESTNET = 'https://horizon-testnet.stellar.org';
 // read-only: nothing is ever signed or submitted on mainnet
 export const MAINNET_RPC = 'https://mainnet.sorobanrpc.com';
 export const SPIKO_API = 'https://public-api.spiko.io/v0/share-classes/';

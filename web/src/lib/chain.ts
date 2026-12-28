@@ -14,7 +14,7 @@ import {
   scValToNative,
   xdr,
 } from '@stellar/stellar-sdk';
-import { FRIENDBOT, HORIZON_TESTNET, PASSPHRASE, RPC_URL } from '../config.ts';
+import { FRIENDBOT, PASSPHRASE, RPC_URL } from '../config.ts';
 import { ask, withTimeout } from './ask.ts';
 import { UserError, explain } from './errors.ts';
 
@@ -268,35 +268,17 @@ export function trust(signer: Signer, code: string, issuer: string, progress?: P
   return pushSigned(signer, Operation.changeTrust({ asset: new Asset(code, issuer) }), false, progress);
 }
 
-/** XLM needed on the testnet DEX to receive `amount` of an asset, with the route. */
-export async function quoteBuy(code: string, issuer: string, amount: string) {
-  const q = new URLSearchParams({
-    source_assets: 'native',
-    destination_asset_type: 'credit_alphanum4',
-    destination_asset_code: code,
-    destination_asset_issuer: issuer,
-    destination_amount: amount,
-  });
-  const { status, body } = await loadJson(`${HORIZON_TESTNET}/paths/strict-receive?${q}`);
-  const best = body?._embedded?.records?.[0];
-  if (status !== 200 || !best) throw new UserError('The testnet DEX has no offers for that amount of USDC right now.');
-  return {
-    xlm: Number(best.source_amount),
-    path: (best.path as { asset_type: string; asset_code: string; asset_issuer: string }[]).map((p) =>
-      p.asset_type === 'native' ? Asset.native() : new Asset(p.asset_code, p.asset_issuer),
-    ),
-  };
-}
+/** The most XLM one test USDC may cost, against about 0.63 on the testnet DEX. It stands in for a quote, so funding needs no pathfinder. */
+export const MAX_XLM = 2;
 
-export async function buyWithXlm(signer: Signer, code: string, issuer: string, amount: string, progress?: Progress) {
-  const q = await quoteBuy(code, issuer, amount);
+export function buyWithXlm(signer: Signer, code: string, issuer: string, amount: string, progress?: Progress) {
   const op = Operation.pathPaymentStrictReceive({
     sendAsset: Asset.native(),
-    sendMax: (q.xlm * 1.05).toFixed(7),
+    sendMax: (Number(amount) * MAX_XLM).toFixed(7),
     destination: signer.address,
     destAsset: new Asset(code, issuer),
     destAmount: amount,
-    path: q.path,
+    path: [],
   });
   return pushSigned(signer, op, false, progress);
 }
