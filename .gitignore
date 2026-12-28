@@ -9,3 +9,4 @@ dist/
 .stellar/
 *.log
 .DS_Store
+*.tsbuildinfo
