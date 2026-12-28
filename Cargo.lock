@@ -182,6 +182,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
+name = "auditor_keys"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-confidential",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1469,6 +1477,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "proof_keys"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-confidential",
+]
+
+[[package]]
 name = "proptest"
 version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1673,6 +1689,22 @@ dependencies = [
  "ref-cast",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "sealed_cash"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-confidential",
+]
+
+[[package]]
+name = "sealed_repo"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-confidential",
 ]
 
 [[package]]
@@ -1961,6 +1993,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "soroban-poseidon"
+version = "30.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "96e2416091aa716067ae2fb1e1e375f4404d7939d27bf5f49ff5e421d5b39815"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "soroban-sdk"
 version = "30.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2099,6 +2140,25 @@ name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
+
+[[package]]
+name = "stellar-confidential"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=bb10b0a51dd331e6cacb6adf7bf87b706e413a12#bb10b0a51dd331e6cacb6adf7bf87b706e413a12"
+dependencies = [
+ "soroban-poseidon",
+ "soroban-sdk",
+ "stellar-contract-utils",
+ "ultrahonk_soroban_verifier",
+]
+
+[[package]]
+name = "stellar-contract-utils"
+version = "0.8.0"
+source = "git+https://github.com/OpenZeppelin/stellar-contracts?rev=bb10b0a51dd331e6cacb6adf7bf87b706e413a12#bb10b0a51dd331e6cacb6adf7bf87b706e413a12"
+dependencies = [
+ "soroban-sdk",
+]
 
 [[package]]
 name = "stellar-strkey"
@@ -2285,6 +2345,14 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "ultrahonk_soroban_verifier"
+version = "0.1.1"
+source = "git+https://github.com/NethermindEth/rs-soroban-ultrahonk?rev=84a8ced89bb9019a768166ad9d1e5fa4722bef5e#84a8ced89bb9019a768166ad9d1e5fa4722bef5e"
+dependencies = [
+ "soroban-sdk",
+]
 
 [[package]]
 name = "unarray"

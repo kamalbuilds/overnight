@@ -6,6 +6,8 @@ import {
   Keypair,
   Operation,
   TransactionBuilder,
+  authorizeEntry,
+  inspectAuthEntry,
   nativeToScVal,
   rpc,
   scValToNative,
@@ -20,6 +22,8 @@ export type Signer = {
   address: string;
   name: string;
   sign: (txXdr: string) => Promise<string>;
+  /** Signs one authorization entry, for a call that another account submits. */
+  signAuth?: (entry: xdr.SorobanAuthorizationEntry, validUntil: number) => Promise<xdr.SorobanAuthorizationEntry>;
 };
 
 export function keypairSigner(secret: string, name: string): Signer {
@@ -32,6 +36,7 @@ export function keypairSigner(secret: string, name: string): Signer {
       tx.sign(kp);
       return tx.toXDR();
     },
+    signAuth: (entry, validUntil) => authorizeEntry(entry, kp, validUntil, PASSPHRASE),
   };
 }
 
@@ -76,7 +81,7 @@ export type Progress = (stage: 'preparing' | 'signing' | 'pending', hash?: strin
 const FEE = '1000000';
 
 /** Builds, signs, submits and waits for a final state. Resolves only on SUCCESS. */
-async function pushSigned(
+export async function pushSigned(
   signer: Signer,
   op: xdr.Operation,
   soroban: boolean,
@@ -171,6 +176,31 @@ function authCall(c: Call): xdr.SorobanAuthorizedInvocation {
   });
 }
 
+/** One call that two accounts authorize: `signer` submits it, `other` signs its own entry for about ten minutes. */
+export async function invokeTogether(
+  signer: Signer,
+  other: Signer,
+  contract: string,
+  fn: string,
+  args: xdr.ScVal[],
+  progress?: Progress,
+) {
+  if (!other.signAuth) throw new UserError('This wallet cannot sign for a call that another account submits.');
+  const tx = new TransactionBuilder(new Account(signer.address, '0'), { fee: FEE, networkPassphrase: PASSPHRASE })
+    .addOperation(new Contract(contract).call(fn, ...args))
+    .setTimeout(120)
+    .build();
+  const sim = await withTimeout(server.simulateTransaction(tx), 30_000);
+  if (rpc.Api.isSimulationError(sim)) throw new UserError(explain(new Error(sim.error)));
+  const { sequence } = await withTimeout(server.getLatestLedger());
+  const auth = await Promise.all(
+    (sim.result?.auth ?? []).map((entry) =>
+      inspectAuthEntry(entry).address === other.address ? other.signAuth!(entry, sequence + 120) : entry,
+    ),
+  );
+  return invoke(signer, contract, fn, args, progress, auth);
+}
+
 /** Auth tree signed by the transaction source, written out rather than recorded. */
 export const sourceAuth = (root: Call) =>
   new xdr.SorobanAuthorizationEntry({
@@ -235,6 +265,22 @@ export async function friendbot(address: string): Promise<string | null> {
   }
   if (await accountExists(address)) return null;
   throw new UserError('Friendbot (the testnet faucet) refused to fund the account. Wait a minute and try again.');
+}
+
+export type ContractEvent = { contract: string; topics: unknown[]; data: unknown };
+/** The contract events of one final transaction. */
+export async function eventsOf(hash: string): Promise<ContractEvent[]> {
+  const tx = await withTimeout(server.getTransaction(hash));
+  if (tx.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new UserError('The network has no record of this transaction.', hash);
+  return tx.events.contractEventsXdr.flat().flatMap((e) =>
+    e.contractId
+      ? [{
+          contract: Address.fromScAddress(xdr.ScAddress.scAddressTypeContract(e.contractId)).toString(),
+          topics: e.body.v0.topics.map((t) => scValToNative(t)),
+          data: scValToNative(e.body.v0.data),
+        }]
+      : [],
+  );
 }
 
 /** SAC balance, or null when the account has no trustline for the asset. */
