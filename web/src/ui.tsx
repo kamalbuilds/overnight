@@ -1,17 +1,20 @@
+import { Coins, Fuel, Layers, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EXPLORER } from './config.ts';
 import { UserError, explain } from './lib/errors.ts';
 import { short } from './lib/format.ts';
 
+const ink = 'font-mono text-[13px] underline decoration-border underline-offset-4 hover:decoration-current';
+
 export const TxLink = ({ hash }: { hash: string }) => (
-  <a className="mono" href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer">
+  <a className={ink} href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer">
     tx {short(hash)}
   </a>
 );
 
 export const Account = ({ id }: { id: string }) => (
   <a
-    className="mono"
+    className={ink}
     href={`${EXPLORER}/${id.startsWith('C') ? 'contract' : 'account'}/${id}`}
     target="_blank"
     rel="noreferrer"
@@ -23,28 +26,37 @@ export const Account = ({ id }: { id: string }) => (
 
 export type Move = { kind: 'cash' | 'share' | 'flag' | 'xlm'; what: string; from?: string; to?: string };
 
+const MOVE_ICON = { cash: Coins, share: Layers, flag: ShieldCheck, xlm: Fuel };
+
 /** What a signature will change, one line per movement. */
 export function Moves({ moves }: { moves: Move[] }) {
   return (
-    <ul className="moves">
-      {moves.map((m, i) => (
-        <li key={i}>
-          <span className={`token ${m.kind}`} aria-hidden="true" />
-          <span className="what">{m.what}</span>
-          {m.from && (
-            <span className="route">
-              {m.from}
-              {m.to && (
-                <>
-                  <span aria-hidden="true"> → </span>
-                  <span className="sr"> to </span>
-                  {m.to}
-                </>
+    <ul data-moves className="divide-y rounded-lg border bg-muted text-[15px]">
+      {moves.map((m, i) => {
+        const Icon = MOVE_ICON[m.kind];
+        return (
+          <li key={i} className="flex items-start gap-3 px-4 py-3">
+            <span aria-hidden="true" className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-brand-soft text-brand">
+              <Icon className="size-3.5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">{m.what}</span>
+              {m.from && (
+                <span className="block text-sm break-words text-muted-foreground">
+                  {m.from}
+                  {m.to && (
+                    <>
+                      <span aria-hidden="true"> → </span>
+                      <span className="sr-only"> to </span>
+                      {m.to}
+                    </>
+                  )}
+                </span>
               )}
             </span>
-          )}
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -52,7 +64,7 @@ export function Moves({ moves }: { moves: Move[] }) {
 export function Failure({ error }: { error: { message: string; hash?: string } | null }) {
   if (!error) return null;
   return (
-    <p className="failure" role="alert">
+    <p data-failure role="alert" className="rounded-lg bg-bad-soft px-4 py-3 text-sm leading-6 text-bad">
       {error.message} {error.hash && <TxLink hash={error.hash} />}
     </p>
   );

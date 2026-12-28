@@ -77,7 +77,7 @@ cdp("Page.navigate", url=URL + "/")
 wait("!!document.querySelector('h1')")
 
 if MODE == "pages":
-    wait("document.body.innerText.includes('Token addresses') && [...document.querySelectorAll('.metrics dd')].every(d => /\\d/.test(d.textContent)) && !!document.querySelector('.trail dl') && !document.body.innerText.includes('Reading it again')", 90)
+    wait("document.body.innerText.includes('Token addresses') && [...document.querySelectorAll('[data-metric]')].every(d => /\\d/.test(d.textContent)) && !!document.querySelector('[data-trail]') && !document.body.innerText.includes('Reading it again')", 90)
     shot("home")
     go("try")
     time.sleep(4)
@@ -89,51 +89,51 @@ else:
     run = os.environ.get("E2E_RUN", "spiko")
     store = "overnight.try.v1" if run == "classic" else f"overnight.{run}.v1"
     go(f"try/{run}")
-    wait("!!document.querySelector('.steps')")
+    wait("!!document.querySelector('[data-steps]')")
     if MODE == "play":
         click("Play the whole repo")
         started = time.time()
-        total = js("document.querySelectorAll('.steps > li').length")
+        total = js("document.querySelectorAll('[data-steps] > li').length")
         cut = int(os.environ.get("E2E_BREAK", "0"))
         if cut:
-            wait(f"document.querySelectorAll('.steps li.done').length >= {cut - 1}", 240)
+            wait(f"document.querySelectorAll('[data-steps] [data-state=done]').length >= {cut - 1}", 240)
             cdp("Network.enable")
             cdp("Network.emulateNetworkConditions", offline=True, latency=0, downloadThroughput=-1, uploadThroughput=-1)
-        end = "document.querySelector('.steps li.now h2')?.textContent === 'Done' || !!document.querySelector('.steps li.now .failure')"
+        end = "document.querySelector('[data-now] h2')?.textContent === 'Done' || !!document.querySelector('[data-now] [data-failure]')"
         wait(end, 600)
-        print("PLAYED", js("document.querySelectorAll('.steps li.done').length"), "steps of", total, "in", round(time.time() - started), "s")
-        print("STATUS", js("document.querySelector('.play p')?.textContent ?? ''"), "|", js("document.querySelector('.steps li.now .failure')?.textContent ?? ''"))
+        print("PLAYED", js("document.querySelectorAll('[data-steps] [data-state=done]').length"), "steps of", total, "in", round(time.time() - started), "s")
+        print("STATUS", js("document.querySelector('[data-play] p')?.textContent ?? ''"), "|", js("document.querySelector('[data-now] [data-failure]')?.textContent ?? ''"))
         if cut:
             cdp("Network.emulateNetworkConditions", offline=False, latency=0, downloadThroughput=-1, uploadThroughput=-1)
             shot(f"play-{run}-stopped")
             click("Play the rest")
             time.sleep(1)
             wait(end, 600)
-            print("RESUMED", js("document.querySelectorAll('.steps li.done').length"), "steps")
+            print("RESUMED", js("document.querySelectorAll('[data-steps] [data-state=done]').length"), "steps")
     n = 0
-    while js("!!document.querySelector('.steps li.now .ticket')"):
+    while js("document.querySelector('[data-now] h2')?.textContent !== 'Done'"):
         n += 1
-        title = js("document.querySelector('.steps li.now h2').textContent")
-        wait("!!document.querySelector('.steps li.now .moves')", 60)
+        title = js("document.querySelector('[data-now] h2').textContent")
+        wait("!!document.querySelector('[data-now] [data-moves]')", 60)
         shot(f"{run}-{n:02d}-before")
-        label = js("document.querySelector('.steps li.now .btn.primary').textContent")
+        label = js("document.querySelector('[data-now] [data-primary]').textContent")
         click(label)
         time.sleep(1)
         wait(
-            f"document.querySelectorAll('.steps li.done').length >= {n} || !!document.querySelector('.steps li.now .failure')",
+            f"document.querySelectorAll('[data-steps] [data-state=done]').length >= {n} || !!document.querySelector('[data-now] [data-failure]')",
             240,
         )
-        fail = js("document.querySelector('.steps li.now .failure')?.textContent ?? ''")
-        if js("document.querySelectorAll('.steps li.done').length") < n:
+        fail = js("document.querySelector('[data-now] [data-failure]')?.textContent ?? ''")
+        if js("document.querySelectorAll('[data-steps] [data-state=done]').length") < n:
             shot(f"{run}-{n:02d}-failed")
             raise SystemExit(f"step {title} failed: {fail}")
-        print(n, title, "|", js(f"document.querySelectorAll('.steps li.done')[{n - 1}].innerText").replace("\n", " "))
+        print(n, title, "|", js(f"document.querySelectorAll('[data-steps] [data-state=done]')[{n - 1}].innerText").replace("\n", " "))
     time.sleep(8)
     shot(f"{run}-done")
     hashes = js("JSON.parse(sessionStorage.getItem('" + store + "')).done.flatMap(d => d.hashes)")
     print("HASHES", json.dumps(hashes))
     go("desk")
-    wait("!!document.querySelector('.row')", 90)
+    wait("!!document.querySelector('[data-row]')", 90)
     time.sleep(3)
     shot(f"desk-after-{run}")
 

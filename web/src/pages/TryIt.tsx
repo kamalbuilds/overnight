@@ -5,6 +5,9 @@ import { addr, balance, friendbot, keypairSigner, trust, view, type Signer } fro
 import * as desk from '../lib/desk.ts';
 import { UserError, explain } from '../lib/errors.ts';
 import { UNIT, bondFor, cashFor, contractPrice, fmt, pct } from '../lib/format.ts';
+import { ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Cell, Chip, Note, Out, PageHead, Rec, Records, Row, SectionHead, StepItem, Ticket } from '../components/site.tsx';
 import { Link } from '../router.tsx';
 import { Account, Failure, Moves, TxLink, toError, useLoad } from '../ui.tsx';
 import { ROLL_ROLES, ROLL_STEPS, rollContracts } from './roll.tsx';
@@ -603,51 +606,44 @@ function Ledger({ spec, who, share, ids, version }: { spec: RunSpec; who: Record
     return [...rows, ...held];
   }, [version, who.seller.address, share.sac, contracts.map((c) => c.id).join()]);
 
+  const none = <span className="text-muted-foreground">none</span>;
   return (
-    <aside className="panel ledger" aria-labelledby="ledger-h" aria-busy={loading}>
-      <h2 id="ledger-h">Balances on testnet</h2>
+    <section aria-labelledby="ledger-h" aria-busy={loading} className="mt-16">
+      <SectionHead id="ledger-h" title="Balances on testnet">
+        {share.code} is a test {freezable ? 'share issued for this demo' : 'token with no value'}.
+      </SectionHead>
       <Failure error={error} />
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Account</th>
-            <th scope="col" className="num">
-              USDC
-            </th>
-            <th scope="col" className="num">
-              {share.code}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data?.map((r) => (
-            <tr key={r.id} className={r.id.startsWith('C') ? 'contract' : undefined}>
-              <th scope="row">
-                {r.name} {r.frozen && <span className="chip bad">Frozen</span>}
+      <Records label="Balances on testnet" columns={[{ name: 'Account' }, { name: 'USDC', right: true }, { name: share.code, right: true }]}>
+        {data?.map((r) => (
+          <Rec key={r.id} data-contract={r.id.startsWith('C') ? '' : undefined} className={r.id.startsWith('C') ? 'bg-muted/40' : undefined}>
+            <Cell>
+              <div className="grid min-w-0 gap-1">
+                <span className="flex flex-wrap items-center gap-2 font-medium">
+                  {r.name} {r.frozen && <Chip tone="bad">Frozen</Chip>}
+                </span>
                 <Account id={r.id} />
                 {r.approved !== null && (
-                  <span className={r.approved ? 'list ok' : 'list'}>
-                    {r.approved ? 'On the issuer’s allowlist' : 'Never approved by the issuer'}
-                  </span>
+                  <span className="text-[13px] text-muted-foreground">{r.approved ? 'On the issuer’s allowlist' : 'Never approved by the issuer'}</span>
                 )}
                 {r.sealed && BigInt(r.sealed) > 0n && (
-                  <span className="list">Sealed: {fmt(BigInt(r.sealed))} USDC, readable with this account’s key</span>
+                  <span className="text-[13px] text-muted-foreground">Sealed: {fmt(BigInt(r.sealed))} USDC, readable with this account’s key</span>
                 )}
-              </th>
-              <td className="num">{r.cash === null ? <span className="muted">none</span> : fmt(r.cash)}</td>
-              <td className="num">{r.units === null ? <span className="muted">none</span> : fmt(r.units, share.decimals)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!data && !error && <p className="muted">Reading balances.</p>}
-      <p className="muted">
-        {share.code} is a test {freezable ? 'share issued for this demo' : 'token with no value'}.{' '}
-        <button className="link" onClick={() => void reload()} disabled={loading}>
-          Refresh
-        </button>
-      </p>
-    </aside>
+              </div>
+            </Cell>
+            <Cell label="USDC" right>
+              {r.cash === null ? none : fmt(r.cash)}
+            </Cell>
+            <Cell label={share.code} right>
+              {r.units === null ? none : fmt(r.units, share.decimals)}
+            </Cell>
+          </Rec>
+        ))}
+      </Records>
+      {!data && !error && <p className="mt-4 text-sm text-muted-foreground">Reading balances.</p>}
+      <Button variant="outline" className="mt-4 h-11" onClick={() => void reload()} disabled={loading}>
+        Refresh
+      </Button>
+    </section>
   );
 }
 
@@ -655,111 +651,107 @@ function Ledger({ spec, who, share, ids, version }: { spec: RunSpec; who: Record
 function Receipt({ id, share }: { id: bigint; share: desk.Share }) {
   const { data, error } = useLoad(() => desk.getRepo(id), [id]);
   if (error) return <Failure error={error} />;
-  if (!data) return <p className="panel muted">Reading the finished repo.</p>;
+  if (!data) return <Note>Reading the finished repo.</Note>;
   return (
-    <section className="ticket outcome-ticket" aria-labelledby="outcome-h">
-      <h2 id="outcome-h">You got the cash, then the same shares</h2>
-      <dl>
-        <div>
-          <dt>You sold</dt>
-          <dd>
-            {fmt(data.units, share.decimals)} {share.code}
-          </dd>
-        </div>
-        <div>
-          <dt>You got at once</dt>
-          <dd>{fmt(data.cash)} USDC</dd>
-        </div>
-        <div>
-          <dt>You paid to get them back</dt>
-          <dd>{fmt(data.owed)} USDC</dd>
-        </div>
-        <div className="total">
-          <dt>The cash cost you</dt>
-          <dd>{fmt(data.owed - data.cash)} USDC</dd>
-        </div>
+    <Ticket title="You got the cash, then the same shares" aria-label="Outcome of the repo" data-outcome>
+      <dl className="grid gap-3">
+        <Row label="You sold">
+          {fmt(data.units, share.decimals)} {share.code}
+        </Row>
+        <Row label="You got at once">{fmt(data.cash)} USDC</Row>
+        <Row label="You paid to get them back">{fmt(data.owed)} USDC</Row>
+        <Row label="The cash cost you" strong>
+          {fmt(data.owed - data.cash)} USDC
+        </Row>
       </dl>
-      <p>Repo #{String(id)}, read from the contract. All {fmt(data.units, share.decimals)} shares are back in your account.</p>
-    </section>
+      <p className="text-sm leading-6 text-muted-foreground">
+        Repo #{String(id)}, read from the contract. All {fmt(data.units, share.decimals)} shares are back in your account.
+      </p>
+    </Ticket>
   );
 }
 
 function Preview({ step, ctx, attempt }: { step: Step; ctx: Ctx; attempt: number }) {
   const { data, error, loading } = useLoad(() => step.preview(ctx), [step, ctx.who.seller.address, attempt]);
   return (
-    <>
-      <p className="label">What this moves</p>
-      {loading && !data ? <p className="muted">Reading the contract.</p> : data && <Moves moves={data} />}
+    <div className="grid gap-2">
+      <p className="text-sm font-medium">What this moves</p>
+      {loading && !data ? <p className="text-sm text-muted-foreground">Reading the contract.</p> : data && <Moves moves={data} />}
       <Failure error={error} />
-    </>
+    </div>
   );
 }
+
+const small = 'max-w-[68ch] text-[15px] leading-6 text-muted-foreground';
 
 export function TryIt({ run }: { run?: string }) {
   if (!DEPLOYMENT)
     return (
-      <p className="panel failure" role="alert">
+      <Note tone="bad" role="alert" className="mt-12">
         {LOAD_ERROR}
-      </p>
+      </Note>
     );
   const kind = run as Kind;
   if (!(kind in RUNS) || !offered(kind))
     return (
       <>
-        <div className="title">
-          <h1>Play a whole repo on testnet</h1>
-          <p>You play every party with throwaway keys. No wallet needed, test assets only. Each run sends real testnet transactions.</p>
+        <PageHead title="Play a whole repo on testnet">
+          You play every party with throwaway keys. No wallet needed, test assets only. Each run sends real testnet transactions.
+        </PageHead>
+        <div className="mt-10">
+          <Records label="Runs" columns={[{ name: 'Run' }, { name: 'Steps', right: true }, { name: '' }]}>
+            {(Object.keys(RUNS) as Kind[]).filter(offered).map((k) => (
+              <Rec key={k} className="md:h-[88px]">
+                <Cell>
+                  <div className="grid max-w-[56ch] gap-1">
+                    <span className="flex flex-wrap items-center gap-2 text-base font-semibold">
+                      {RUNS[k].label} {k === 'spiko' && <Chip tone="good">Start here</Chip>}
+                    </span>
+                    <span className="text-sm leading-6 text-muted-foreground">{RUNS[k].blurb}</span>
+                  </div>
+                </Cell>
+                <Cell label="Steps" right>
+                  {RUNS[k].steps.length} steps
+                </Cell>
+                <Cell className="md:w-32 md:text-right max-md:pt-3">
+                  <Button asChild variant="outline" className="h-11 max-md:w-full md:ml-auto">
+                    <Link to={'/try/' + k} aria-label={'Play ' + RUNS[k].label}>
+                      Play
+                    </Link>
+                  </Button>
+                </Cell>
+              </Rec>
+            ))}
+          </Records>
         </div>
-        <ul className="run-list">
-          {(Object.keys(RUNS) as Kind[]).filter(offered).map((k) => (
-            <li key={k}>
-              <Link to={`/try/${k}`}>
-                <b>{RUNS[k].label}</b>
-                <span>
-                  {k === 'spiko' && 'Start here. '}
-                  {RUNS[k].blurb} {RUNS[k].steps.length} steps.
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
       </>
     );
   return (
     <>
-      <div className="title">
-        <p>
-          <Link to="/try">All runs</Link>
-        </p>
-        <h1>{RUNS[kind].label}</h1>
-        <p>{RUNS[kind].blurb}</p>
+      <div className="-mb-4 pt-8 sm:-mb-8">
+        <Link to="/try" className="inline-flex h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          All runs
+        </Link>
+      </div>
+      <PageHead title={RUNS[kind].label}>{RUNS[kind].blurb}</PageHead>
+      <div className="grid gap-3 border-b py-8">
         {kind !== 'classic' && (
-          <p>
-            This token is our own testnet deployment of{' '}
-            <a href="https://github.com/spiko-tech/stellar-contracts" target="_blank" rel="noreferrer">
-              Spiko's public source
-            </a>
-            , unmodified. It has no value. Spiko has not reviewed or endorsed this app.{' '}
+          <p className={small}>
+            This token is our own testnet deployment of <Out href="https://github.com/spiko-tech/stellar-contracts">Spiko's public source</Out>, unmodified. It has no value. Spiko has not reviewed or endorsed this app.{' '}
             <Account id={DEPLOYMENT.spikoToken} />
           </p>
         )}
         {kind === 'sealed' && (
-          <p>
+          <p className={small}>
             Here the cash moves on{' '}
-            <a href="https://github.com/OpenZeppelin/stellar-contracts/tree/bb10b0a51dd331e6cacb6adf7bf87b706e413a12/packages/confidential" target="_blank" rel="noreferrer">
-              OpenZeppelin’s confidential token
-            </a>
-            . Amounts are not published in readable form. Both parties and the auditor they name can read them. OpenZeppelin
-            states that its proofs carry no full zero-knowledge guarantee, so treat this as amounts kept off the public
-            record, not as secrecy against analysis. Accounts, dates, share counts, and USDC moved in or out stay public.
+            <Out href="https://github.com/OpenZeppelin/stellar-contracts/tree/bb10b0a51dd331e6cacb6adf7bf87b706e413a12/packages/confidential">OpenZeppelin’s confidential token</Out>
+            . Amounts are not published in readable form. Both parties and the auditor they name can read them. OpenZeppelin states that its proofs carry no full zero-knowledge guarantee, so treat this as amounts kept off the public record, not as secrecy against analysis. Accounts, dates, share counts, and USDC moved in or out stay public.
           </p>
         )}
         {kind === 'treasury' && (
-          <p>
-            A treasury should not hand its full key to whoever posts offers. Here the lender is an account contract. Its
-            owner can do anything. A second key can post offers inside the owner’s limits, deliver shares that a seller has
-            paid for, and nothing else. The issuer allowlists the treasury account, as it would any holder, and not the desk
-            or the key.
+          <p className={small}>
+            A treasury should not hand its full key to whoever posts offers. Here the lender is an account contract. Its owner can do anything. A second key can post offers inside the owner’s limits, deliver shares that a seller has paid for, and nothing else. The issuer allowlists the treasury account, as it would any holder, and not the desk or the key.
           </p>
         )}
       </div>
@@ -794,9 +786,9 @@ function Runner({ spec }: { spec: RunSpec }) {
 
   const who = Object.fromEntries(roles.map((r) => [r, keypairSigner(run.keys[r], NAMES[r])])) as Record<Role, Signer>;
   const at = run.done.length;
-  // on a phone the balances stand between the button and the steps
+  // on a phone the ticket stands above the steps: keep the current one in view while it plays
   useEffect(() => {
-    if (playing) document.querySelector('.steps li.now')?.scrollIntoView({ block: 'nearest' });
+    if (playing) document.querySelector('[data-now]')?.scrollIntoView({ block: 'nearest' });
   }, [playing, at]);
   const ctx: Ctx | null = share.data ? { who, share: share.data, lot: spec.lot(share.data), ids: { ...run.ids } } : null;
 
@@ -849,113 +841,135 @@ function Runner({ spec }: { spec: RunSpec }) {
 
   if (!ctx)
     return (
-      <div className="panel" aria-busy={share.loading}>
+      <div className="mt-10 grid gap-4 rounded-xl border bg-card p-6" aria-busy={share.loading}>
         {share.error ? (
           <>
             <Failure error={share.error} />
-            <button className="btn" onClick={() => void share.reload()}>
+            <Button variant="outline" className="h-11 w-fit" onClick={() => void share.reload()}>
               Try again
-            </button>
+            </Button>
           </>
         ) : (
-          <p className="muted">Reading the token on testnet.</p>
+          <p className="text-muted-foreground">Reading the token on testnet.</p>
         )}
       </div>
     );
 
   const locked = !!busy || playing;
+  const step = STEPS[at];
   return (
     <>
-      {at < STEPS.length && (
-        <div className="panel play">
-          <button className="btn primary" onClick={() => void play()} disabled={locked}>
-            {playing ? `Playing step ${at + 1} of ${STEPS.length}…` : at ? 'Play the rest' : 'Play the whole repo'}
-          </button>
-          <p role="status">
-            {playing
-              ? 'Each transaction appears below as testnet confirms it.'
-              : error
-                ? `Stopped at step ${at + 1} of ${STEPS.length}. The reason is below, and nothing after it ran.`
-                : 'Runs every step for you and stops if one fails. Or go step by step below.'}
-          </p>
-        </div>
-      )}
-      {at === STEPS.length && (spec === RUNS.spiko || spec === RUNS.treasury) && <Receipt id={BigInt(run.ids.repo)} share={ctx.share} />}
-      {at > 0 && (
-        <p>
-          <button className="link" onClick={startOver} disabled={locked}>
+      <div data-play className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
+        {at < STEPS.length && (
+          <>
+            <Button size="lg" className="max-sm:w-full" onClick={() => void play()} disabled={locked}>
+              {playing ? 'Playing step ' + (at + 1) + ' of ' + STEPS.length + '…' : at ? 'Play the rest' : 'Play the whole repo'}
+            </Button>
+            <p role="status" className="max-w-[56ch] text-sm leading-6 text-muted-foreground">
+              {playing
+                ? 'Each transaction appears below as testnet confirms it.'
+                : error
+                  ? 'Stopped at step ' + (at + 1) + ' of ' + STEPS.length + '. The reason is below, and nothing after it ran.'
+                  : 'Runs every step for you and stops if one fails. Or go step by step below.'}
+            </p>
+          </>
+        )}
+        {at > 0 && (
+          <Button variant="ghost" className="h-11 sm:ml-auto" onClick={startOver} disabled={locked}>
             Start over
-          </button>
-        </p>
-      )}
-      <div className="split">
-        <ol className="steps">
-          {STEPS.map((step, i) => {
-            const done = run.done[i];
-            const state = done ? 'done' : i === at ? 'now' : 'later';
-            return (
-              <li key={i} className={state} aria-current={state === 'now' ? 'step' : undefined}>
-                <h2>
-                  <span className="n">{i + 1}</span>
-                  {step.title}
-                  {done && <span className="chip ok">{done.hashes.length ? 'Confirmed' : 'Done'}</span>}
-                </h2>
-                {done && (
-                  <p>
-                    {done.result}{' '}
-                    {done.hashes.map((h) => (
-                      <TxLink key={h} hash={h} />
-                    ))}
-                  </p>
-                )}
-                {state === 'now' && (
-                  <div className="ticket">
-                    <p>{step.why}</p>
-                    {!playing && <Preview step={step} ctx={ctx} attempt={version} />}
-                    <p className="actions">
-                      <button className="btn primary" onClick={() => void go(step, ctx)} disabled={locked}>
-                        {busy ? `${busy}…` : step.action}
-                      </button>
-                      <span className="muted">{step.signer === 'no signature' ? 'No signature needed' : `Signed by: ${step.signer}`}</span>
-                    </p>
-                    <p role="status">
-                      {hashes.map((h) => (
-                        <TxLink key={h} hash={h} />
-                      ))}
-                    </p>
-                    <Failure error={error} />
-                  </div>
-                )}
-              </li>
-            );
-          })}
-          {at === STEPS.length && (
-            <li className="now">
-              <h2>Done</h2>
-              <p>{spec.done}</p>
-              <p className="actions">
-                {spec === RUNS.sealed || spec === RUNS.roll ? (
-                  // the Desk page lists the trades of the first desk only
-                  <a className="btn primary" href={`https://stellar.expert/explorer/testnet/contract/${spec.contracts(run.ids)[0].id}`} target="_blank" rel="noreferrer">
+          </Button>
+        )}
+      </div>
+
+      <div className="mt-10 grid items-start gap-x-16 gap-y-10 lg:grid-cols-[1fr_460px] lg:grid-rows-[auto_1fr]">
+        {step ? (
+          <Ticket
+            data-now
+            className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1"
+            title={step.title}
+            status={<span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">Step {at + 1} of {STEPS.length}</span>}
+          >
+            <p className="text-[15px] leading-6">{step.why}</p>
+            {!playing && <Preview step={step} ctx={ctx} attempt={version} />}
+            <div className="grid gap-2">
+              <Button size="lg" data-primary className="w-full" onClick={() => void go(step, ctx)} disabled={locked}>
+                {busy ? busy + '…' : step.action}
+              </Button>
+              <p className="text-center text-sm text-muted-foreground">
+                {step.signer === 'no signature' ? 'No signature needed' : 'Signed by: ' + step.signer}
+              </p>
+            </div>
+            <p role="status" className="flex flex-wrap gap-x-4 gap-y-1 empty:hidden">
+              {hashes.map((h) => (
+                <TxLink key={h} hash={h} />
+              ))}
+            </p>
+            <Failure error={error} />
+          </Ticket>
+        ) : (
+          <Ticket data-now className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1" title="Done" status={<Chip tone="good">Finished</Chip>}>
+            <p className="text-[15px] leading-6">{spec.done}</p>
+            <div className="grid gap-2">
+              {spec === RUNS.sealed || spec === RUNS.roll ? (
+                // the Desk page lists the trades of the first desk only
+                <Button asChild size="lg" data-primary className="w-full">
+                  <a href={'https://stellar.expert/explorer/testnet/contract/' + spec.contracts(run.ids)[0].id} target="_blank" rel="noreferrer">
                     {spec === RUNS.roll ? 'See these trades on the explorer' : 'Open the repo contract'}
                   </a>
-                ) : (
-                  <Link className="btn primary" to="/desk/repos">
-                    See these trades on the desk
-                  </Link>
+                </Button>
+              ) : (
+                <Button asChild size="lg" data-primary className="w-full">
+                  <Link to="/desk/repos">See these trades on the desk</Link>
+                </Button>
+              )}
+              <Button variant="outline" size="lg" className="w-full" onClick={startOver}>
+                Run it again
+              </Button>
+            </div>
+          </Ticket>
+        )}
+        <ol data-steps aria-label="Steps" className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          {STEPS.map((s, i) => {
+            const done = run.done[i];
+            return (
+              <StepItem
+                key={i}
+                n={i + 1}
+                state={done ? 'done' : i === at ? 'now' : 'later'}
+                last={i === STEPS.length - 1}
+                title={
+                  <>
+                    {s.title}
+                    {done && (
+                      <span className="ml-2 align-middle">
+                        <Chip tone="good">{done.hashes.length ? 'Confirmed' : 'Done'}</Chip>
+                      </span>
+                    )}
+                  </>
+                }
+              >
+                {done && (
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    {done.result}{' '}
+                    <span className="inline-flex flex-wrap gap-x-3">
+                      {done.hashes.map((h) => (
+                        <TxLink key={h} hash={h} />
+                      ))}
+                    </span>
+                  </p>
                 )}
-                <button className="btn" onClick={startOver}>
-                  Run it again
-                </button>
-              </p>
-            </li>
-          )}
+              </StepItem>
+            );
+          })}
         </ol>
-        <div className="side">
-          <Ledger spec={spec} who={who} share={ctx.share} ids={run.ids} version={version} />
-          {spec === RUNS.sealed && <Readers ids={run.ids} share={ctx.share} />}
-        </div>
+        {(at === STEPS.length && (spec === RUNS.spiko || spec === RUNS.treasury)) || spec === RUNS.sealed ? (
+          <div className="grid gap-6 lg:col-start-2 lg:row-start-2">
+            {at === STEPS.length && (spec === RUNS.spiko || spec === RUNS.treasury) && <Receipt id={BigInt(run.ids.repo)} share={ctx.share} />}
+            {spec === RUNS.sealed && <Readers ids={run.ids} share={ctx.share} />}
+          </div>
+        ) : null}
       </div>
+      <Ledger spec={spec} who={who} share={ctx.share} ids={run.ids} version={version} />
     </>
   );
 }

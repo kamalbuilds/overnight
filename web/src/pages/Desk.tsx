@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Cell, Chip, Field, Figure, Note, PageHead, Rec, Records, Row, Status, Ticket, control } from '../components/site.tsx';
+import { TokenMark } from '../components/Token.tsx';
+import { TableCell, TableRow } from '@/components/ui/table';
 import { DEPLOYMENT, LOAD_ERROR, USDC } from '../config.ts';
 import { addr, balance, friendbot, trust, u64, view, type Progress, type Signer } from '../lib/chain.ts';
 import * as desk from '../lib/desk.ts';
@@ -31,6 +36,7 @@ async function loadMe(me: string, share: desk.Share) {
   return { cash, units, credit, onboarded, frozen };
 }
 
+
 /** The last screen before a wallet prompt: what moves, then sign. */
 function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -55,26 +61,39 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
   }
 
   return (
-    <dialog ref={ref} onClose={() => close(!!hash || !!error?.hash)} aria-labelledby="confirm-h">
-      <h2 id="confirm-h">{ask.title}</h2>
-      <p className="label">What this moves</p>
-      <Moves moves={ask.moves} />
-      <Failure error={error} />
-      {hash && (
-        <p className="success" role="status">
-          Confirmed on testnet. <TxLink hash={hash} />
-        </p>
-      )}
-      <p className="actions">
-        {!hash && (
-          <button className="btn primary" onClick={() => void sign()} disabled={!!busy}>
-            {busy ? `${busy}…` : 'Sign in wallet'}
-          </button>
+    <dialog
+      ref={ref}
+      onClose={() => close(!!hash || !!error?.hash)}
+      aria-labelledby="confirm-h"
+      className="m-auto w-[min(calc(100vw-32px),480px)] rounded-2xl border bg-card p-0 text-card-foreground shadow-[0_24px_64px_-16px_rgb(16_24_40/0.3)] backdrop:bg-foreground/40"
+    >
+      <div className="border-b px-6 py-4">
+        <h2 id="confirm-h" className="text-[17px] font-semibold tracking-[-0.01em]">
+          {ask.title}
+        </h2>
+      </div>
+      <div className="grid gap-5 p-6">
+        <div className="grid gap-2">
+          <p className="text-sm text-muted-foreground">What this moves</p>
+          <Moves moves={ask.moves} />
+        </div>
+        <Failure error={error} />
+        {hash && (
+          <Note tone="good" role="status">
+            Confirmed on testnet. <TxLink hash={hash} />
+          </Note>
         )}
-        <button className="btn" onClick={() => ref.current?.close()} disabled={!!busy}>
-          {hash ? 'Close' : 'Cancel'}
-        </button>
-      </p>
+        <div className="grid gap-3">
+          {!hash && (
+            <Button size="lg" className="w-full" onClick={() => void sign()} disabled={!!busy}>
+              {busy ? `${busy}…` : 'Sign in wallet'}
+            </Button>
+          )}
+          <Button variant="outline" size="lg" className="w-full" onClick={() => ref.current?.close()} disabled={!!busy}>
+            {hash ? 'Close' : 'Cancel'}
+          </Button>
+        </div>
+      </div>
     </dialog>
   );
 }
@@ -149,53 +168,68 @@ function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: 
     }
   }
 
+  // the cash and the bond this offer locks, as the fields stand now
+  let lock: { cash: bigint; bond: bigint } | null = null;
+  try {
+    const cash = cashFor(parseAmount(v.units, share.decimals), contractPrice(parseAmount(v.price), share.decimals));
+    lock = { cash, bond: bondFor(cash, Math.round(Number(v.bond) * 100)) };
+  } catch {
+    // half typed: no consequence to show yet
+  }
+
   return (
-    <form className="panel" onSubmit={submit} aria-labelledby="post-h">
-      <h2 id="post-h">Lend: post an offer</h2>
-      <div className="fields">
-        <label>
-          How shares come back
-          <select value={signed ? 'signed' : 'allowance'} onChange={(e) => setSigned(e.target.value === 'signed')}>
-            <option value="allowance">Allowance ({share.code}, the test share)</option>
-            <option value="signed">You sign the return (tokens with no allowance)</option>
-          </select>
-        </label>
-        {signed && (
-          <>
-            <label>
-              Share token contract
-              <input value={token} onChange={(e) => setToken(e.target.value)} placeholder="C…" required />
-            </label>
-            <label>
-              Delivery window, hours (1 to 72)
-              <input inputMode="decimal" value={windowHours} onChange={(e) => setWindowHours(e.target.value)} required />
-            </label>
-          </>
+    <Ticket title="Lend: post an offer">
+      <form className="grid gap-5" onSubmit={submit} aria-label="Post an offer">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="How shares come back" className="sm:col-span-2">
+            <select className={control} value={signed ? 'signed' : 'allowance'} onChange={(e) => setSigned(e.target.value === 'signed')}>
+              <option value="allowance">Allowance ({share.code}, the test share)</option>
+              <option value="signed">You sign the return (tokens with no allowance)</option>
+            </select>
+          </Field>
+          {signed && (
+            <>
+              <Field label="Share token contract" className="sm:col-span-2">
+                <input className={control} value={token} onChange={(e) => setToken(e.target.value)} placeholder="C…" required />
+              </Field>
+              <Field label="Delivery window, hours (1 to 72)">
+                <input className={control} inputMode="decimal" value={windowHours} onChange={(e) => setWindowHours(e.target.value)} required />
+              </Field>
+            </>
+          )}
+          {signed && token.trim() !== '' && !DEPLOYMENT!.checkedSigned.includes(token.trim()) && (
+            <Note tone="warn" role="alert" className="sm:col-span-2">
+              This token has not been checked. A seller able to block its own account on it could stop your delivery and take
+              your bond. Signed delivery is safe only where a holder cannot change its own right to receive and there is no
+              holding cap.
+            </Note>
+          )}
+          {signed && DEPLOYMENT!.checkedSigned.length > 0 && (
+            <p className="text-sm text-muted-foreground sm:col-span-2">
+              Checked tokens: {DEPLOYMENT!.checkedSigned.map((c) => <Account key={c} id={c} />)}
+            </p>
+          )}
+          {FIELDS.map(([k, label]) => (
+            <Field key={k} label={label}>
+              <input className={control} inputMode="decimal" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} required />
+            </Field>
+          ))}
+        </div>
+        {lock && !signed && (
+          <dl className="grid gap-2.5 border-t pt-5">
+            <Row label="You lock as cash">{fmt(lock.cash)} USDC</Row>
+            <Row label="You lock as a bond">{fmt(lock.bond)} USDC</Row>
+            <Row label="You lock in total" strong>
+              {fmt(lock.cash + lock.bond)} USDC
+            </Row>
+          </dl>
         )}
-        {signed && token.trim() !== '' && !DEPLOYMENT!.checkedSigned.includes(token.trim()) && (
-          <p className="warning" role="alert">
-            This token has not been checked. A seller able to block its own account on it could stop your delivery and
-            take your bond. Signed delivery is safe only where a holder cannot change its own right to receive and there
-            is no holding cap.
-          </p>
-        )}
-        {signed && DEPLOYMENT!.checkedSigned.length > 0 && (
-          <p className="muted">
-            Checked tokens: {DEPLOYMENT!.checkedSigned.map((c) => <Account key={c} id={c} />)}
-          </p>
-        )}
-        {FIELDS.map(([k, label]) => (
-          <label key={k}>
-            {label}
-            <input inputMode="decimal" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} required />
-          </label>
-        ))}
-      </div>
-      <p className="actions">
-        <button className="btn primary">Review offer</button>
-      </p>
-      <Failure error={error} />
-    </form>
+        <Failure error={error} />
+        <Button size="lg" className="w-full">
+          Review offer
+        </Button>
+      </form>
+    </Ticket>
   );
 }
 
@@ -227,11 +261,12 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
     };
   }, [book.reload]);
 
+
   if (!DEPLOYMENT)
     return (
-      <p className="panel failure" role="alert">
+      <Note tone="bad" role="alert">
         {LOAD_ERROR}
-      </p>
+      </Note>
     );
 
   const s = share.data;
@@ -242,7 +277,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   const lot = offer && 100n * scale(asset(offer.asset).decimals);
   const lent = offer && lot ? cashFor(lot, offer.price) : 0n;
   const sample = offer && { offer, cash: lent, bond: bondFor(lent, offer.bond_bps), earns: interest(lent, offer.rate_bps, offer.term_secs) };
-  const you = (a: string) => (a === me?.address ? <span className="chip">you</span> : <Account id={a} />);
+  const you = (a: string) => (a === me?.address ? <Chip>you</Chip> : <Account id={a} />);
 
   async function guard(label: string, fn: () => Promise<void>) {
     setError(null);
@@ -350,9 +385,9 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
     const toGrace = Number(r.grace_ends_at) - now;
     const toDeliver = Number(r.deliver_by) - now;
     const button = (label: string, onClick: () => void) => (
-      <button key={label} className="btn" onClick={onClick} disabled={!!busy}>
+      <Button key={label} variant="outline" className="max-md:h-11" onClick={onClick} disabled={!!busy}>
         {label}
-      </button>
+      </Button>
     );
     const out = [];
     if (r.status === 0 && r.seller === me!.address && toGrace > 0)
@@ -412,74 +447,76 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
     return out;
   };
 
+  const offers = book.data?.offers ?? [];
+  const openRepos = book.data?.repos.filter((r) => r.status === 0 || r.status === desk.RETURNING).length;
+  const onOffer = offers.reduce((sum, o) => sum + o.cash_left, 0n);
+  const sub = 'text-[13px] text-muted-foreground';
+  const tabCls = 'h-11 flex-none px-1 text-[15px] after:bottom-[-1px]! data-[state=active]:text-foreground';
+
   return (
     <>
-      <div className="title">
-        <h1>{TITLES[tab][0]}</h1>
-        <p>{TITLES[tab][1]}</p>
-      </div>
-      <nav className="subnav" aria-label="Desk">
-        <Link to="/desk" aria-current={tab === 'offers' ? 'page' : undefined}>
-          Offers{book.data && ` ${book.data.offers.length}`}
-        </Link>
-        <Link to="/desk/lend" aria-current={tab === 'lend' ? 'page' : undefined}>
-          Lend
-        </Link>
-        <Link to="/desk/repos" aria-current={tab === 'repos' ? 'page' : undefined}>
-          Repos{book.data && ` ${book.data.repos.length}`}
-        </Link>
-      </nav>
-
-      <section className="panel account" aria-label="Your account">
-        {me ? (
+      <PageHead
+        title={TITLES[tab][0]}
+        figures={
           <>
-            <dl className="metrics">
+            <Figure label="USDC on offer">{book.data ? fmt(onOffer) : '…'}</Figure>
+            <Figure label="Repos open">{openRepos ?? '…'}</Figure>
+          </>
+        }
+      >
+        {TITLES[tab][1]}
+      </PageHead>
+
+      <section className="mt-8 rounded-xl border bg-card px-5 py-4 sm:px-6" aria-label="Your account">
+        {me ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4">
+            <dl className="flex flex-wrap gap-x-10 gap-y-3">
               <div>
-                <dt>Wallet</dt>
-                <dd>
+                <dt className={sub}>Wallet</dt>
+                <dd className="mt-0.5 text-[17px] leading-7 font-semibold">
                   <Account id={me.address} />
                 </dd>
               </div>
               <div>
-                <dt>Test USDC</dt>
-                <dd>{mine.data?.cash == null ? 'none' : fmt(mine.data.cash)}</dd>
+                <dt className={sub}>Test USDC</dt>
+                <dd className="mt-0.5 text-[17px] leading-7 font-semibold tabular-nums">{mine.data?.cash == null ? 'none' : fmt(mine.data.cash)}</dd>
               </div>
               <div>
-                <dt>{code}</dt>
-                <dd>
-                  {mine.data?.units == null || !s ? 'none' : fmt(mine.data.units, s.decimals)}{' '}
-                  {mine.data?.frozen && <span className="chip bad">Frozen</span>}
+                <dt className={sub}>{code}</dt>
+                <dd className="mt-0.5 flex items-center gap-2 text-[17px] leading-7 font-semibold tabular-nums">
+                  {mine.data?.units == null || !s ? 'none' : fmt(mine.data.units, s.decimals)}
+                  {mine.data?.frozen && <Chip tone="bad">Frozen</Chip>}
                 </dd>
               </div>
               <div>
-                <dt>Waiting to withdraw</dt>
-                <dd>{mine.data ? fmt(mine.data.credit) : '…'}</dd>
+                <dt className={sub}>Waiting to withdraw</dt>
+                <dd className="mt-0.5 text-[17px] leading-7 font-semibold tabular-nums">{mine.data ? fmt(mine.data.credit) : '…'}</dd>
               </div>
             </dl>
-            <p className="actions">
+            <div className="flex flex-wrap gap-3">
               {mine.data && mine.data.credit > 0n && (
-                <button
-                  className="btn primary"
+                <Button
+                  size="lg"
+                  className="max-md:h-11"
                   onClick={() =>
                     setAsking({
                       title: 'Withdraw',
-                      moves: [
-                        { kind: 'cash', what: `${fmt(mine.data!.credit)} test USDC`, from: 'contract', to: 'your wallet' },
-                      ],
+                      moves: [{ kind: 'cash', what: `${fmt(mine.data!.credit)} test USDC`, from: 'contract', to: 'your wallet' }],
                       run: (p) => desk.withdraw(me, p),
                     })
                   }
                 >
                   Withdraw
-                </button>
+                </Button>
               )}
               {mine.data && !mine.data.onboarded && (
-                <button className="btn" onClick={() => void setup()} disabled={!!busy || !s}>
+                <Button variant="outline" size="lg" onClick={() => void setup()} disabled={!!busy || !s}>
                   Set up for test assets (up to 3 signatures)
-                </button>
+                </Button>
               )}
-              <button
-                className="btn"
+              <Button
+                variant="outline"
+                size="lg"
                 onClick={() =>
                   void guard('Disconnecting', async () => {
                     await disconnectWallet();
@@ -488,196 +525,295 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                 }
               >
                 Disconnect
-              </button>
-            </p>
-          </>
+              </Button>
+            </div>
+          </div>
         ) : (
-          <p className="actions">
-            <button className="btn primary" onClick={() => void connect()} disabled={!!busy}>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Button size="lg" onClick={() => void connect()} disabled={!!busy}>
               Connect wallet
-            </button>
-            <span className="muted">
-              Testnet. Or <Link to="/try">try it with no wallet</Link>.
+            </Button>
+            <span className="text-[15px] text-muted-foreground">
+              Testnet. Or <Link to="/try" className="underline decoration-border underline-offset-4 hover:decoration-current">try it with no wallet</Link>.
             </span>
-          </p>
+          </div>
         )}
-        <p role="status" className="muted">
+        <p role="status" className="text-sm text-muted-foreground empty:hidden max-md:mt-2 md:mt-3">
           {busy && `${busy}…`}
         </p>
         <Failure error={error ?? mine.error} />
       </section>
 
-      <section className="panel" aria-labelledby="offers-h" aria-busy={book.loading} hidden={tab !== 'offers'}>
-        <h2 id="offers-h" className="sr">Open offers</h2>
-        <Failure error={book.error ?? share.error} />
-        {!book.data && !book.error && <p className="muted">Reading the contract.</p>}
-        {book.data && book.data.offers.length === 0 && (
-          <p className="muted">No offer is open. <Link to="/desk/lend">Post one</Link>, or run <Link to="/try">a guided repo</Link>, which creates some.</p>
-        )}
-        <div className="rows">
-          {book.data?.offers.map((o) => {
-            const left = Number(o.expires_at) - now;
-            return (
-              <article key={String(o.id)} className="row">
-                <h3>
-                  #{String(o.id)} <span className={`chip ${left > 0 ? 'ok' : 'bad'}`}>{left > 0 ? 'Open' : 'Expired'}</span>
-                  {o.lender === DEPLOYMENT!.maker && <> <span className="chip">Our test offer</span></>}
-                </h3>
-                <dl>
-                  <div><dt>Lender</dt><dd>{you(o.lender)}</dd></div>
-                  <div><dt>Shares left</dt><dd>{qty(o.units_left, o.asset)}</dd></div>
-                  <div><dt>USDC per share</dt><dd>{fmt(perShare(o.price, asset(o.asset).decimals))}</dd></div>
-                  <div><dt>Rate</dt><dd>{pct(o.rate_bps)}</dd></div>
-                  <div><dt>Term + grace</dt><dd>{duration(Number(o.term_secs))} + {duration(Number(o.grace_secs))}</dd></div>
-                  <div><dt>Bond</dt><dd>{pct(o.bond_bps)}</dd></div>
-                  {o.delivery === desk.SIGNED && (
-                    <div><dt>Lender signs return within</dt><dd>{duration(Number(o.delivery_secs))}</dd></div>
-                  )}
-                  <div><dt>Expires in</dt><dd>{left > 0 ? duration(left) : 'expired'}</dd></div>
-                </dl>
-                <p className="outcome">
-                  If the lender does not return your shares you end with{' '}
-                  <strong>{fmt(desk.failedValue(perShare(o.price, asset(o.asset).decimals), o.bond_bps))} USDC per share</strong>.
-                </p>
-                {o.lender === DEPLOYMENT!.maker && o.delivery === desk.SIGNED && (
-                  <p className="outcome">
-                    The lender signs the return by hand. To see a return now, use <Link to="/try">Try it</Link>.
-                  </p>
-                )}
-                {me && (
-                  <p className="actions">
-                    {o.lender === me.address ? (
-                      <button
-                        className="btn"
-                        onClick={() =>
-                          setAsking({
-                            title: `Cancel offer #${o.id}`,
-                            moves: [
-                              { kind: 'cash', what: `${fmt(o.cash_left + o.bond_left)} test USDC`, from: 'contract', to: 'your wallet' },
-                            ],
-                            run: (p) => desk.cancelOffer(me, o.id, p),
-                          })
-                        }
-                      >
-                        Cancel offer
-                      </button>
-                    ) : (
-                      left > 0 && s && (
-                        <button className="btn" onClick={() => void sellInto(o)} disabled={!!busy}>
-                          Sell into this offer
-                        </button>
-                      )
-                    )}
-                  </p>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      </section>
+      <Tabs value={tab} className="mt-10 gap-0">
+        <TabsList variant="line" className="h-11! w-full justify-start gap-6 rounded-none border-b p-0">
+          <TabsTrigger value="offers" asChild className={tabCls}>
+            <Link to="/desk">Offers{book.data && ` ${book.data.offers.length}`}</Link>
+          </TabsTrigger>
+          <TabsTrigger value="lend" asChild className={tabCls}>
+            <Link to="/desk/lend">Lend</Link>
+          </TabsTrigger>
+          <TabsTrigger value="repos" asChild className={tabCls}>
+            <Link to="/desk/repos">Repos{book.data && ` ${book.data.repos.length}`}</Link>
+          </TabsTrigger>
+        </TabsList>
 
-      <section className="panel" aria-labelledby="repos-h" hidden={tab !== 'repos'}>
-        <h2 id="repos-h" className="sr">All repos</h2>
-        {book.data && book.data.repos.length === 0 && <p className="muted">No repo has been opened yet.</p>}
-        <div className="rows">
-          {book.data?.repos.map((r) => {
-            const open = r.status === 0;
-            const toMaturity = Number(r.matures_at) - now;
-            const toGrace = Number(r.grace_ends_at) - now;
-            const owed = book.data!.owed.get(r.id);
-            const tone =
-              r.status === 1 || r.status === 4 ? 'ok' : r.status === desk.RETURNING ? 'warn' : open ? (toMaturity > 0 ? '' : 'warn') : 'bad';
-            return (
-              <article key={String(r.id)} className="row">
-                <h3>
-                  #{String(r.id)}{' '}
-                  <span className={`chip ${tone}`}>
-                    {r.status === 2 ? 'Lender failed to deliver' : desk.STATUS[r.status]}
-                  </span>
-                </h3>
-                <dl>
-                  <div><dt>Seller</dt><dd>{you(r.seller)}</dd></div>
-                  <div><dt>Lender</dt><dd>{you(r.lender)}</dd></div>
-                  <div><dt>Shares</dt><dd>{qty(r.units, r.asset)}</dd></div>
-                  <div><dt>Cash</dt><dd>{fmt(r.cash)}</dd></div>
-                  <div><dt>Rate</dt><dd>{pct(r.rate_bps)}</dd></div>
-                  <div><dt>Bond</dt><dd>{fmt(r.bond)}</dd></div>
-                  {(open || r.status === desk.RETURNING) && (
-                    <div><dt>{open ? 'Owed now' : 'Owed, held'}</dt><dd>{owed === undefined ? '…' : fmt(owed)}</dd></div>
-                  )}
-                  {r.status === desk.RETURNING && (
-                    <div>
-                      <dt>Lender must deliver in</dt>
-                      <dd>{Number(r.deliver_by) > now ? duration(Number(r.deliver_by) - now) : 'overdue: claimable until delivered'}</dd>
-                    </div>
-                  )}
-                  {open && (
-                    <div>
-                      <dt>{toMaturity > 0 ? 'Matures in' : toGrace > 0 ? 'Grace ends in' : 'Grace over'}</dt>
-                      <dd>{toGrace > 0 ? duration(toMaturity > 0 ? toMaturity : toGrace) : 'can be closed'}</dd>
-                    </div>
-                  )}
-                </dl>
-                {me && <p className="actions">{repoActions(r)}</p>}
-              </article>
-            );
-          })}
-        </div>
-      </section>
+        <TabsContent value="offers" forceMount className="pt-8 data-[state=inactive]:hidden" aria-busy={book.loading}>
+          <h2 className="sr-only">Open offers</h2>
+          <div className="grid gap-4">
+            <Failure error={book.error ?? share.error} />
+            {!book.data && !book.error && <p className="text-[15px] text-muted-foreground">Reading the contract.</p>}
+            {book.data && book.data.offers.length === 0 && (
+              <p className="text-[15px] text-muted-foreground">
+                No offer is open. <Link to="/desk/lend" className="underline underline-offset-4">Post one</Link>, or run{' '}
+                <Link to="/try" className="underline underline-offset-4">a guided repo</Link>, which creates some.
+              </p>
+            )}
+            {offers.length > 0 && (
+              <Records
+                label="Open offers"
+                columns={[
+                  { name: 'Asset' },
+                  { name: 'Size', right: true },
+                  { name: 'Price per share', right: true },
+                  { name: 'Rate a year', right: true },
+                  { name: 'Term', right: true },
+                  { name: 'Bond', right: true },
+                  { name: 'Status' },
+                  { name: 'Action', right: true },
+                ]}
+              >
+                {offers.map((o) => {
+                  const left = Number(o.expires_at) - now;
+                  const a = asset(o.asset);
+                  const maker = o.lender === DEPLOYMENT!.maker;
+                  return [
+                    <Rec key={String(o.id)} className="md:border-b-0 max-md:border-b-0 max-md:pb-2">
+                      <Cell>
+                        <div className="flex items-center gap-3">
+                          <TokenMark code={a.code} />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-2 font-medium">
+                              {a.code}
+                              {maker && <Chip>Our test offer</Chip>}
+                            </div>
+                            <div className={sub}>
+                              #{String(o.id)} · lender {you(o.lender)}
+                            </div>
+                          </div>
+                        </div>
+                      </Cell>
+                      <Cell label="Size" right>
+                        {qty(o.units_left, o.asset)}
+                      </Cell>
+                      <Cell label="Price per share" right>
+                        {fmt(perShare(o.price, a.decimals))} USDC
+                      </Cell>
+                      <Cell label="Rate a year" right>
+                        {pct(o.rate_bps)}
+                      </Cell>
+                      <Cell label="Term" right>
+                        <div className="md:text-right">
+                          {duration(Number(o.term_secs))}
+                          <div className={sub}>+ {duration(Number(o.grace_secs))} grace</div>
+                        </div>
+                      </Cell>
+                      <Cell label="Bond" right>
+                        {pct(o.bond_bps)}
+                      </Cell>
+                      <Cell label="Status">
+                        <div className="md:text-left">
+                          <Status tone={left > 0 ? 'good' : 'bad'}>{left > 0 ? 'Open' : 'Expired'}</Status>
+                          <div className={sub}>Expires in {left > 0 ? duration(left) : 'expired'}</div>
+                        </div>
+                      </Cell>
+                      <Cell right className="max-md:justify-end max-md:pt-3">
+                        {me &&
+                          (o.lender === me.address ? (
+                            <Button
+                              variant="outline"
+                              className="max-md:h-11 max-md:w-full"
+                              onClick={() =>
+                                setAsking({
+                                  title: `Cancel offer #${o.id}`,
+                                  moves: [{ kind: 'cash', what: `${fmt(o.cash_left + o.bond_left)} test USDC`, from: 'contract', to: 'your wallet' }],
+                                  run: (p) => desk.cancelOffer(me, o.id, p),
+                                })
+                              }
+                            >
+                              Cancel offer
+                            </Button>
+                          ) : (
+                            left > 0 &&
+                            s && (
+                              <Button className="max-md:h-11 max-md:w-full" onClick={() => void sellInto(o)} disabled={!!busy}>
+                                Sell into this offer
+                              </Button>
+                            )
+                          ))}
+                      </Cell>
+                    </Rec>,
+                    <TableRow key={`${o.id}-note`} className="hover:bg-transparent max-md:block max-md:px-5 max-md:pb-4">
+                      <TableCell colSpan={8} className="px-6 pt-0 pb-4 text-[13px] leading-5 whitespace-normal text-muted-foreground max-md:block max-md:p-0">
+                        If the lender does not return your shares you end with{' '}
+                        <strong className="font-semibold text-foreground">
+                          {fmt(desk.failedValue(perShare(o.price, a.decimals), o.bond_bps))} USDC per share
+                        </strong>
+                        .{o.delivery === desk.SIGNED && <> Lender signs return within {duration(Number(o.delivery_secs))}.</>}
+                        {maker && o.delivery === desk.SIGNED && (
+                          <>
+                            {' '}
+                            The lender signs the return by hand. To see a return now, use{' '}
+                            <Link to="/try" className="underline underline-offset-4">Try it</Link>.
+                          </>
+                        )}
+                      </TableCell>
+                    </TableRow>,
+                  ];
+                })}
+              </Records>
+            )}
+          </div>
+        </TabsContent>
 
-      <div hidden={tab !== 'lend'}>
-        {sample && (
-          <section className="ticket sample" aria-labelledby="sample-h">
-            <h2 id="sample-h">A test offer that is open now, for 100 shares</h2>
-            <dl>
-              <div>
-                <dt>You pay for the shares</dt>
-                <dd>{fmt(sample.cash)} USDC</dd>
-              </div>
-              <div>
-                <dt>You lock as a bond, and get back</dt>
-                <dd>{fmt(sample.bond)} USDC</dd>
-              </div>
-              <div className="total">
-                <dt>You earn in three days</dt>
-                <dd>{fmt(sample.earns)} USDC</dd>
-              </div>
-            </dl>
-            <p>
-              {pct(sample.offer.rate_bps)} a year on {fmt(perShare(sample.offer.price, asset(sample.offer.asset).decimals))} USDC a share, from offer #{String(sample.offer.id)}.
-            </p>
-          </section>
-        )}
-        <section className="panel" aria-labelledby="terms-h">
-          <h2 id="terms-h">What you take on</h2>
-          <dl className="rules">
-            <div>
-              <dt>You earn the rate</dt>
-              <dd>The seller pays your price plus interest for the time used, with one day as the minimum on a longer term, and gets the shares back.</dd>
+        <TabsContent value="repos" forceMount className="pt-8 data-[state=inactive]:hidden">
+          <h2 className="sr-only">All repos</h2>
+          <div className="grid gap-4">
+            {book.data && book.data.repos.length === 0 && <p className="text-[15px] text-muted-foreground">No repo has been opened yet.</p>}
+            {book.data && book.data.repos.length > 0 && (
+              <Records
+                label="All repos"
+                columns={[
+                  { name: 'Repo' },
+                  { name: 'Shares', right: true },
+                  { name: 'Cash', right: true },
+                  { name: 'Bond', right: true },
+                  { name: 'Owed', right: true },
+                  { name: 'Clock', right: true },
+                  { name: 'Status' },
+                  { name: 'Action', right: true },
+                ]}
+              >
+                {book.data.repos.map((r) => {
+                  const open = r.status === 0;
+                  const toMaturity = Number(r.matures_at) - now;
+                  const toGrace = Number(r.grace_ends_at) - now;
+                  const owed = book.data!.owed.get(r.id);
+                  const tone =
+                    r.status === 1 || r.status === 4 ? 'good' : r.status === desk.RETURNING ? 'warn' : open ? (toMaturity > 0 ? 'idle' : 'warn') : 'bad';
+                  const actions = me ? repoActions(r) : [];
+                  return (
+                    <Rec key={String(r.id)}>
+                      <Cell>
+                        <div className="flex items-center gap-3">
+                          <TokenMark code={asset(r.asset).code} />
+                          <div className="min-w-0">
+                            <div className="font-medium">Repo #{String(r.id)}</div>
+                            <div className={sub}>
+                              Seller {you(r.seller)} · Lender {you(r.lender)}
+                            </div>
+                          </div>
+                        </div>
+                      </Cell>
+                      <Cell label="Shares" right>
+                        {qty(r.units, r.asset)}
+                      </Cell>
+                      <Cell label="Cash" right>
+                        <div className="md:text-right">
+                          {fmt(r.cash)}
+                          <div className={sub}>{pct(r.rate_bps)} a year</div>
+                        </div>
+                      </Cell>
+                      <Cell label="Bond" right>
+                        {fmt(r.bond)}
+                      </Cell>
+                      <Cell label={open ? 'Owed now' : 'Owed, held'} right>
+                        {open || r.status === desk.RETURNING ? (owed === undefined ? '…' : fmt(owed)) : '–'}
+                      </Cell>
+                      <Cell label={r.status === desk.RETURNING ? 'Lender must deliver in' : open ? (toMaturity > 0 ? 'Matures in' : toGrace > 0 ? 'Grace ends in' : 'Grace over') : 'Clock'} right>
+                        {r.status === desk.RETURNING
+                          ? Number(r.deliver_by) > now
+                            ? duration(Number(r.deliver_by) - now)
+                            : 'overdue: claimable until delivered'
+                          : open
+                            ? toGrace > 0
+                              ? duration(toMaturity > 0 ? toMaturity : toGrace)
+                              : 'can be closed'
+                            : '–'}
+                      </Cell>
+                      <Cell label="Status">
+                        <Status tone={tone}>{r.status === 2 ? 'Lender failed to deliver' : desk.STATUS[r.status]}</Status>
+                      </Cell>
+                      <Cell right className="max-md:justify-end">
+                        {me && <div className="flex flex-wrap justify-end gap-2 max-md:w-full [&>button]:max-md:flex-1">{actions}</div>}
+                      </Cell>
+                    </Rec>
+                  );
+                })}
+              </Records>
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="lend" forceMount className="pt-10 data-[state=inactive]:hidden">
+          <div className="grid items-start gap-x-12 gap-y-10 lg:grid-cols-[1fr_480px]">
+            <div className="grid gap-10">
+              {sample && (
+                <Ticket title="A test offer that is open now, for 100 shares">
+                  <dl className="grid gap-2.5">
+                    <Row label="You pay for the shares">{fmt(sample.cash)} USDC</Row>
+                    <Row label="You lock as a bond, and get back">{fmt(sample.bond)} USDC</Row>
+                    <Row label="You earn in three days" strong>
+                      {fmt(sample.earns)} USDC
+                    </Row>
+                  </dl>
+                  <p className="text-sm text-muted-foreground">
+                    {pct(sample.offer.rate_bps)} a year on {fmt(perShare(sample.offer.price, asset(sample.offer.asset).decimals))} USDC a share, from offer #{String(sample.offer.id)}.
+                  </p>
+                </Ticket>
+              )}
+              <section aria-labelledby="terms-h" className="grid gap-4">
+                <h2 id="terms-h" className="text-[22px] leading-8 font-semibold tracking-[-0.01em]">
+                  What you take on
+                </h2>
+                <dl className="divide-y rounded-xl border bg-card">
+                  <div className="grid gap-1 px-5 py-4">
+                    <dt className="text-[15px] font-semibold">You earn the rate</dt>
+                    <dd className="text-[15px] leading-6 text-muted-foreground">The seller pays your price plus interest for the time used, with one day as the minimum on a longer term, and gets the shares back.</dd>
+                  </div>
+                  <div className="grid gap-1 px-5 py-4">
+                    <dt className="text-[15px] font-semibold">You hold the shares meanwhile</dt>
+                    <dd className="text-[15px] leading-6 text-muted-foreground">They sit in your own approved account. The contract never holds them.</dd>
+                  </div>
+                </dl>
+                <h2 className="mt-4 text-[22px] leading-8 font-semibold tracking-[-0.01em]">How you can lose</h2>
+                <dl className="divide-y rounded-xl border bg-card">
+                  <div className="grid gap-1 px-5 py-4">
+                    <dt className="flex items-center gap-2 text-[15px] font-semibold">
+                      <span aria-hidden="true" className="size-2 rounded-full bg-bad" />
+                      The seller may walk away
+                    </dt>
+                    <dd className="text-[15px] leading-6 text-muted-foreground">Then you keep the shares and your bond comes back. If the fund is worth less than your price, that loss is yours.</dd>
+                  </div>
+                  <div className="grid gap-1 px-5 py-4">
+                    <dt className="flex items-center gap-2 text-[15px] font-semibold">
+                      <span aria-hidden="true" className="size-2 rounded-full bg-bad" />
+                      If you do not return the shares
+                    </dt>
+                    <dd className="text-[15px] leading-6 text-muted-foreground">The seller collects your bond and keeps your cash.</dd>
+                  </div>
+                </dl>
+              </section>
             </div>
-            <div>
-              <dt>You hold the shares meanwhile</dt>
-              <dd>They sit in your own approved account. The contract never holds them.</dd>
+            <div className="lg:sticky lg:top-24">
+              {me && s ? (
+                <PostForm me={me} share={s} ask={setAsking} />
+              ) : (
+                <p className="rounded-xl border bg-card px-6 py-5 text-[15px] text-muted-foreground">Connect a wallet above to post an offer.</p>
+              )}
             </div>
-          </dl>
-          <h2>How you can lose</h2>
-          <dl className="rules lose">
-            <div>
-              <dt>The seller may walk away</dt>
-              <dd>Then you keep the shares and your bond comes back. If the fund is worth less than your price, that loss is yours.</dd>
-            </div>
-            <div>
-              <dt>If you do not return the shares</dt>
-              <dd>The seller collects your bond and keeps your cash.</dd>
-            </div>
-          </dl>
-        </section>
-        {me && s ? (
-          <PostForm me={me} share={s} ask={setAsking} />
-        ) : (
-          <p className="muted">Connect a wallet above to post an offer.</p>
-        )}
-      </div>
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {asking && (
         <Confirm

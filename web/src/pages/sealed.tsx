@@ -1,4 +1,5 @@
 // The run where the cash terms are not in the public record, and the three ways to read it.
+import { Ticket } from '../components/site.tsx';
 import { DEPLOYMENT, SEALED, USDC } from '../config.ts';
 import { addr, balance, eventsOf, invoke, trust } from '../lib/chain.ts';
 import type { Share } from '../lib/desk.ts';
@@ -286,37 +287,37 @@ export function Readers({ ids, share }: { ids: Record<string, string>; share: Sh
   }, [ids.openTx]);
   if (!ids.openTx) return null;
   return (
-    <section className="panel" aria-labelledby="readers-h" aria-busy={loading}>
-      <h2 id="readers-h">The sale, read three ways</h2>
+    <Ticket title="The sale, read three ways" aria-labelledby="readers-h" aria-busy={loading}>
       <p>
         <TxLink hash={ids.openTx} />
       </p>
-      {loading && !data && <p className="muted">Reading the transaction from testnet.</p>}
+      {loading && !data && <p className="text-sm text-muted-foreground">Reading the transaction from testnet.</p>}
       <Failure error={error} />
       {data && (
-        <dl className="readers">
+        <dl className="grid gap-5 text-[15px] leading-6">
           <div>
-            <dt>The issuer, or anyone without a key</dt>
-            <dd>
-              {fmt(data.units, share.decimals)} {share.code} moved from the seller to the lender. A sealed payment went the
-              other way. Its amount field:
-              <span className="cipher">{data.field}</span>
+            <dt className="font-semibold">The issuer, or anyone without a key</dt>
+            <dd className="mt-1 text-muted-foreground">
+              {fmt(data.units, share.decimals)} {share.code} moved from the seller to the lender. A sealed payment went the other
+              way. Its amount field:
+              <span className="mt-2 block rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all text-foreground">{data.field}</span>
             </dd>
           </div>
           <div>
-            <dt>The auditor, with the auditor key</dt>
-            <dd>
-              The payment is <strong>{fmt(data.audited)} USDC</strong>.
+            <dt className="font-semibold">The auditor, with the auditor key</dt>
+            <dd className="mt-1 text-muted-foreground">
+              The payment is <strong className="font-semibold text-foreground">{fmt(data.audited)} USDC</strong>.
             </dd>
           </div>
           <div>
-            <dt>The seller and the lender, each with its own key</dt>
-            <dd>
-              Price <strong>{fmt(data.price)} USDC</strong>, buy back <strong>{fmt(data.buyBack)} USDC</strong>.
+            <dt className="font-semibold">The seller and the lender, each with its own key</dt>
+            <dd className="mt-1 text-muted-foreground">
+              Price <strong className="font-semibold text-foreground">{fmt(data.price)} USDC</strong>, buy back{' '}
+              <strong className="font-semibold text-foreground">{fmt(data.buyBack)} USDC</strong>.
             </dd>
           </div>
         </dl>
       )}
-    </section>
+    </Ticket>
   );
 }

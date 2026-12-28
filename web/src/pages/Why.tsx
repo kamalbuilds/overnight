@@ -1,8 +1,11 @@
 import { Networks, rpc } from '@stellar/stellar-sdk';
+import { Button } from '@/components/ui/button';
+import { Cell, Figure, Out, PageHead, Rec, Records, SectionHead, prose } from '../components/site.tsx';
+import { TokenMark } from '../components/Token.tsx';
 import { MAINNET_RPC, REPO_URL, SPIKO_API, SPIKO_TOKENS } from '../config.ts';
 import { view } from '../lib/chain.ts';
 import { short } from '../lib/format.ts';
-import { Account, Failure, useLoad } from '../ui.tsx';
+import { Failure, useLoad } from '../ui.tsx';
 
 const SCHEDULE = 'https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle';
 
@@ -26,59 +29,60 @@ async function readSpiko() {
 function Shares() {
   const { data, error, loading, reload } = useLoad(readSpiko, []);
   return (
-    <section className="panel" aria-labelledby="shares-h">
-      <h2 id="shares-h">Fund shares that live in approved wallets</h2>
-      <p>
-        A permissioned fund share can only sit in a wallet its issuer has approved. A lending pool needs that approval
-        for itself before it can take one share. A repo does not: title passes from one approved holder to another.
-      </p>
-      <p>
-        <a href="https://ascend.gl/blog/first-institutional-repo-on-stellar" target="_blank" rel="noreferrer">
-          Ascend’s repo on Stellar
-        </a>{' '}
-        keeps the collateral in a smart contract opened for its client. Here the shares never enter a contract. They only move
-        between holders the issuer has already approved.
-      </p>
-      <p>
-        Spiko’s money market funds are the first target. Spiko documents that investors can allowlist a wallet they hold
-        themselves, and that{' '}
-        <a href="https://docs.spiko.io/documentation/tokenization/transfers" target="_blank" rel="noreferrer">
-          shares move between allowlisted wallets
-        </a>
-        . This app runs on testnet with a test share.
-      </p>
-      <p className="label">Shares issued on Stellar mainnet, read by your browser</p>
-      <dl className="metrics">
+    <section aria-labelledby="shares-h">
+      <SectionHead id="shares-h" title="Fund shares that live in approved wallets">
+        A permissioned fund share can only sit in a wallet its issuer has approved. A lending pool needs that approval for
+        itself before it can take one share. A repo does not: title passes from one approved holder to another.
+      </SectionHead>
+      <div className={`${prose} grid gap-4`}>
+        <p>
+          <Out href="https://ascend.gl/blog/first-institutional-repo-on-stellar">Ascend’s repo on Stellar</Out> keeps the
+          collateral in a smart contract opened for its client. Here the shares never enter a contract. They only move between
+          holders the issuer has already approved.
+        </p>
+        <p>
+          Spiko’s money market funds are the first target. Spiko documents that investors can allowlist a wallet they hold
+          themselves, and that{' '}
+          <Out href="https://docs.spiko.io/documentation/tokenization/transfers">shares move between allowlisted wallets</Out>.
+          This app runs on testnet with a test share.
+        </p>
+      </div>
+      <h3 className="mt-10 mb-4 text-[17px] font-semibold">Shares issued on Stellar mainnet, read by your browser</h3>
+      <Records label="Spiko shares on Stellar mainnet" columns={[{ name: 'Fund' }, { name: 'Shares issued', right: true }, { name: 'Token', right: true }]}>
         {SPIKO_TOKENS.map((token, i) => {
           const f = data?.funds[i];
           return (
-            <div key={token}>
-              <dt>{f?.symbol ?? 'Spiko fund'}</dt>
-              <dd>{f?.supply ?? '…'}</dd>
-              <a
-                className="mono"
-                href={`https://stellar.expert/explorer/public/contract/${token}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                token {short(token)}
-              </a>
-            </div>
+            <Rec key={token}>
+              <Cell>
+                <span className="flex items-center gap-3 font-medium">
+                  <TokenMark code={f?.symbol ?? '?'} />
+                  {f?.symbol ?? 'Spiko fund'}
+                </span>
+              </Cell>
+              <Cell label="Shares issued" right data-metric>
+                {f?.supply ?? '…'}
+              </Cell>
+              <Cell label="Token" right>
+                <Out className="font-mono text-[13px]" href={`https://stellar.expert/explorer/public/contract/${token}`}>
+                  token {short(token)}
+                </Out>
+              </Cell>
+            </Rec>
           );
         })}
-      </dl>
-      <Failure error={error} />
-      <p className="muted">
-        {data ? `Read ${data.readAt.toLocaleString()}. ` : loading ? 'Reading mainnet. ' : ''}
-        Token addresses as listed in{' '}
-        <a href={SPIKO_API} target="_blank" rel="noreferrer">
-          Spiko’s public API
-        </a>
-        .{' '}
-        <button className="link" onClick={() => void reload()} disabled={loading}>
-          Read again
-        </button>
-      </p>
+      </Records>
+      <div className="mt-4 grid gap-3">
+        <Failure error={error} />
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          <span>
+            {data ? `Read ${data.readAt.toLocaleString()}. ` : loading ? 'Reading mainnet. ' : ''}
+            Token addresses as listed in <Out href={SPIKO_API}>Spiko’s public API</Out>.
+          </span>
+          <Button variant="outline" size="sm" className="h-11 sm:h-8" onClick={() => void reload()} disabled={loading}>
+            Read again
+          </Button>
+        </p>
+      </div>
     </section>
   );
 }
@@ -93,45 +97,36 @@ const HOLDERS = [
 
 function Need() {
   return (
-    <section className="panel" aria-labelledby="need-h">
-      <h2 id="need-h">For holders who already exist and cannot use a pool</h2>
-      <dl className="metrics">
+    <section aria-labelledby="need-h">
+      <SectionHead id="need-h" title="For holders who already exist and cannot use a pool" />
+      <dl className="grid gap-x-10 gap-y-7 rounded-xl border bg-card p-6 sm:grid-cols-2 lg:grid-cols-5">
         {HOLDERS.map((h) => (
-          <div key={h.what}>
-            <dt>{h.what}</dt>
-            <dd>{h.n}</dd>
-            <span className="muted">{h.when}</span>
-          </div>
+          <Figure key={h.what} label={h.what} note={h.when}>
+            {h.n}
+          </Figure>
         ))}
         <div>
-          <dt>Spiko instant withdrawal</dt>
-          <dd>€500,000</dd>
-          <span className="muted">a day, euros only</span>
+          <dt className="text-sm text-muted-foreground">Spiko instant withdrawal</dt>
+          <dd className="mt-1 text-[26px] leading-8 font-semibold tracking-[-0.02em] tabular-nums">€500,000</dd>
+          <dd className="mt-0.5 text-[13px] text-muted-foreground">a day, euros only</dd>
         </div>
       </dl>
-      <p>
-        Spiko pays out{' '}
-        <a href="https://docs.spiko.io/documentation/account_management/deposits_withdrawals" target="_blank" rel="noreferrer">
-          instantly in euros only, up to €500,000 a day
-        </a>
-        . A dollar withdrawal follows the fund’s daily schedule, on business days. Holders do move shares outside it: on Sunday
-        27 December two USTBL transfers between wallets carried{' '}
-        <a href="https://stellar.expert/explorer/public/tx/372e768fb7ff4b5bfb5e02ba9de86febda03ad2aab35d9f9090a72aea0b018d2" target="_blank" rel="noreferrer">
-          753,708
-        </a>{' '}
-        and{' '}
-        <a href="https://stellar.expert/explorer/public/tx/cf186700ffd4a2532c64b9f25aa71ba2cdc82af6fafe4f230415ba35cbb00b99" target="_blank" rel="noreferrer">
-          76,755
-        </a>{' '}
-        shares. The one contract we found on
-        Spiko’s mainnet allowlist is Spiko’s own redemption contract. We found no pool that can take these shares.
-      </p>
-      <p className="muted">
-        Stellar mainnet, read 28 Dec 2026.{' '}
-        <a href={`${REPO_URL}/blob/main/evidence/holders.md`} target="_blank" rel="noreferrer">
-          Sources, method and transfers to open
-        </a>
-      </p>
+      <div className={`${prose} mt-8 grid gap-4`}>
+        <p>
+          Spiko pays out{' '}
+          <Out href="https://docs.spiko.io/documentation/account_management/deposits_withdrawals">instantly in euros only, up to €500,000 a day</Out>
+          . A dollar withdrawal follows the fund’s daily schedule, on business days. Holders do move shares outside it: on
+          Sunday 27 December two USTBL transfers between wallets carried{' '}
+          <Out href="https://stellar.expert/explorer/public/tx/372e768fb7ff4b5bfb5e02ba9de86febda03ad2aab35d9f9090a72aea0b018d2">753,708</Out>{' '}
+          and{' '}
+          <Out href="https://stellar.expert/explorer/public/tx/cf186700ffd4a2532c64b9f25aa71ba2cdc82af6fafe4f230415ba35cbb00b99">76,755</Out>{' '}
+          shares. The one contract we found on Spiko’s mainnet allowlist is Spiko’s own redemption contract. We found no pool
+          that can take these shares.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Stellar mainnet, read 28 Dec 2026. <Out href={`${REPO_URL}/blob/main/evidence/holders.md`}>Sources, method and transfers to open</Out>
+        </p>
+      </div>
     </section>
   );
 }
@@ -139,21 +134,14 @@ function Need() {
 export function Why() {
   return (
     <>
-      <div className="lead">
-        <h1>The fund keeps office hours</h1>
-        <p>
-          <a href={SCHEDULE} target="_blank" rel="noreferrer">
-            Spiko’s order schedule
-          </a>{' '}
-          closes at 11:30 AM Paris time for USTBL and 3 PM for SAFO. Later orders wait for the next business day.{' '}
-          <a href={`${REPO_URL}/blob/main/evidence/schedule.md`} target="_blank" rel="noreferrer">
-            Quoted and read 28 Dec 2026
-          </a>
-          .
-        </p>
+      <PageHead title="The fund keeps office hours">
+        <Out href={SCHEDULE}>Spiko’s order schedule</Out> closes at 11:30 AM Paris time for USTBL and 3 PM for SAFO. Later orders wait
+        for the next business day. <Out href={`${REPO_URL}/blob/main/evidence/schedule.md`}>Quoted and read 28 Dec 2026</Out>.
+      </PageHead>
+      <div className="grid gap-20 pt-14">
+        <Need />
+        <Shares />
       </div>
-      <Need />
-      <Shares />
     </>
   );
 }
