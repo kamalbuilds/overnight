@@ -67,6 +67,14 @@ footer { max-width: 1152px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
 .metrics div { background: var(--panel); padding: 12px; min-width: 0; }
 .metrics dt { font-size: 12px; color: var(--muted); }
 .metrics dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.week { margin: 0 0 12px; }
+.week .days { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; font: 600 12px/1.5 var(--mono); color: var(--muted); }
+.week .days li { border-left: 1px solid var(--line); padding: 0 0 4px 6px; }
+.week h3 { margin: 8px 0 4px; }
+.span { display: flex; justify-content: space-between; gap: 16px; margin: 0; padding: 10px; border: 1px solid var(--line); }
+.span span:last-child { text-align: right; }
+.span.wait { border-style: dashed; border-color: var(--muted); color: var(--muted); }
+.span.paid { background: #d5e9fc; border-color: var(--accent); }
 .rules { margin: 0; }
 .rules div { display: grid; grid-template-columns: minmax(0, 260px) 1fr; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--line); }
 .rules dt { font-weight: 600; }
@@ -96,6 +104,8 @@ td.num, th.num { text-align: right; font-size: 13px; }
 tbody tr:hover { background: var(--sunk); }
 tr.contract th, tr.contract td { border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
 
+.play { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.play p { margin: 0; flex: 1 1 260px; }
 .steps { list-style: none; margin: 0; padding: 0; }
 .steps > li { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin-bottom: 6px; }
 .steps h2 { font-size: 14px; margin: 0; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; }

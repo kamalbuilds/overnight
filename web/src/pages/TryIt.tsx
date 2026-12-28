@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Keypair } from '@stellar/stellar-sdk';
 import { DEPLOYMENT, LOAD_ERROR, SEALED, TREASURY, USDC } from '../config.ts';
 import { addr, balance, friendbot, keypairSigner, trust, view, type Signer } from '../lib/chain.ts';
@@ -19,6 +19,12 @@ const priceOf = (share: desk.Share) => contractPrice(PRICE_PER_SHARE, share.deci
 const RATE = 500;
 const BOND = 500;
 const PICKED = 'overnight.try.run';
+const PLAY = 'overnight.try.play';
+/** For a link to #/try: opens the Spiko run and plays it without another click. */
+export function playOnOpen() {
+  sessionStorage.setItem(PICKED, 'spiko');
+  sessionStorage.setItem(PLAY, '1');
+}
 
 function fresh(roles: readonly Role[]): Saved {
   const keys = Object.fromEntries(roles.map((r) => [r, Keypair.random().secret()])) as Record<Role, string>;
@@ -708,39 +714,49 @@ export function TryIt() {
 
 function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void }) {
   const { steps: STEPS, roles, store } = spec;
-  const [run, setRun] = useState(() => restore(store, roles));
+  // set by playOnOpen; a finished run gives way to a new one
+  const [autoplay] = useState(() => sessionStorage.getItem(PLAY) === '1');
+  const [run, setRun] = useState(() => {
+    const saved = restore(store, roles);
+    return autoplay && saved.done.length === STEPS.length ? fresh(roles) : saved;
+  });
+  const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState<{ message: string; hash?: string } | null>(null);
   const [hashes, setHashes] = useState<string[]>([]);
   const [version, setVersion] = useState(0);
   const share = useLoad(spec.share, []);
-  useEffect(() => sessionStorage.setItem(store, JSON.stringify(run)), [run, store]);
-  useEffect(() => onBusy(!!busy), [busy, onBusy]);
+  const latest = useRef(run);
+  /** Saved at once and not in an effect: a step can land after the page was left. */
+  function keep(next: Saved) {
+    latest.current = next;
+    sessionStorage.setItem(store, JSON.stringify(next));
+    setRun(next);
+  }
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+  useEffect(() => onBusy(!!busy || playing), [busy, playing, onBusy]);
+  useEffect(() => {
+    if (!share.data || sessionStorage.getItem(PLAY) !== '1') return;
+    sessionStorage.removeItem(PLAY);
+    void play();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [share.data]);
 
   const who = Object.fromEntries(roles.map((r) => [r, keypairSigner(run.keys[r], NAMES[r])])) as Record<Role, Signer>;
   const at = run.done.length;
+  // on a phone the balances stand between the button and the steps
+  useEffect(() => {
+    if (playing) document.querySelector('.steps li.now')?.scrollIntoView({ block: 'nearest' });
+  }, [playing, at]);
+  const ctx: Ctx | null = share.data ? { who, share: share.data, lot: spec.lot(share.data), ids: { ...run.ids } } : null;
 
-  if (!share.data)
-    return (
-      <div className="panel" aria-busy={share.loading}>
-        {share.error ? (
-          <>
-            <Failure error={share.error} />
-            <button className="btn" onClick={() => void share.reload()}>
-              Try again
-            </button>
-          </>
-        ) : (
-          <p className="muted">Reading the token on testnet.</p>
-        )}
-      </div>
-    );
-
-  const s = share.data;
-  const lot = spec.lot(s);
-  const ctx: Ctx = { who, share: s, lot, ids: { ...run.ids } };
-
-  async function go(step: Step) {
+  async function go(step: Step, ctx: Ctx): Promise<boolean> {
     setError(null);
     setHashes([]);
     const got: string[] = [];
@@ -759,29 +775,70 @@ function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void 
           }
         },
       );
-      setRun((prev) => ({ ...prev, ids: ctx.ids, done: [...prev.done, { hashes: got, result }] }));
+      keep({ ...latest.current, ids: { ...ctx.ids }, done: [...latest.current.done, { hashes: got, result }] });
       setHashes([]);
+      return true;
     } catch (e) {
       // keys and balances of the calls that did land
-      setRun((prev) => ({ ...prev, ids: ctx.ids }));
+      keep({ ...latest.current, ids: { ...ctx.ids } });
       setError(toError(e));
+      return false;
     } finally {
       setBusy('');
       setVersion((v) => v + 1);
     }
   }
 
+  /** Every step that is left, in order. Stops at the first one that fails, or when the page is left. */
+  async function play() {
+    if (!ctx) return;
+    setPlaying(true);
+    for (const step of STEPS.slice(at)) if (!(await go(step, ctx)) || left.current) break;
+    setPlaying(false);
+  }
+
   function startOver() {
-    setRun(fresh(roles));
+    keep(fresh(roles));
     setError(null);
     setHashes([]);
   }
 
+  if (!ctx)
+    return (
+      <div className="panel" aria-busy={share.loading}>
+        {share.error ? (
+          <>
+            <Failure error={share.error} />
+            <button className="btn" onClick={() => void share.reload()}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <p className="muted">Reading the token on testnet.</p>
+        )}
+      </div>
+    );
+
+  const locked = !!busy || playing;
   return (
     <>
+      {at < STEPS.length && (
+        <div className="panel play">
+          <button className="btn primary" onClick={() => void play()} disabled={locked}>
+            {playing ? `Playing step ${at + 1} of ${STEPS.length}…` : at ? 'Play the rest' : 'Play the whole repo'}
+          </button>
+          <p role="status">
+            {playing
+              ? 'Each transaction appears below as testnet confirms it.'
+              : error
+                ? `Stopped at step ${at + 1} of ${STEPS.length}. The reason is below, and nothing after it ran.`
+                : 'Runs every step for you and stops if one fails. Or go step by step below.'}
+          </p>
+        </div>
+      )}
       {at > 0 && (
         <p>
-          <button className="link" onClick={startOver} disabled={!!busy}>
+          <button className="link" onClick={startOver} disabled={locked}>
             Start over
           </button>
         </p>
@@ -809,9 +866,9 @@ function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void 
                 {state === 'now' && (
                   <div className="ticket">
                     <p>{step.why}</p>
-                    <Preview step={step} ctx={ctx} attempt={version} />
+                    {!playing && <Preview step={step} ctx={ctx} attempt={version} />}
                     <p className="actions">
-                      <button className="btn primary" onClick={() => void go(step)} disabled={!!busy}>
+                      <button className="btn primary" onClick={() => void go(step, ctx)} disabled={locked}>
                         {busy ? `${busy}…` : step.action}
                       </button>
                       <span className="muted">Signed by: {step.signer}</span>
@@ -849,8 +906,8 @@ function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void 
           )}
         </ol>
         <div className="side">
-          <Ledger spec={spec} who={who} share={s} ids={run.ids} version={version} />
-          {spec === RUNS.sealed && <Readers ids={run.ids} share={s} />}
+          <Ledger spec={spec} who={who} share={ctx.share} ids={run.ids} version={version} />
+          {spec === RUNS.sealed && <Readers ids={run.ids} share={ctx.share} />}
         </div>
       </div>
     </>
