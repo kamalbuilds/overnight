@@ -40,7 +40,7 @@ const STREET = 764;
 const BLOCKS = [[790, 396, 4, 3], [986, 444, 3, 2], [1138, 348, 5, 4]];
 
 /** One façade with two shopfronts: the fund's counter with its shutter down, and the desk with its light on. */
-function Facade({ t, cash }: { t: number; cash: string }) {
+function Facade({ t, cash, units }: { t: number; cash: string; units: string }) {
   const { ref, small, viewBox } = useBox();
   const hour = (FIRST_HOUR + t) % 24;
   const [high, middle, low] = skyAt(hour);
@@ -121,7 +121,7 @@ function Facade({ t, cash }: { t: number; cash: string }) {
         {cash} USDC
       </text>
       <text x={desk + shop / 2} y={small ? 722 : 738} className={small ? 'notice small' : 'notice'} fill="#0b1738">
-        in your wallet
+        for {units} shares
       </text>
 
       {!small && (
@@ -144,7 +144,7 @@ const clock = (t: number) => {
 };
 
 /** The weekend, in the visitor's hand. `children` stands in the sky, `cost` is the price of the cash after so many hours. */
-export function Weekend({ children, cash, cost }: { children: React.ReactNode; cash: string; cost: (hours: number) => string }) {
+export function Weekend({ children, cash, units, cost }: { children: React.ReactNode; cash: string; units: string; cost: (hours: number) => string }) {
   const [t, setT] = useState(REST);
   const touched = useRef(false);
   useEffect(() => {
@@ -165,7 +165,7 @@ export function Weekend({ children, cash, cost }: { children: React.ReactNode; c
   return (
     <section className="weekend" aria-label="A weekend, with the fund and with the desk">
       <div className="weekend-sky">
-        <Facade t={t} cash={cash} />
+        <Facade t={t} cash={cash} units={units} />
         <div className="weekend-copy wrap">{children}</div>
       </div>
       <div className="weekend-time">
@@ -176,7 +176,7 @@ export function Weekend({ children, cash, cost }: { children: React.ReactNode; c
               <span>The fund</span> {wait > 0 ? `${wait} hours to wait` : 'executing now'}
             </p>
             <p>
-              <span>The desk</span> paid Friday, {cost(t)} USDC so far
+              <span>The desk paid you {cash} USDC on Friday</span> Interest so far: {cost(t)} USDC
             </p>
           </div>
           <input

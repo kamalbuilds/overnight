@@ -473,7 +473,7 @@ const SPIKO_STEPS: Step[] = [
     },
   },
   {
-    title: 'Watch the faucet refuse',
+    title: 'Check two claims the token must refuse',
     why: 'Two claims that must fail: one for the desk contract, so it can never hold shares, and a second one for your account.',
     signer: 'no signature',
     action: 'Try both claims',
@@ -485,7 +485,7 @@ const SPIKO_STEPS: Step[] = [
       const again = await desk.claimRefusal(c.who.seller.address);
       if (asDesk !== 302 || again !== 301)
         throw new UserError(`The faucet did not refuse as expected (desk: ${asDesk}, second claim: ${again}).`);
-      return [asDesk, again].map((n) => `Refused with error #${n}: ${explain(new Error(`Error(Contract, #${n})`))}`).join(' ');
+      return `Both refused, as they must be. ${[asDesk, again].map((n) => explain(new Error(`Error(Contract, #${n})`))).join(' ')}`;
     },
   },
 ];
@@ -527,7 +527,7 @@ const RUNS: Record<Kind, RunSpec> = {
     contracts: theDesk,
   },
   roll: {
-    label: 'Buy back part, roll the rest',
+    label: 'Repay part, move the rest',
     blurb: 'Pay off part of the loan and move the rest to a second lender, in one transaction.',
     store: 'overnight.roll.v1',
     roles: ROLL_ROLES,
@@ -648,6 +648,39 @@ function Ledger({ spec, who, share, ids, version }: { spec: RunSpec; who: Record
         </button>
       </p>
     </aside>
+  );
+}
+
+/** What the finished repo did to the seller, read from the contract. */
+function Receipt({ id, share }: { id: bigint; share: desk.Share }) {
+  const { data, error } = useLoad(() => desk.getRepo(id), [id]);
+  if (error) return <Failure error={error} />;
+  if (!data) return <p className="panel muted">Reading the finished repo.</p>;
+  return (
+    <section className="ticket outcome-ticket" aria-labelledby="outcome-h">
+      <h2 id="outcome-h">You got the cash, then the same shares</h2>
+      <dl>
+        <div>
+          <dt>You sold</dt>
+          <dd>
+            {fmt(data.units, share.decimals)} {share.code}
+          </dd>
+        </div>
+        <div>
+          <dt>You got at once</dt>
+          <dd>{fmt(data.cash)} USDC</dd>
+        </div>
+        <div>
+          <dt>You paid to get them back</dt>
+          <dd>{fmt(data.owed)} USDC</dd>
+        </div>
+        <div className="total">
+          <dt>The cash cost you</dt>
+          <dd>{fmt(data.owed - data.cash)} USDC</dd>
+        </div>
+      </dl>
+      <p>Repo #{String(id)}, read from the contract. All {fmt(data.units, share.decimals)} shares are back in your account.</p>
+    </section>
   );
 }
 
@@ -847,6 +880,7 @@ function Runner({ spec }: { spec: RunSpec }) {
           </p>
         </div>
       )}
+      {at === STEPS.length && (spec === RUNS.spiko || spec === RUNS.treasury) && <Receipt id={BigInt(run.ids.repo)} share={ctx.share} />}
       {at > 0 && (
         <p>
           <button className="link" onClick={startOver} disabled={locked}>
@@ -882,7 +916,7 @@ function Runner({ spec }: { spec: RunSpec }) {
                       <button className="btn primary" onClick={() => void go(step, ctx)} disabled={locked}>
                         {busy ? `${busy}…` : step.action}
                       </button>
-                      <span className="muted">Signed by: {step.signer}</span>
+                      <span className="muted">{step.signer === 'no signature' ? 'No signature needed' : `Signed by: ${step.signer}`}</span>
                     </p>
                     <p role="status">
                       {hashes.map((h) => (

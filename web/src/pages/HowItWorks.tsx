@@ -17,7 +17,7 @@ const STEPS = [
   },
   {
     name: 'You buy back',
-    says: 'You pay the price plus interest for the days you used, one day at least. The same number of shares returns.',
+    says: 'You pay the price plus interest for the time you used, with one day as the minimum on a longer term. The same number of shares returns.',
     seller: 'Holds the shares',
     desk: 'Nothing of this repo',
     lender: 'Price, interest and bond',

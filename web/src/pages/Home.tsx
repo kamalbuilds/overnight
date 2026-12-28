@@ -21,7 +21,7 @@ async function readWeekend() {
 export const RUNS = [
   { to: '/try/spiko', name: 'A fund token, start to finish', says: 'Sell, ask for the shares, get them delivered.' },
   { to: '/try/classic', name: 'A lender who fails', says: 'The seller keeps the cash and takes the bond.' },
-  { to: '/try/roll', name: 'Buy back part, roll the rest', says: 'A second lender takes over in one transaction.' },
+  { to: '/try/roll', name: 'Repay part, move the rest', says: 'A second lender takes over in one transaction.' },
   { to: '/try/sealed', name: 'Sealed cash', says: 'The price moves as an encrypted amount.' },
   { to: '/try/treasury', name: 'A treasury with a limited key', says: 'The key posts offers inside its owner’s limits.' },
 ].filter((r) => r.to !== '/try/sealed' || SEALED);
@@ -34,14 +34,14 @@ export function Home() {
   const lot = 100n * scale(decimals);
   const units = state === 'live' && offer.units_left < lot ? offer.units_left : lot;
   const cash = cashFor(units, offer.price);
-  // the contract bills at least one day
+  // on a term of a day or more the contract bills at least one day
   const cost = (hours: number) => {
     const secs = BigInt(Math.round(hours * 3600));
     return fmt(interest(cash, offer.rate_bps, secs > DAY ? secs : DAY));
   };
   return (
     <>
-      <Weekend cash={fmt(cash)} cost={cost}>
+      <Weekend cash={fmt(cash)} units={(units / scale(decimals)).toLocaleString('en-US')} cost={cost}>
         <h1>
           Sell fund shares Friday. <br />
           Get them back Monday.
@@ -49,7 +49,7 @@ export function Home() {
         <p>Get digital dollars (USDC) in the same transaction. The price to buy the same shares back is fixed before you sell.</p>
         <p className="actions">
           <Link className="btn lamp" to="/try/spiko">
-            Run a whole repo
+            Try a sale and buy back
           </Link>
           <Link className="btn clear" to="/desk">
             Open the desk
@@ -86,8 +86,7 @@ export function Home() {
             </div>
           </dl>
           <p>
-            {pct(offer.rate_bps)} a year, at the price of offer #{String(offer.id)}
-            {state === 'live' ? ', open on the desk now' : state === 'closed' ? ', which has closed' : ''}. {code} is a test token.
+            {pct(offer.rate_bps)} a year, at the price of {state === 'live' ? 'a test offer that is open now' : 'our last test offer'}. {code} is a test token.
           </p>
           <Failure error={error} />
         </div>
@@ -115,7 +114,7 @@ export function Home() {
           </div>
           <p>
             A permissioned fund share can only sit in a wallet its issuer has approved, so a pool needs that approval before it can
-            take one. A repo passes title from one approved holder to another.
+            take one. Here they move straight from your wallet to the lender’s, and both are approved.
           </p>
           <Link className="more" to="/how-it-works">
             Follow the shares and the cash

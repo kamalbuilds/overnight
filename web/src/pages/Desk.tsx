@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { DEPLOYMENT, LOAD_ERROR, USDC } from '../config.ts';
 import { addr, balance, friendbot, trust, u64, view, type Progress, type Signer } from '../lib/chain.ts';
 import * as desk from '../lib/desk.ts';
-import { bondFor, cashFor, contractPrice, duration, fmt, parseAmount, pct, perShare } from '../lib/format.ts';
+import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, scale } from '../lib/format.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
 import { Link } from '../router.tsx';
 import { Account, Failure, Moves, TxLink, toError, useLoad, type Move } from '../ui.tsx';
@@ -238,6 +238,10 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   const code = s?.code ?? 'shares';
   const asset = (sac: string) => book.data!.assets.get(sac)!;
   const qty = (v: bigint, sac: string) => `${fmt(v, asset(sac).decimals)} ${asset(sac).code}`;
+  const offer = book.data?.offers.filter((x) => x.lender === DEPLOYMENT!.maker && x.term_secs === 259_200n && Number(x.expires_at) > now).at(-1);
+  const lot = offer && 100n * scale(asset(offer.asset).decimals);
+  const lent = offer && lot ? cashFor(lot, offer.price) : 0n;
+  const sample = offer && { offer, cash: lent, bond: bondFor(lent, offer.bond_bps), earns: interest(lent, offer.rate_bps, offer.term_secs) };
   const you = (a: string) => (a === me?.address ? <span className="chip">you</span> : <Account id={a} />);
 
   async function guard(label: string, fn: () => Promise<void>) {
@@ -622,12 +626,34 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
       </section>
 
       <div hidden={tab !== 'lend'}>
+        {sample && (
+          <section className="ticket sample" aria-labelledby="sample-h">
+            <h2 id="sample-h">A test offer that is open now, for 100 shares</h2>
+            <dl>
+              <div>
+                <dt>You pay for the shares</dt>
+                <dd>{fmt(sample.cash)} USDC</dd>
+              </div>
+              <div>
+                <dt>You lock as a bond, and get back</dt>
+                <dd>{fmt(sample.bond)} USDC</dd>
+              </div>
+              <div className="total">
+                <dt>You earn in three days</dt>
+                <dd>{fmt(sample.earns)} USDC</dd>
+              </div>
+            </dl>
+            <p>
+              {pct(sample.offer.rate_bps)} a year on {fmt(perShare(sample.offer.price, asset(sample.offer.asset).decimals))} USDC a share, from offer #{String(sample.offer.id)}.
+            </p>
+          </section>
+        )}
         <section className="panel" aria-labelledby="terms-h">
           <h2 id="terms-h">What you take on</h2>
           <dl className="rules">
             <div>
               <dt>You earn the rate</dt>
-              <dd>The seller pays your price plus interest for the time used, one day at least, and gets the shares back.</dd>
+              <dd>The seller pays your price plus interest for the time used, with one day as the minimum on a longer term, and gets the shares back.</dd>
             </div>
             <div>
               <dt>You hold the shares meanwhile</dt>

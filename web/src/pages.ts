@@ -10,7 +10,7 @@ export const PAGES = [
   { path: '/desk/repos', title: 'Repos · Overnight desk', description: 'Open and finished repos: buy back, roll, deliver or claim a bond.' },
   { path: '/try', title: 'Try it · Overnight', description: 'Five guided runs on Stellar testnet. No wallet needed.' },
   { path: '/try/spiko', title: 'A fund token, start to finish · Overnight', description: 'A whole repo on a permissioned fund token, played by two throwaway testnet accounts.' },
-  { path: '/try/roll', title: 'Buy back part, roll the rest · Overnight', description: 'Keep part of the loan open with a new lender, in one transaction.' },
+  { path: '/try/roll', title: 'Repay part, move the rest · Overnight', description: 'Keep part of the loan open with a new lender, in one transaction.' },
   { path: '/try/sealed', title: 'Sealed cash · Overnight', description: 'The price, the buy back price and the bond move as encrypted amounts.' },
   { path: '/try/treasury', title: 'A treasury with a limited key · Overnight', description: 'A key that can post offers inside its owner limits and nothing else.' },
   { path: '/try/classic', title: 'A lender who fails · Overnight', description: 'A Stellar classic asset with issuer approval, rolled to a second lender who never gives it back.' },

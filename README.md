@@ -133,7 +133,7 @@ On Monday you may have cash for part of the shares and need the rest of the mone
 
 The new offer can have another rate, term and price, and can come from the same lender. The old lender is always paid for the whole repo, so there is no pro rata split to round. Shares returned plus shares rolled equal shares sold. A property test plays random repos twice, once with this call and once by buying everything back and selling the rest, and requires every balance to match.
 
-On Spiko's token the old lender signs the same call, because only a holder can move its shares. It runs on its own desk contract, next to the first one. The first desk has no upgrade path, and its code and its trades stay exactly as they were. Pick **Buy back part, roll the rest** on the [Try it page](https://overnight-repo.vercel.app/try/roll).
+On Spiko's token the old lender signs the same call, because only a holder can move its shares. It runs on its own desk contract, next to the first one. The first desk has no upgrade path, and its code and its trades stay exactly as they were. Pick **Repay part, move the rest** on the [Try it page](https://overnight-repo.vercel.app/try/roll).
 
 ## Sealed repo: keep the price off the public record
 
