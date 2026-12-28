@@ -1,4 +1,4 @@
-import '@fontsource-variable/schibsted-grotesk';
+import '@fontsource-variable/inter-tight';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import './styles.css';
 import { createRoot } from 'react-dom/client';
