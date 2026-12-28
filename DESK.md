@@ -81,6 +81,15 @@ Invariants, property tested in `contracts/sealed_repo/src/test/property.rs` with
 - S3 no value appears or disappears across the seller, the lender and the repo.
 - S4 a seller gets the bond only after the lender missed the deadline.
 
+## Treasury account (added 2026-12-28)
+
+A lender that is an organization should not need its full key to post an offer. `contracts/treasury` is an account contract. The desk does not know about it and did not change.
+
+- The owner key signs anything. A limited key signs offers and deliveries only: one desk, one asset, a total of cash, a price ceiling, a rate floor, a bond ceiling, a term ceiling, a last day.
+- Signing is CAP-71 delegation: one auth entry for the treasury, with the owner or the key attached as its signer.
+- The issuer allowlists the treasury account, because it is the holder. It still never allowlists the desk. The limited key can hold no share.
+- Why bounds on the terms, and not only a cash total: without them a stolen key could buy shares from its thief at any price.
+
 ## Contract `test_fund` (testnet only)
 
 Admin of a share SAC whose classic issuer has AUTH_REQUIRED, REVOCABLE and CLAWBACK set. `onboard(who)` approves and mints a capped amount once per address. `freeze(who)` / `unfreeze(who)` only by `who` itself, so a visitor can test a freeze on their own account and nobody else's. It must never approve the desk contract.

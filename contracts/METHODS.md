@@ -268,3 +268,48 @@ Codes from 3500 come from the cash token. 3506 means that the proof does not mat
 - `sealed_cash` is OpenZeppelin's `ConfidentialToken` over Circle's USDC with one rule added (above). It has no admin, no freeze and no clawback of its own.
 - `proof_keys` holds OpenZeppelin's five verification keys, set once in the constructor. Nobody can replace one.
 - `auditor_keys`: `add_key(point) -> u32` is open to anyone, `get_key(id)`. A key cannot be replaced.
+
+## treasury (an account contract for a lender)
+
+A lender that is an organization, with one owner key and any number of limited keys. The desk calls `require_auth` on it like on any lender. The contract holds no signature logic: the transaction attaches one signer to its auth entry, and `__check_auth` delegates to that signer ([CAP-71](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071.md), protocol 27). No admin, no upgrade, no fee.
+
+```rust
+fn __constructor(owner: Address, desk: Address, cash: Address);
+fn allow(key: Address, limits: Limits);                // owner signs; replaces earlier limits
+fn revoke(key: Address);                               // owner signs
+fn limits(key: Address) -> Option<Limits>;
+fn owner() -> Address;  fn desk() -> Address;  fn cash() -> Address;
+
+struct Limits { asset: Address, cash: i128, max_price: i128, min_rate_bps: u32, max_bond_bps: u32,
+                max_term_secs: u64, min_delivery_secs: u64, until: u64 }
+```
+
+| Signer | May sign for the treasury |
+|---|---|
+| Owner | Anything |
+| Limited key | `post_signed_offer` on the one desk, for the one asset, inside its limits |
+| Limited key | `deliver` on the one desk, for the one asset. Also after `until`: a missed delivery costs the bond |
+| Anyone else | Nothing |
+
+- `cash` is what the key may still lock, bonds included. It counts down with every offer. A finished or cancelled offer does not raise it.
+- `max_price` is in the unit of the desk: cash per 10,000,000 raw share units.
+- `max_term_secs` covers term and grace together. No offer ends after `until`.
+- The transfer that the desk makes inside each call is part of what the key signs. The same transfer outside the desk call is refused.
+- Give an owner key that you control. The owner cannot be replaced.
+- Allow only a token that you trust. `deliver` on a hostile token is not safe for any lender.
+
+**What a stolen key can cost.** Its thief can post offers inside the limits and sell into them. The treasury then holds shares bought at up to `max_price`, and loses the bond of any repo that nobody delivers in time. Set `max_price` below the value of the share, keep `max_bond_bps` small, and set `min_delivery_secs` to a day or more, so that the owner has time to deliver. After a theft: `revoke` the key, then `cancel_offer` on each open offer.
+
+| code | name | code | name |
+|---|---|---|---|
+| 501 | OneSigner | 505 | OutsideLimits |
+| 502 | UnknownKey | 506 | OverLimit |
+| 503 | KeyExpired | 507 | BadLimits |
+| 504 | NotAllowed | | |
+
+The network reports a refusal by an account contract as `Error(Auth, InvalidAction)`. The code is in the diagnostic events.
+
+| event | topics | data |
+|---|---|---|
+| key_allowed | key | limits |
+| key_revoked | key | |

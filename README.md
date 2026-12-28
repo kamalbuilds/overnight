@@ -18,13 +18,14 @@ Shares go straight from one approved holder's wallet to another. The contract ho
 bench/judge.sh
 ```
 
-One command, from a clone, with Node 22 and nothing else. It creates new testnet accounts, plays three repos and prints every contract ID and transaction hash:
+One command, from a clone, with Node 22 and nothing else. It creates new testnet accounts, plays four repos and prints every contract ID and transaction hash:
 
 1. A finished one, on Spiko's token: sale, return request, delivery, payment. The shares come back.
 2. A failed one, on our test share: the issuer freezes the lender, so the seller keeps the cash and takes the bond.
 3. A sealed one, on Spiko's token: the price, buy back price and bond are not published in readable form, and an auditor key reads them.
+4. One where the lender is a treasury account. Its limited key posts the offer and delivers, and is refused everything else.
 
-It takes about four minutes. `bench/judge.sh quick` skips the sealed repo. Or press the same buttons in the [live app](https://kamalbuilds.github.io/overnight/#/try), without a wallet.
+It takes about five minutes. `bench/judge.sh quick` plays the first two in one. Or press the same buttons in the [live app](https://kamalbuilds.github.io/overnight/#/try), without a wallet.
 
 ## Verify on testnet
 
@@ -36,6 +37,7 @@ It takes about four minutes. `bench/judge.sh quick` skips the sealed repo. Or pr
 | One sealed repo, finished | [CARK26SO5IR6IRKFUAGGFYVI5RGJUGIX6IX5MXRT5JERQ2EU3IF4QWGM](https://stellar.expert/explorer/testnet/contract/CARK26SO5IR6IRKFUAGGFYVI5RGJUGIX6IX5MXRT5JERQ2EU3IF4QWGM) |
 | Sealed cash (OpenZeppelin's confidential token over testnet USDC) | [CDH3QBTKMBR6YEIMTD55BLAZ6E3HHWFLTD72BBK7CDVU7P4YO2EAGJQN](https://stellar.expert/explorer/testnet/contract/CDH3QBTKMBR6YEIMTD55BLAZ6E3HHWFLTD72BBK7CDVU7P4YO2EAGJQN) |
 | Proof keys, auditor keys | [CD5RKOELTJQH5V6RDQ2OAZ5OPJTWMVEAX4L3UH2732TQXPI7RKNOII3C](https://stellar.expert/explorer/testnet/contract/CD5RKOELTJQH5V6RDQ2OAZ5OPJTWMVEAX4L3UH2732TQXPI7RKNOII3C), [CAHALHBPYJJDCOHC5D2DUJDPCBT75SQHAW5VBZY56WCR36AVQHDWQOAK](https://stellar.expert/explorer/testnet/contract/CAHALHBPYJJDCOHC5D2DUJDPCBT75SQHAW5VBZY56WCR36AVQHDWQOAK) |
+| Treasury account with a limited key, after its run | [CCETQIGAOAMSNYDKDXZ47NVZWTKDTQPXLJTDRJOXW4GUAUPFUPBPABQ5](https://stellar.expert/explorer/testnet/contract/CCETQIGAOAMSNYDKDXZ47NVZWTKDTQPXLJTDRJOXW4GUAUPFUPBPABQ5) |
 | Test fund and its share, for the classic asset run | [CAZVIYO3IQCLYSA2EUS44FRU6NC3XQ544OJH26EL3AY44XW2FFPZPMCN](https://stellar.expert/explorer/testnet/contract/CAZVIYO3IQCLYSA2EUS44FRU6NC3XQ544OJH26EL3AY44XW2FFPZPMCN), [CCSIILTHTCPDXVSSPNXJWZ2MLUVRMSJYUWBJWZ3ZIVGIZRTDLPQHVSN2](https://stellar.expert/explorer/testnet/contract/CCSIILTHTCPDXVSSPNXJWZ2MLUVRMSJYUWBJWZ3ZIVGIZRTDLPQHVSN2) |
 
 | Open these five | Transaction |
@@ -120,6 +122,20 @@ The contract enforces amounts it cannot read. Both parties agree the buy back at
 
 What this gives, exactly: the amounts are not published in readable form, and both parties and the auditor can read them. Accounts, dates, share counts, and USDC moved into or out of a sealed balance are public. [OpenZeppelin states](https://github.com/OpenZeppelin/stellar-contracts/blob/bb10b0a51dd331e6cacb6adf7bf87b706e413a12/packages/confidential/README.md) that its proofs carry no full zero-knowledge guarantee, so do not rely on a sealed repo for secrecy against analysis.
 
+## Treasury account: a key that can only post offers
+
+A treasury should not hand its full key to whoever posts offers all day. In Overnight the lender can be an account contract with one owner key and limited keys. The owner signs the limits once, for example: seven days, 15 USDC in total, only this share, at most 1.00 USDC a share, at least 4% a year.
+
+| The limited key | Result on testnet |
+|---|---|
+| Posts an offer inside its limits | [41919eae](https://stellar.expert/explorer/testnet/tx/41919eae5df90d206a921df2d299e754e23e06d6c5299499778df3a13ef9f6e1) |
+| Delivers the shares after the seller paid | [08dbcbdd](https://stellar.expert/explorer/testnet/tx/08dbcbdd0b8df2f2df02125be8c29f382dc27a98e8f6c6441c9111750f066a0a) |
+| Offers 1% above the price limit | refused, `OutsideLimits` |
+| Locks more cash than its total | refused, `OverLimit` |
+| Sends cash or shares anywhere else | refused, `NotAllowed` |
+
+It uses delegated signing for account contracts ([CAP-71](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071.md)). The desk contract did not change. The issuer allowlists the treasury account, as it would any holder, and never the desk or the key. [contracts/METHODS.md](contracts/METHODS.md#treasury-an-account-contract-for-a-lender) says what a stolen key can cost and how to set the limits.
+
 ## Work on it
 
 The contracts need Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, `curl`, `git` and GNU `timeout`.
@@ -132,7 +148,7 @@ The contracts need Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, 
 | Deploy your own desk and play every scenario | `bench/build-spiko.sh && bench/demo.sh` |
 | Close the two repos of that run that wait for a deadline, about two hours later | `bench/demo.sh finish` |
 
-`bench/demo.sh` rewrites `deployments/testnet.json` with your own transactions. Our record there also holds a roll from one lender to another ([093a50e5](https://stellar.expert/explorer/testnet/tx/093a50e5958a9f05b2ebf1013e6b2e10f930d12edce8944265978e694c1cb1e7)), a seller who never buys back ([b02f6c9f](https://stellar.expert/explorer/testnet/tx/b02f6c9f796524a40360d212da3881b0e6f90b5fbd24f69c827b5f591f86a6f7)), a frozen lender ([e290c42f](https://stellar.expert/explorer/testnet/tx/e290c42ffc60f7d8f7109b72962c8a936a1a8a446facdee3a8e875e1cd03a4fd)) and a tampered buy back that fails ([0b1c7fbf](https://stellar.expert/explorer/testnet/tx/0b1c7fbf6c52cf6d27b5f4509b081847b272f8aca6dbad07abb26503956c2bd5)). The sealed deployment and its transactions are in `deployments/sealed.json`.
+`bench/demo.sh` rewrites `deployments/testnet.json` with your own transactions. Our record there also holds a roll from one lender to another ([093a50e5](https://stellar.expert/explorer/testnet/tx/093a50e5958a9f05b2ebf1013e6b2e10f930d12edce8944265978e694c1cb1e7)), a seller who never buys back ([b02f6c9f](https://stellar.expert/explorer/testnet/tx/b02f6c9f796524a40360d212da3881b0e6f90b5fbd24f69c827b5f591f86a6f7)), a frozen lender ([e290c42f](https://stellar.expert/explorer/testnet/tx/e290c42ffc60f7d8f7109b72962c8a936a1a8a446facdee3a8e875e1cd03a4fd)) and a tampered buy back that fails ([0b1c7fbf](https://stellar.expert/explorer/testnet/tx/0b1c7fbf6c52cf6d27b5f4509b081847b272f8aca6dbad07abb26503956c2bd5)). The sealed repo and the treasury account have their own records in `deployments/`.
 
 ## Where to look in the code
 
@@ -141,6 +157,7 @@ The contracts need Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, 
 | `contracts/desk` | The repo desk |
 | `contracts/sealed_repo` | One repo with sealed cash, one contract each |
 | `contracts/sealed_cash`, `contracts/proof_keys`, `contracts/auditor_keys` | OpenZeppelin's confidential token over USDC, its verification keys, and the auditor list |
+| `contracts/treasury` | An account contract for a lender, with limited keys |
 | `web/src/lib/sealed` | Keys, proofs, and the checks each party makes before it signs |
 | `contracts/test_fund` | Plays the fund issuer on testnet: approves visitors and mints test shares |
 | `contracts/spiko_faucet` | Lets a testnet visitor onto the allowlist of our Spiko deployment |

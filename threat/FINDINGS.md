@@ -203,6 +203,19 @@ Each client check has a test that cheats in that one way (`web/test/agree.test.t
 
 The proofs are OpenZeppelin's. We did not review its circuits or its verifier. Its documentation states that the proofs carry no full zero-knowledge guarantee.
 
+## Part 4: Treasury account
+
+Scope: `contracts/treasury`, reviewed on 2026-12-28 before the recorded deployment. No path was found for a limited key to move cash or shares outside its limits: not with another auth tree, several entries, nested signers, or a key that is a contract. The host gives `__check_auth` the desk call first and its transfers after it, read in soroban-env-host 30.0.1 and also run.
+
+| id | severity | what could happen | state today |
+|---|---|---|---|
+| K-01 a key past its date cannot deliver | Medium | the seller takes the bond of a repo the key had opened | fixed: the date limits posting, not delivery |
+| K-02 offers outlive the key | Low | an offer stays open up to 7 days after the key's date | fixed: no offer ends after `until`, and grace counts toward the term limit |
+| K-03 the lender in the call is not checked | Low | a key posts for another account that trusts this one | fixed: the lender must be this account |
+| K-04 a stolen key trades inside its limits | by design | bonds, and shares bought at the highest price allowed | `contracts/METHODS.md` says how to set limits and what to do after a theft |
+
+Each guard is in `bench/mutate.sh`.
+
 ## Not checked
 - This crate runs Signed mode only against a contract token written for the audit. Spiko's own Wasm is covered elsewhere: `contracts/desk/src/test/signed.rs` runs against it, and on testnet the seller to seller transfer (`09628a8f5dabf8c7ce6eff9c2c1e90d39c76c3e16a18f5687e68415fdba8c28c`) and a paid claim (`f4b114f316b018198938742448e4a93e0445751b4995d07b52fd6f8291883449`) both succeeded.
 - The web app and the scripts were not audited.
