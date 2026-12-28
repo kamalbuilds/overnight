@@ -7,6 +7,7 @@ import {
   Operation,
   TransactionBuilder,
   authorizeEntry,
+  buildWithDelegatesEntry,
   inspectAuthEntry,
   nativeToScVal,
   rpc,
@@ -37,7 +38,7 @@ export function keypairSigner(secret: string, name: string): Signer {
       tx.sign(kp);
       return tx.toXDR();
     },
-    signAuth: (entry, validUntil) => authorizeEntry(entry, kp, validUntil, PASSPHRASE),
+    signAuth: (entry, validUntil) => authorizeEntry(entry, kp, validUntil, PASSPHRASE, kp.publicKey()),
   };
 }
 
@@ -74,6 +75,16 @@ export type Progress = (stage: 'preparing' | 'signing' | 'pending', hash?: strin
 
 const FEE = '1000000';
 
+/** When an account contract refuses to sign, the error says only "invalid action". Its code is in the events. */
+function reason(sim: rpc.Api.SimulateTransactionErrorResponse): string {
+  if (!sim.error.includes('Error(Auth')) return sim.error;
+  for (const { event } of sim.events) {
+    const [kind, error] = event.body.v0.topics.map((t) => scValToNative(t));
+    if (kind === 'error' && error?.type === 'contract') return `Error(Contract, #${error.code})`;
+  }
+  return sim.error;
+}
+
 /** Builds, signs, submits and waits for a final state. Resolves only on SUCCESS. */
 export async function pushSigned(
   signer: Signer,
@@ -91,7 +102,7 @@ export async function pushSigned(
       .build();
     if (soroban) {
       const sim = await ask(() => server.simulateTransaction(tx), 30_000);
-      if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+      if (rpc.Api.isSimulationError(sim)) throw new Error(reason(sim));
       if (rpc.Api.isSimulationRestore(sim))
         throw new UserError('A contract entry has been archived and needs a restore before this call.');
       tx = rpc.assembleTransaction(tx, sim).build();
@@ -178,6 +189,40 @@ function authCall(c: Call): xdr.SorobanAuthorizedInvocation {
     ),
     subInvocations: (c.calls ?? []).map(authCall),
   });
+}
+
+/**
+ * A call for an account contract that asks `signer` whether to allow it (CAP-71). The signer submits
+ * the call and signs one entry for it: this call, the transfers named in `calls`, and nothing else.
+ */
+export async function invokeFor(
+  account: string,
+  signer: Signer,
+  contract: string,
+  fn: string,
+  args: xdr.ScVal[],
+  calls: Call[] = [],
+  progress?: Progress,
+) {
+  if (!signer.signAuth) throw new UserError('This wallet cannot sign for an account contract.');
+  const validUntil = (await ask(() => server.getLatestLedger())).sequence + 120;
+  const [nonce] = crypto.getRandomValues(new BigInt64Array(1));
+  const entry = buildWithDelegatesEntry({
+    entry: new xdr.SorobanAuthorizationEntry({
+      rootInvocation: authCall({ contract, fn, args, calls }),
+      credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(
+        new xdr.SorobanAddressCredentials({
+          address: new Address(account).toScAddress(),
+          nonce,
+          signatureExpirationLedger: validUntil,
+          signature: xdr.ScVal.scvVoid(),
+        }),
+      ),
+    }),
+    validUntilLedgerSeq: validUntil,
+    delegates: [{ address: signer.address }],
+  });
+  return invoke(signer, contract, fn, args, progress, [await signer.signAuth(entry, validUntil)]);
 }
 
 type Signs = { signer: Signer; calls: Call[] };

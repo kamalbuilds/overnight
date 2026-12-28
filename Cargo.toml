@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/desk", "contracts/test_fund", "contracts/spiko_faucet", "contracts/sealed_repo", "contracts/sealed_cash", "contracts/proof_keys", "contracts/auditor_keys"]
+members = ["contracts/desk", "contracts/test_fund", "contracts/spiko_faucet", "contracts/sealed_repo", "contracts/sealed_cash", "contracts/proof_keys", "contracts/auditor_keys", "contracts/treasury"]
 
 [workspace.dependencies]
 soroban-sdk = "=30.0.0"

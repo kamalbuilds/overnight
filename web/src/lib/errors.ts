@@ -1,5 +1,5 @@
-// desk codes start at 101, test_fund at 201, spiko_faucet at 301, sealed_repo at 401 and the sealed
-// cash token at 3500, so lower codes come from a share token
+// desk codes start at 101, test_fund at 201, spiko_faucet at 301, sealed_repo at 401, treasury
+// at 501 and the sealed cash token at 3500, so lower codes come from a share token
 const CONTRACT: Record<number, string> = {
   101: 'No offer with that id.',
   102: 'No repo with that id.',
@@ -56,6 +56,13 @@ const CONTRACT: Record<number, string> = {
   413: 'Keep at least one smallest share unit in your wallet when selling.',
   414: 'The sealed payment could not be read. Nothing moved.',
   415: 'The payment is not the amount agreed at opening. Nothing moved.',
+  501: 'The treasury account takes one signer at a time.',
+  502: 'The treasury account does not know this key.',
+  503: 'This key has passed its last day.',
+  504: 'This key may only post offers and deliver shares that a seller has paid for.',
+  505: 'This offer is outside the limits that the owner set for this key.',
+  506: 'This offer needs more cash than the owner lets this key lock.',
+  507: 'These limits cannot be set.',
   3500: 'This account is already registered on the sealed cash token.',
   3501: 'An account in this payment is not registered on the sealed cash token.',
   3506: 'The proof does not match the current balance of the paying account. Nothing moved.',

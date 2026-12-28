@@ -122,14 +122,14 @@ export type OfferTerms = {
   life_secs: number;
 };
 
+export const signedOfferArgs = (lender: string, t: OfferTerms, deliverySecs: number) => [
+  addr(lender),
+  addr(t.asset),
+  u64(deliverySecs),
+  termsStruct(t),
+];
 export const postSignedOffer = (s: Signer, t: OfferTerms, deliverySecs: number, progress?: Progress) =>
-  invoke(
-    s,
-    ids().desk,
-    'post_signed_offer',
-    [addr(s.address), addr(t.asset), u64(deliverySecs), termsStruct(t)],
-    progress,
-  );
+  invoke(s, ids().desk, 'post_signed_offer', signedOfferArgs(s.address, t, deliverySecs), progress);
 
 function termsStruct(t: OfferTerms) {
   const fields = {

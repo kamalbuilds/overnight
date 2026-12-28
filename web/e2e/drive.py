@@ -2,7 +2,7 @@
 
 Run:  BU_NAME=<name> BU_CDP_WS=<ws url> browser-harness -c "$(cat e2e/drive.py)"
 Env:  E2E_URL (default http://localhost:4173), E2E_WIDTH (default 1200),
-      E2E_MODE=pages|try (default pages), E2E_RUN=spiko|sealed|classic (try mode, default spiko)
+      E2E_MODE=pages|try (default pages), E2E_RUN=spiko|sealed|treasury|classic (try mode, default spiko)
 """
 import os, json, time, base64
 
@@ -91,6 +91,7 @@ else:
     label, store = {
         "spiko": ("Spiko fund token", "overnight.spiko.v1"),
         "sealed": ("Spiko fund token, sealed cash", "overnight.sealed.v1"),
+        "treasury": ("Treasury with a limited key", "overnight.treasury.v1"),
         "classic": ("Classic asset with freeze", "overnight.try.v1"),
     }[run]
     if run != "spiko":

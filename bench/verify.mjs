@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Read-only check of deployments/testnet.json and deployments/sealed.json against
-// the network. No keys, no dependencies (Node 22). Exit 1 on any mismatch.
+// Read-only check of the deployment records (testnet, sealed, treasury) against the
+// network. No keys, no dependencies (Node 22). Exit 1 on any mismatch.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -13,6 +13,7 @@ const root = new URL("..", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root));
 const record = JSON.parse(read("deployments/testnet.json"));
 const sealed = JSON.parse(read("deployments/sealed.json"));
+const treasury = JSON.parse(read("deployments/treasury.json"));
 
 let failed = 0;
 function check(ok, label, detail = "") {
@@ -98,7 +99,7 @@ const field = (val, name) => val.map.find((e) => e.key.symbol === name)?.val;
 
 async function main() {
   console.log("transactions (Horizon testnet)");
-  for (const [name, { steps }] of [["desk", record], ["sealed repo", sealed]]) {
+  for (const [name, { steps }] of [["desk", record], ["sealed repo", sealed], ["treasury", treasury]]) {
     const hashed = steps.filter((s) => s.hash);
     check(hashed.length > 0, `the ${name} record has transactions`, `${hashed.length}`);
     for (const s of hashed) {
@@ -126,6 +127,7 @@ async function main() {
     ["sealed_cash", sealed.sealed_cash, built("sealed_cash")],
     ["proof_keys", sealed.proof_keys, built("proof_keys")],
     ["auditor_keys", sealed.auditor_keys, built("auditor_keys")],
+    ["treasury", treasury.treasury, built("treasury")],
     ["sealed_repo", { id: sealed.repo, ...sealed.sealed_repo }, built("sealed_repo")],
   ]) {
     const local = createHash("sha256").update(read(file)).digest("hex");
@@ -188,6 +190,15 @@ async function main() {
   check(kept === null || kept.i128 === "0", "sealed repo holds zero Spiko shares", kept === null ? "no balance entry" : `amount ${kept.i128}`);
   check(await role(sealed.accounts.seller, "WLISTED"), "its seller is allowlisted");
   check(!(await role(sealed.repo, "WLISTED")), "sealed repo is not allowlisted on the Spiko token");
+
+  console.log("\nthe limited key of the treasury");
+  const { key } = treasury.accounts;
+  check(await role(treasury.treasury.id, "WLISTED"), "the treasury account is allowlisted as a holder");
+  check(!(await role(key, "WLISTED")), "its limited key is not");
+  const keyShares = await ledgerEntry(balanceKey(record.spiko_token.id, key));
+  check(keyShares === null || keyShares.i128 === "0", "the key holds zero shares", keyShares === null ? "no balance entry" : `amount ${keyShares.i128}`);
+  const back = await ledgerEntry(balanceKey(record.spiko_token.id, treasury.treasury.id));
+  check(back?.i128 === "100000000", "the treasury has its own 1,000 shares and none of the seller's", back?.i128);
 
   console.log("\nmainnet (live)");
   const assets = await getJson(`${MAINNET}/assets?asset_code=BENJI&asset_issuer=${BENJI}`);

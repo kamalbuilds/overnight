@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: [E2E_RUN=spiko|sealed|classic] e2e/run.sh pages|try [width]   (needs "npm run preview" running and a bhn profile)
+# Usage: [E2E_RUN=spiko|sealed|treasury|classic] e2e/run.sh pages|try [width]   (needs "npm run preview" running and a bhn profile)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 profile=${E2E_PROFILE:-overnight-qa}

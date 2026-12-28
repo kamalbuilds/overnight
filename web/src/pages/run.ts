@@ -5,13 +5,15 @@ import type { Share } from '../lib/desk.ts';
 import { fmt, plain } from '../lib/format.ts';
 import type { Move } from '../ui.tsx';
 
-export type Role = 'seller' | 'lender' | 'lenderA' | 'lenderB' | 'supplier';
+export type Role = 'seller' | 'lender' | 'lenderA' | 'lenderB' | 'supplier' | 'owner' | 'key';
 export const NAMES: Record<Role, string> = {
   seller: 'You (seller)',
   lender: 'Lender (also you)',
   lenderA: 'Lender A',
   lenderB: 'Lender B',
   supplier: 'Your supplier',
+  owner: 'Treasury owner (also you)',
+  key: 'Limited key (also you)',
 };
 
 export type Ctx = {

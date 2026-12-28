@@ -76,6 +76,11 @@ export type SealedDeployment = {
 const sealedFiles = import.meta.glob<{ default: SealedDeployment }>('../../deployments/sealed.json', { eager: true });
 export const SEALED: SealedDeployment | null = Object.values(sealedFiles)[0]?.default ?? null;
 
+/** The code of the treasury account, and one run of it. Written by web/e2e/treasury.mjs. */
+export type TreasuryDeployment = { treasury: { wasm_hash: string; id?: string }; steps: Step[] };
+const treasuryFiles = import.meta.glob<{ default: TreasuryDeployment }>('../../deployments/treasury.json', { eager: true });
+export const TREASURY: TreasuryDeployment | null = Object.values(treasuryFiles)[0]?.default ?? null;
+
 export const DEPLOYMENT = read();
 export const LOAD_ERROR =
   'Could not load contract addresses: this build found no desk, test_fund, spiko_token and spiko_faucet ids in deployments/testnet.json. Build again from a full checkout of the repository.';

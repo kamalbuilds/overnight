@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Breaks one guard at a time in a scratch copy and expects the tests to go red,
 # then runs the untouched copy and expects green. Exit 1 if any mutation survives.
+#   bench/mutate.sh              every contract
+#   bench/mutate.sh treasury     one contract
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export CARGO_TARGET_DIR="$PWD/target/desk-scratch" PROPTEST_MAX_SHRINK_ITERS=0
@@ -10,15 +12,17 @@ cp -R Cargo.toml Cargo.lock rust-toolchain.toml contracts "$work"/
 [ -f target/spiko/token.wasm ] || bench/build-spiko.sh
 mkdir "$work/target"
 cp -R target/spiko "$work/target/"
-survived=0
+survived=0 only=${1:-}
 use() { # contract crate to edit, crate whose tests cover it (default: the same)
-  pkg=${2:-$1} src="$work/contracts/$1/src/lib.rs" orig="$work/$1.orig"
+  pkg=${2:-$1} src="$work/contracts/$1/src/lib.rs" orig="$work/$1.orig" skip=
+  [ -z "$only" ] || [ "$only" = "$1" ] || skip=1
   cp "$src" "$orig"
 }
 
 exercise() { (cd "$work" && cargo test -p "$pkg" 2>&1); }
 
 nick() { # name, exact source text, replacement
+  [ -z "$skip" ] || return 0
   cp "$orig" "$src"
   FROM="$2" TO="$3" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/' "$src"
   if cmp -s "$src" "$orig"; then echo "STALE  $1: source text not found"; exit 1; fi
@@ -81,6 +85,7 @@ nick "M7 claim_failed proves the seller can receive (Signed)" \
   ''
 
 green() { # restores the crate under test and expects its tests to pass
+  [ -z "$skip" ] || return 0
   cp "$orig" "$src"
   if out=$(exercise); then echo "GREEN  $(basename "$orig" .orig): all guards restored"; grep -E '^test result' <<<"$out" | head -1 | sed 's/^/         /'
   else echo "$out" | tail -30; exit 1; fi
@@ -113,14 +118,14 @@ nick "S2 an unwind pays the seller exactly its payment" \
 nick "S3 the seller signs the opening itself" \
   'terms.seller.require_auth();
         terms.lender.require_auth();
-        let now' \
+        // The cash' \
   'terms.lender.require_auth();
-        let now'
+        // The cash'
 
 nick "S4 the lender signs the opening itself" \
   'terms.lender.require_auth();
-        let now' \
-  'let now'
+        // The cash' \
+  '// The cash'
 
 nick "S5 each call belongs to one status" \
   'if repo.status == status {' \
@@ -187,5 +192,89 @@ use auditor_keys
 nick "A1 an auditor id is given once" \
   '&(id + 1)' \
   '&id'
+green
+
+use treasury
+nick "T1 a key that is not the owner has limits" \
+  'if signer != Self::owner(env.clone()) {' \
+  'if false {'
+
+nick "T2 the attached signer must have signed" \
+  'env.custom_account().delegate_auth(&signer);' \
+  ''
+
+nick "T3 one signer at a time" \
+  'if signers.len() == 1' \
+  ''
+
+nick "T4 a key stops at its date" \
+  'if env.ledger().timestamp() > limits.until {' \
+  'if false {'
+
+nick "T5 a key works on one desk" \
+  'call.contract != desk || moved' \
+  'moved'
+
+nick "T6 a key delivers only the asset it trades" \
+  'if moved.contract == limits.asset {' \
+  'if true {'
+
+nick "T7 a key pays only in cash" \
+  '|| moved.contract != Treasury::cash(env.clone())' \
+  ''
+
+nick "T8 a key pays only the desk" \
+  '|| arg::<Address>(env, &moved, 1)? != desk' \
+  ''
+
+nick "T9 a key trades one asset" \
+  'arg::<Address>(env, &call, 1)? != limits.asset
+        ||' \
+  ''
+
+nick "T10 a key cannot overpay for shares" \
+  '|| terms.price > limits.max_price' \
+  ''
+
+nick "T11 a key cannot stake a large bond" \
+  '|| terms.bond_bps > limits.max_bond_bps' \
+  ''
+
+nick "T12 a key cannot lend below the owner's rate" \
+  '|| terms.rate_bps < limits.min_rate_bps' \
+  ''
+
+nick "T13 a key cannot lend for longer than allowed" \
+  '|| terms.term_secs.saturating_add(terms.grace_secs) > limits.max_term_secs' \
+  ''
+
+nick "T14 an offer ends no later than the key" \
+  '|| terms.expires_at > limits.until' \
+  ''
+
+nick "T15 a key posts only for this account" \
+  '|| arg::<Address>(env, &call, 0)? != env.current_contract_address()' \
+  ''
+
+nick "T16 a key cannot promise a faster delivery than allowed" \
+  '|| arg::<u64>(env, &call, 2)? < limits.min_delivery_secs' \
+  ''
+
+nick "T17 the cash limit is a limit" \
+  '|| amount > limits.cash' \
+  ''
+
+nick "T18 the cash limit counts down" \
+  'limits.cash -= amount;' \
+  ''
+
+nick "T19 only the owner sets limits" \
+  'owner.require_auth();
+        if key' \
+  'if key'
+
+nick "T20 the desk call is the root" \
+  '(2, Some(Context::Contract(a)), Some(Context::Contract(b))) => (a, b),' \
+  '(2, Some(Context::Contract(a)), Some(Context::Contract(b))) => if a.contract == desk { (a, b) } else { (b, a) },'
 green
 exit $survived

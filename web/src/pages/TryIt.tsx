@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Keypair } from '@stellar/stellar-sdk';
-import { DEPLOYMENT, LOAD_ERROR, SEALED, USDC } from '../config.ts';
+import { DEPLOYMENT, LOAD_ERROR, SEALED, TREASURY, USDC } from '../config.ts';
 import { addr, balance, friendbot, keypairSigner, trust, view, type Signer } from '../lib/chain.ts';
 import * as desk from '../lib/desk.ts';
 import { UserError, explain } from '../lib/errors.ts';
@@ -8,6 +8,7 @@ import { UNIT, bondFor, cashFor, contractPrice, fmt, pct } from '../lib/format.t
 import { Account, Failure, Moves, TxLink, toError, useLoad } from '../ui.tsx';
 import { NAMES, dexMove, shares, topUp, usdc, type Ctx, type Role, type Step } from './run.ts';
 import { Readers, SEALED_ROLES, sealedSteps } from './sealed.tsx';
+import { TREASURY_NAME, TREASURY_ROLES, treasurySteps } from './treasury.tsx';
 
 type Done = { hashes: string[]; result: string };
 type Saved = { keys: Record<Role, string>; done: Done[]; ids: Record<string, string> };
@@ -300,6 +301,50 @@ const DELIVERY_SECS = 3600;
 const spikoShares = (c: Ctx, v: bigint) => `${fmt(v, c.share.decimals)} ${c.share.code} (test token)`;
 const when = (secs: number) => new Date(secs * 1000).toLocaleString();
 
+const spikoSell = (lender: string): Step => ({
+  title: 'Sell your shares for USDC',
+  why: 'Your shares go straight to the lender and the cash comes to you. The contract never holds a share.',
+  signer: NAMES.seller,
+  action: 'Sign as you',
+  preview: async (c) => {
+    const cash = cashFor(c.lot, priceOf(c.share));
+    return [
+      { kind: 'share', what: spikoShares(c, c.lot), from: NAMES.seller, to: lender },
+      { kind: 'cash', what: usdc(cash), from: 'contract', to: NAMES.seller },
+      {
+        kind: 'flag',
+        what: `If the lender does not return your shares you end with ${usdc(desk.failedValue(PRICE_PER_SHARE, SPIKO_BOND))} per share`,
+      },
+    ];
+  },
+  run: async (c, p, sent) => {
+    const r = await desk.sell(c.who.seller, BigInt(c.ids.offer), c.lot, c.who.seller.address, p);
+    c.ids.repo = String(r.value);
+    sent(r.hash);
+    return `Repo #${String(r.value)} is open.`;
+  },
+});
+const spikoAsk: Step = {
+  title: 'Ask for your shares back',
+  why: 'You pay what is owed into the contract and interest stops. You may ask early, but the lender owes delivery only from maturity, plus their signing window.',
+  signer: NAMES.seller,
+  action: 'Sign as you',
+  preview: async (c) => {
+    const repo = await desk.getRepo(BigInt(c.ids.repo));
+    const owed = await desk.getOwed(repo.id);
+    const due = Math.max(Date.now() / 1000, Number(repo.matures_at)) + Number(repo.delivery_secs);
+    return [
+      { kind: 'cash', what: `${usdc(owed)} (ceiling ${usdc(desk.maxPay(owed, repo))})`, from: NAMES.seller, to: 'contract, held until delivery' },
+      { kind: 'flag', what: `The lender has until ${when(due)} to deliver. After that you can claim the cash back plus the bond.` },
+    ];
+  },
+  run: async (c, p, sent) => {
+    const repo = await desk.getRepo(BigInt(c.ids.repo));
+    sent((await desk.requestReturn(c.who.seller, repo.id, desk.maxPay(await desk.getOwed(repo.id), repo), p)).hash);
+    return 'Return requested. The desk holds your payment.';
+  },
+};
+
 const SPIKO_STEPS: Step[] = [
   {
     title: 'Create two testnet accounts',
@@ -393,49 +438,8 @@ const SPIKO_STEPS: Step[] = [
       return `Offer #${String(r.value)} is live.`;
     },
   },
-  {
-    title: 'Sell your shares for USDC',
-    why: 'Your shares go straight to the lender and the cash comes to you. The contract never holds a share.',
-    signer: NAMES.seller,
-    action: 'Sign as you',
-    preview: async (c) => {
-      const cash = cashFor(c.lot, priceOf(c.share));
-      return [
-        { kind: 'share', what: spikoShares(c, c.lot), from: NAMES.seller, to: NAMES.lender },
-        { kind: 'cash', what: usdc(cash), from: 'contract', to: NAMES.seller },
-        {
-          kind: 'flag',
-          what: `If the lender does not return your shares you end with ${usdc(desk.failedValue(PRICE_PER_SHARE, SPIKO_BOND))} per share`,
-        },
-      ];
-    },
-    run: async (c, p, sent) => {
-      const r = await desk.sell(c.who.seller, BigInt(c.ids.offer), c.lot, c.who.seller.address, p);
-      c.ids.repo = String(r.value);
-      sent(r.hash);
-      return `Repo #${String(r.value)} is open.`;
-    },
-  },
-  {
-    title: 'Ask for your shares back',
-    why: 'You pay what is owed into the contract and interest stops. You may ask early, but the lender owes delivery only from maturity, plus their signing window.',
-    signer: NAMES.seller,
-    action: 'Sign as you',
-    preview: async (c) => {
-      const repo = await desk.getRepo(BigInt(c.ids.repo));
-      const owed = await desk.getOwed(repo.id);
-      const due = Math.max(Date.now() / 1000, Number(repo.matures_at)) + Number(repo.delivery_secs);
-      return [
-        { kind: 'cash', what: `${usdc(owed)} (ceiling ${usdc(desk.maxPay(owed, repo))})`, from: NAMES.seller, to: 'contract, held until delivery' },
-        { kind: 'flag', what: `The lender has until ${when(due)} to deliver. After that you can claim the cash back plus the bond.` },
-      ];
-    },
-    run: async (c, p, sent) => {
-      const repo = await desk.getRepo(BigInt(c.ids.repo));
-      sent((await desk.requestReturn(c.who.seller, repo.id, desk.maxPay(await desk.getOwed(repo.id), repo), p)).hash);
-      return 'Return requested. The desk holds your payment.';
-    },
-  },
+  spikoSell(NAMES.lender),
+  spikoAsk,
   {
     title: 'Lender delivers the shares',
     why: 'In this run you are also the lender, so you can deliver at once. Another lender has until the delivery time, which is never before maturity.',
@@ -485,7 +489,7 @@ const SPIKO_STEPS: Step[] = [
   },
 ];
 
-type Kind = 'spiko' | 'sealed' | 'classic';
+type Kind = 'spiko' | 'sealed' | 'treasury' | 'classic';
 type RunSpec = {
   label: string;
   store: string;
@@ -494,10 +498,10 @@ type RunSpec = {
   share: () => Promise<desk.Share>;
   lot: (share: desk.Share) => bigint;
   done: string;
-  /** the contract whose balances stand under the accounts */
-  contract: (ids: Record<string, string>) => { name: string; id: string } | null;
+  /** the contracts whose balances stand under the accounts */
+  contracts: (ids: Record<string, string>) => { name: string; id: string }[];
 };
-const theDesk = () => ({ name: 'Desk contract', id: DEPLOYMENT!.desk });
+const theDesk = () => [{ name: 'Desk contract', id: DEPLOYMENT!.desk }];
 
 async function spikoShare(): Promise<desk.Share> {
   const [asset, grant] = await Promise.all([desk.getAsset(DEPLOYMENT!.spikoToken), desk.faucetAmount()]);
@@ -517,7 +521,7 @@ const RUNS: Record<Kind, RunSpec> = {
     share: spikoShare,
     lot: lotOf(100n),
     done: 'You sold, asked for your shares, delivered them and collected. The contract held no share at any point.',
-    contract: theDesk,
+    contracts: theDesk,
   },
   sealed: {
     label: 'Spiko fund token, sealed cash',
@@ -527,7 +531,17 @@ const RUNS: Record<Kind, RunSpec> = {
     share: spikoShare,
     lot: lotOf(50n),
     done: 'The shares moved in public and came back. The price, the buy back price and the bond moved as sealed payments, and the auditor key could read each one.',
-    contract: (ids) => (ids.repo ? { name: 'Repo contract', id: ids.repo } : null),
+    contracts: (ids) => (ids.repo ? [{ name: 'Repo contract', id: ids.repo }] : []),
+  },
+  treasury: {
+    label: 'Treasury with a limited key',
+    store: 'overnight.treasury.v1',
+    roles: TREASURY_ROLES,
+    steps: treasurySteps(spikoSell(TREASURY_NAME), spikoAsk),
+    share: spikoShare,
+    lot: lotOf(50n),
+    done: 'The limited key ran the whole repo inside the limits its owner set. It never held a share or a dollar of the treasury, and it is now revoked.',
+    contracts: (ids) => [...(ids.treasury ? [{ name: TREASURY_NAME, id: ids.treasury }] : []), ...theDesk()],
   },
   classic: {
     label: 'Classic asset with freeze',
@@ -537,13 +551,16 @@ const RUNS: Record<Kind, RunSpec> = {
     share: () => desk.getShare(),
     lot: lotOf(500n),
     done: 'You sold, paid a third party, bought back, rolled, and were paid the bond when the lender failed. The contract held no share at any point.',
-    contract: theDesk,
+    contracts: theDesk,
   },
 };
 
+/** A build without the record of a deployment does not offer its run. */
+const offered = (k: Kind) => (k !== 'sealed' || !!SEALED) && (k !== 'treasury' || !!TREASURY);
+
 function Ledger({ spec, who, share, ids, version }: { spec: RunSpec; who: Record<Role, Signer>; share: desk.Share; ids: Record<string, string>; version: number }) {
   const { roles } = spec;
-  const contract = spec.contract(ids);
+  const contracts = spec.contracts(ids);
   // only the classic share has an issuer that can freeze a holder
   const freezable = !!share.issuer;
   const { data, error, loading, reload } = useLoad(async () => {
@@ -556,14 +573,18 @@ function Ledger({ spec, who, share, ids, version }: { spec: RunSpec; who: Record
         return { name: NAMES[r], id: a, cash, units, frozen, approved, sealed: ids[r + 'V'] };
       }),
     );
-    if (!contract) return rows;
-    const [cash, units, approved] = await Promise.all([
-      balance(USDC.sac, contract.id),
-      balance(share.sac, contract.id),
-      freezable ? null : desk.isAllowlisted(contract.id),
-    ]);
-    return [...rows, { ...contract, cash: cash ?? 0n, units: units ?? 0n, frozen: false, approved, sealed: undefined }];
-  }, [version, who.seller.address, share.sac, contract?.id]);
+    const held = await Promise.all(
+      contracts.map(async (c) => {
+        const [cash, units, approved] = await Promise.all([
+          balance(USDC.sac, c.id),
+          balance(share.sac, c.id),
+          freezable ? null : desk.isAllowlisted(c.id),
+        ]);
+        return { ...c, cash: cash ?? 0n, units: units ?? 0n, frozen: false, approved, sealed: undefined };
+      }),
+    );
+    return [...rows, ...held];
+  }, [version, who.seller.address, share.sac, contracts.map((c) => c.id).join()]);
 
   return (
     <aside className="panel ledger" aria-labelledby="ledger-h" aria-busy={loading}>
@@ -627,7 +648,7 @@ function Preview({ step, ctx, attempt }: { step: Step; ctx: Ctx; attempt: number
 export function TryIt() {
   const [kind, setKind] = useState<Kind>(() => {
     const picked = sessionStorage.getItem(PICKED);
-    return picked === 'classic' || (picked === 'sealed' && SEALED) ? picked : 'spiko';
+    return picked && picked in RUNS && offered(picked as Kind) ? (picked as Kind) : 'spiko';
   });
   const [busy, setBusy] = useState(false);
   useEffect(() => sessionStorage.setItem(PICKED, kind), [kind]);
@@ -644,7 +665,7 @@ export function TryIt() {
         <h1>One repo, start to finish, on testnet</h1>
         <p>No wallet needed. You play every party with throwaway keys. Test assets only.</p>
         <p className="actions" role="group" aria-label="Choose a run">
-          {(Object.keys(RUNS) as Kind[]).filter((k) => k !== 'sealed' || SEALED).map((k) => (
+          {(Object.keys(RUNS) as Kind[]).filter(offered).map((k) => (
             <button key={k} className={k === kind ? 'btn primary' : 'btn'} aria-pressed={k === kind} onClick={() => setKind(k)} disabled={busy}>
               {RUNS[k].label}
             </button>
@@ -669,6 +690,14 @@ export function TryIt() {
             . Amounts are not published in readable form. Both parties and the auditor they name can read them. OpenZeppelin
             states that its proofs carry no full zero-knowledge guarantee, so treat this as amounts kept off the public
             record, not as secrecy against analysis. Accounts, dates, share counts, and USDC moved in or out stay public.
+          </p>
+        )}
+        {kind === 'treasury' && (
+          <p>
+            A treasury should not hand its full key to whoever posts offers. Here the lender is an account contract. Its
+            owner can do anything. A second key can post offers inside the owner’s limits, deliver shares that a seller has
+            paid for, and nothing else. The issuer allowlists the treasury account, as it would any holder, and not the desk
+            or the key.
           </p>
         )}
       </div>

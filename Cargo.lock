@@ -2344,6 +2344,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "treasury"
+version = "0.1.0"
+dependencies = [
+ "desk",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
