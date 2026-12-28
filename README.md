@@ -6,6 +6,8 @@ Redeem Spiko's dollar funds after the Friday cut-off, and the order is not execu
 
 **Live on testnet: [overnight-repo.vercel.app](https://overnight-repo.vercel.app/)**
 
+![The Overnight home page: 100 test shares sold for 99.00 USDC, bought back after 3 days for 99.04125 USDC, with the lender's 2.97 USDC bond](docs/home-1440.png)
+
 Overnight is a repo desk for permissioned fund shares on Stellar. An outright sale gives you cash and ends your position. Overnight brings the position back: the same number of shares returns at a price fixed on day one. If the lender cannot return them, you keep the cash and take the lender's bond.
 
 Repo already exists on Stellar: [Ascend](https://ascend.gl/blog/first-institutional-repo-on-stellar) completed an institutional one, with the collateral in a smart contract opened for that client. In Overnight the shares never enter a contract. They go straight from one approved holder's wallet to another, and the contract holds only cash, so the fund issuer never has to approve a contract.
@@ -21,9 +23,9 @@ Three days of cash cost 0.04125 USDC, 5% a year. These are the terms of our stan
 
 [Spiko's order schedule](https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle) sets the cut-off at 11:30 AM Paris time for USTBL and 3 PM for SAFO. Later orders "are deferred to the next business day's execution". Quotes and time read: [evidence/schedule.md](evidence/schedule.md). A repo sold into that offer and finished: [sale](https://stellar.expert/explorer/testnet/tx/cc4711e541fb5ec2a70f6de1e558c378cd4fb9ab203a0b2907b4b8a237829181), [return](https://stellar.expert/explorer/testnet/tx/e7b0d6ab9e45d19aefba975b170d29692b55bafd8757dada90a86006b965bddb).
 
-![A finished repo on testnet: nine confirmed steps, the seller has all 1,000 shares back, the desk contract holds zero](web/shots/spiko-done-1200.png)
+![The Try it page after a finished run: nine confirmed steps, 100 shares sold and the same 100 back for a cash cost of 0.0005788 USDC, the desk contract holds 0.00 shares](web/shots/spiko-done-1200.png)
 
-*One full repo in the app, on testnet, with our own deployment of Spiko's fund token.*
+*A finished run of A fund token, start to finish, on testnet, with our own deployment of Spiko's fund token.*
 
 ## How to run
 
@@ -39,7 +41,7 @@ One command, from a clone, with Node 22 or newer and nothing else. It creates ne
 4. A sealed one, on Spiko's token: the price, buy back price and bond are not published in readable form, and an auditor key reads them.
 5. One where the lender is a treasury account. Its limited key posts the offer and delivers, and is refused everything else.
 
-It takes about seven minutes. `bench/judge.sh quick` plays the first two in one. Or press **Play the whole repo** in the [live app](https://overnight-repo.vercel.app/). It runs all nine steps on Spiko's token in about a minute, without a wallet, and shows each transaction as testnet confirms it.
+It takes about seven minutes. `bench/judge.sh quick` plays the first two in one. Or open [Try it](https://overnight-repo.vercel.app/try), choose **A fund token, start to finish** and press **Play every step**. It runs all nine steps on Spiko's token in under two minutes, without a wallet, and shows each transaction as testnet confirms it.
 
 ## Verify on testnet
 
