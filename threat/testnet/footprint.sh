@@ -6,7 +6,7 @@
 #   C  the instruction limit cut to 60 percent
 #   D  untouched (control, must succeed)
 # A, B and C must fail as a whole and leave the repo Open.
-# Usage: audit/testnet/footprint.sh DESK_WASM   (keys go to a gitignored .stellar folder)
+# Usage: threat/testnet/footprint.sh DESK_WASM   (keys go to a gitignored .stellar folder)
 set -euo pipefail
 WASM=$1
 HERE="$(cd "$(dirname "$0")" && pwd)"

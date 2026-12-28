@@ -2,9 +2,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  // relative base so the build works from any static path
-  base: './',
-  plugins: [react()],
   server: { fs: { allow: ['..'] } },
+  plugins: [react()],
+  base: './',
   build: { chunkSizeWarningLimit: 1500 },
 });

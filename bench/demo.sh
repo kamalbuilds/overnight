@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Overnight on Stellar testnet, end to end, from fresh friendbot accounts.
 #
-#   scripts/demo.sh            deploy, then play every scenario
-#   scripts/demo.sh deploy     deploy, seed standing offers, write deployments/testnet.json
-#   scripts/demo.sh faucet     deploy spiko_faucet, grant its roles, try it from a new account
-#   scripts/demo.sh renew      replace the maker's standing offers with fresh 7 day ones
-#   scripts/demo.sh play       play the scenarios against that deployment
-#   scripts/demo.sh finish     after the term and windows end: close the default and claim
+#   bench/demo.sh            deploy, then play every scenario
+#   bench/demo.sh deploy     deploy, seed standing offers, write deployments/testnet.json
+#   bench/demo.sh faucet     deploy spiko_faucet, grant its roles, try it from a new account
+#   bench/demo.sh renew      replace the maker's standing offers with fresh 7 day ones
+#   bench/demo.sh play       play the scenarios against that deployment
+#   bench/demo.sh finish     after the term and windows end: close the default and claim
 #                              the failed delivery that `play` left open (about 2 hours)
 #
 # Needs stellar CLI 30, jq, curl, git and timeout. Keys are written only under .stellar/
@@ -29,7 +29,7 @@ trap 'rm -rf "$TMP"' EXIT
 MODE=${1:-all}
 case $MODE in all | deploy | play | finish | faucet | renew) ;; *) echo "usage: $0 [deploy|play|finish|faucet|renew]" >&2; exit 2 ;; esac
 if [ "$MODE" = all ]; then
-  scripts/demo.sh deploy && exec scripts/demo.sh play
+  bench/demo.sh deploy && exec bench/demo.sh play
   exit 1
 fi
 if [ "$MODE" = deploy ]; then
@@ -38,26 +38,26 @@ if [ "$MODE" = deploy ]; then
   chmod 700 "$CFG"
   echo "$CFG" >"$PWD/.stellar/current"
 else
-  [ -f "$OUT" ] && [ -f .stellar/current ] || { echo "run scripts/demo.sh deploy first" >&2; exit 1; }
+  [ -f "$OUT" ] && [ -f .stellar/current ] || { echo "run bench/demo.sh deploy first" >&2; exit 1; }
   CFG=$(cat .stellar/current)
 fi
 RUN=$(date +%s)
 
-die() { echo "FAIL: $*" >&2; [ -s "$LOG" ] && tail -20 "$LOG" >&2; exit 1; }
+miss() { echo "overnight: $*" >&2; [ -s "$LOG" ] && tail -20 "$LOG" >&2; exit 1; }
 S() { timeout 120 stellar --config-dir "$CFG" "$@"; }
-account() { S keys generate "$1" --network $NET --fund >"$LOG" 2>&1 || die "friendbot $1"; }
+account() { S keys generate "$1" --network $NET --fund >"$LOG" 2>&1 || miss "friendbot $1"; }
 deploy_wasm() { # wasm, constructor args... ; sets ID and HASH
   local wasm=$1
   shift
-  ID=$(S contract deploy --wasm "$wasm" --source deployer --network $NET -- "$@" 2>"$LOG") || die "deploy $wasm"
-  HASH=$(last_hash)
+  ID=$(S contract deploy --wasm "$wasm" --source deployer --network $NET -- "$@" 2>"$LOG") || miss "deploy $wasm"
+  HASH=$(txid)
 }
 buy_usdc() { # account name, whole USDC
   classic "$1" change-trust --line "$USDC"
   classic "$1" path-payment-strict-receive --send-asset native --send-max $(($2 * 3 * U)) \
     --destination "$(addr "$1")" --dest-asset "$USDC" --dest-amount $(($2 * U))
   step "$1 buys $2 USDC for XLM on the DEX" "$HASH"
-  eq "$(cash_of "$(addr "$1")")" $(($2 * U)) "$1 USDC"
+  agree "$(cash_of "$(addr "$1")")" $(($2 * U)) "$1 USDC"
 }
 onboard() { # account name: share trustline, test shares from test_fund
   classic "$1" change-trust --line "$CODE:$ISSUER"
@@ -69,30 +69,30 @@ allow() { # account name: Spiko's allowlist, by Spiko's own permission manager
   step "allowlist $1 on the Spiko token" "$HASH"
 }
 addr() { S keys address "$1"; }
-last_hash() { grep -oE 'Signing transaction: [0-9a-f]{64}' "$LOG" | tail -1 | awk '{print $NF}'; }
+txid() { grep -oE 'Signing transaction: [0-9a-f]{64}' "$LOG" | tail -1 | awk '{print $NF}'; }
 
 STEPS="$TMP/steps.jsonl"
 # Steps go straight into the record, so a run that stops keeps what it did.
 record() { # jq filter and its arguments
   if [ -f "$TMP/recording" ]; then
-    jq "$@" "$OUT" >"$TMP/out" && cp "$TMP/out" "$OUT" || die "record"
+    jq "$@" "$OUT" >"$TMP/out" && cp "$TMP/out" "$OUT" || miss "record"
   fi
 }
 step() { # label, hash, expect (success|failed)
-  [ -n "$2" ] || die "no transaction hash for: $1"
+  [ -n "$2" ] || miss "no transaction hash for: $1"
   local row
   row=$(jq -nc --arg s "$1" --arg h "$2" --arg e "${3:-success}" '{step:$s, hash:$h, expect:$e}')
   echo "$row" >>"$STEPS"
   record --argjson r "$row" '.steps += [$r]'
   printf '  %-50s %s\n' "$1" "$2"
 }
-refused() { # label, contract error code, source, contract, fn args...
+denied() { # label, contract error code, source, contract, fn args...
   local label=$1 code=$2 src=$3 id=$4
   shift 4
   if S contract invoke --id "$id" --source "$src" --network $NET --send=yes -- "$@" >"$LOG" 2>&1; then
-    die "$label: expected a refusal"
+    miss "$label: expected a refusal"
   fi
-  grep -q "Error(Contract, #$code)" "$LOG" || die "$label: wrong error"
+  grep -q "Error(Contract, #$code)" "$LOG" || miss "$label: wrong error"
   local row
   row=$(jq -nc --arg s "$label" --arg e "Error(Contract, #$code)" '{step:$s, refused:$e}')
   echo "$row" >>"$STEPS"
@@ -103,26 +103,26 @@ send() { # source, contract, fn args... ; sets RESULT and HASH
   local src=$1 id=$2
   shift 2
   RESULT=$(S contract invoke --id "$id" --source "$src" --network $NET --send=yes -- "$@" 2>"$LOG" | tr -d '"') ||
-    die "invoke $*"
-  HASH=$(last_hash)
+    miss "invoke $*"
+  HASH=$(txid)
 }
 view() { # contract, fn args...
   local id=$1
   shift
-  S contract invoke --id "$id" --source deployer --network $NET --send=no -- "$@" 2>"$LOG" || die "view $*"
+  S contract invoke --id "$id" --source deployer --network $NET --send=no -- "$@" 2>"$LOG" || miss "view $*"
 }
 classic() { # source, tx new subcommand and args ; sets HASH
   local src=$1
   shift
-  S tx new "$@" --source "$src" --network $NET >"$LOG" 2>&1 || die "tx $*"
-  HASH=$(last_hash)
+  S tx new "$@" --source "$src" --network $NET >"$LOG" 2>&1 || miss "tx $*"
+  HASH=$(txid)
 }
 cash_of() { view $CASH balance --id "$1" | tr -d '"'; }
 shares_of() { view "$SHARE" balance --id "$1" | tr -d '"'; }
 credit_of() { view "$DESK" credit --who "$1" | tr -d '"'; }
 repo_field() { view "$DESK" repo --repo_id "$1" | jq -r ".$2"; }
 spiko_of() { view "$TOKEN" balance --account "$1" | tr -d '"'; }
-eq() { [ "$1" = "$2" ] || die "$3: got $1, want $2"; }
+agree() { [ "$1" = "$2" ] || miss "$3: got $1, want $2"; }
 
 standing_offers() { # the three offers anyone can sell into; maker lends
   local expires
@@ -153,8 +153,8 @@ maker_offers() { # ids of the maker's offers that still have units; optional jq 
 # ---------------------------------------------------------------- deploy
 if [ "$MODE" = deploy ]; then
   echo "== build (ours, and Spiko's unmodified contracts)"
-  timeout 900 stellar contract build >"$LOG" 2>&1 || die "build"
-  timeout 1200 scripts/build-spiko.sh >"$LOG" 2>&1 || die "build spiko"
+  timeout 900 stellar contract build >"$LOG" 2>&1 || miss "build"
+  timeout 1200 bench/build-spiko.sh >"$LOG" 2>&1 || miss "build spiko"
   SPIKO_COMMIT=$(grep '^source ' "$LOG" | awk '{print $NF}')
   DESK_WASM=target/wasm32v1-none/release/desk.wasm
   FUND_WASM=target/wasm32v1-none/release/test_fund.wasm
@@ -167,8 +167,8 @@ if [ "$MODE" = deploy ]; then
   echo "== test share: AUTH_REQUIRED + REVOCABLE + CLAWBACK"
   classic issuer set-options --set-required --set-revocable --set-clawback-enabled
   step "issuer sets the three flags" "$HASH"
-  SHARE=$(S contract asset deploy --asset "$CODE:$ISSUER" --source issuer --network $NET 2>"$LOG") || die "asset deploy"
-  step "deploy share asset contract" "$(last_hash)"
+  SHARE=$(S contract asset deploy --asset "$CODE:$ISSUER" --source issuer --network $NET 2>"$LOG") || miss "asset deploy"
+  step "deploy share asset contract" "$(txid)"
   deploy_wasm $FUND_WASM --share "$SHARE" --grant $((10000 * U))
   FUND=$ID
   step "deploy test_fund" "$HASH"
@@ -179,7 +179,7 @@ if [ "$MODE" = deploy ]; then
   deploy_wasm $DESK_WASM --cash $CASH
   DESK=$ID
   step "deploy desk" "$HASH"
-  eq "$(view "$SHARE" authorized --id "$DESK")" false "desk is not authorized on the share"
+  agree "$(view "$SHARE" authorized --id "$DESK")" false "desk is not authorized on the share"
 
   echo "== Spiko's token and permission manager"
   deploy_wasm target/spiko/permission_manager.wasm --admin "$(addr deployer)"
@@ -218,7 +218,7 @@ if [ "$MODE" = deploy ]; then
       spiko_source:{repo:"https://github.com/spiko-tech/stellar-contracts", commit:$commit},
       accounts:{deployer:$deployer, maker:$maker},
       pending:{}, costs:{}, steps:$steps[0]}' >"$OUT"
-  scripts/demo.sh faucet
+  bench/demo.sh faucet
   echo "== deployed: $OUT"
   echo "desk $DESK"
   exit 0
@@ -231,7 +231,7 @@ ISSUER=$(get .share.issuer) TOKEN=$(get .spiko_token.id) MANAGER=$(get .spiko_pe
 
 # ---------------------------------------------------------------- faucet
 if [ "$MODE" = faucet ]; then
-  timeout 900 stellar contract build >"$LOG" 2>&1 || die "build"
+  timeout 900 stellar contract build >"$LOG" 2>&1 || miss "build"
   WASM=target/wasm32v1-none/release/spiko_faucet.wasm
   GRANT=100000000 # 1,000 shares at 5 decimals
   deploy_wasm $WASM --token "$TOKEN" --manager "$MANAGER" --desk "$DESK" --amount $GRANT
@@ -250,12 +250,12 @@ if [ "$MODE" = faucet ]; then
   JUDGE=$(addr $JK)
   send $JK "$FAUCET" claim --who "$JUDGE"
   step "faucet claim: allowlisted and minted 1,000 shares" "$HASH"
-  eq "$(spiko_of "$JUDGE")" $GRANT "claimed amount"
-  refused "second claim by the same account" 301 $JK "$FAUCET" claim --who "$JUDGE"
-  eq "$(view "$MANAGER" has_role --account "$DESK" --role WLISTED)" null "desk is not allowlisted"
+  agree "$(spiko_of "$JUDGE")" $GRANT "claimed amount"
+  denied "second claim by the same account" 301 $JK "$FAUCET" claim --who "$JUDGE"
+  agree "$(view "$MANAGER" has_role --account "$DESK" --role WLISTED)" null "desk is not allowlisted"
 
   SOFFER=$(maker_offers '.delivery == 1' | tail -1)
-  [ -n "$SOFFER" ] || die "no standing signed offer"
+  [ -n "$SOFFER" ] || miss "no standing signed offer"
   classic $JK change-trust --line "$USDC"
   send $JK "$DESK" sell --seller "$JUDGE" --offer_id "$SOFFER" --units 100000 --pay_to "$JUDGE"
   REPO=$RESULT
@@ -267,9 +267,9 @@ if [ "$MODE" = faucet ]; then
   step "claimer request_return repo $REPO" "$HASH"
   send maker "$DESK" deliver --repo_id "$REPO"
   step "maker delivers repo $REPO" "$HASH"
-  eq "$(repo_field "$REPO" status)" 1 "status Repurchased"
-  eq "$(spiko_of "$JUDGE")" $GRANT "claimer has the shares back"
-  eq "$(spiko_of "$DESK")" 0 "desk Spiko shares"
+  agree "$(repo_field "$REPO" status)" 1 "status Repurchased"
+  agree "$(spiko_of "$JUDGE")" $GRANT "claimer has the shares back"
+  agree "$(spiko_of "$DESK")" 0 "desk Spiko shares"
   exit 0
 fi
 
@@ -305,15 +305,15 @@ if [ "$MODE" = finish ]; then
   CLAIMER=$(get .pending.claim.seller_key)
   LATEST=$((ENDS > DUE ? ENDS : DUE))
   NOW=$(date +%s)
-  [ "$NOW" -gt $((LATEST + 15)) ] || die "ready at $((LATEST + 15)) (unix), $((LATEST + 15 - NOW))s from now"
+  [ "$NOW" -gt $((LATEST + 15)) ] || miss "ready at $((LATEST + 15)) (unix), $((LATEST + 15 - NOW))s from now"
 
   LENDER=$(repo_json "$ID" | jq -r .lender)
   before=$(credit_of "$LENDER") shares=$(shares_of "$LENDER") bond=$(repo_json "$ID" | jq -r .bond)
   send deployer "$DESK" close_default --repo_id "$ID"
   step "close_default repo $ID (anyone may call)" "$HASH"
-  eq "$(repo_json "$ID" | jq -r .status)" 3 "status Defaulted"
-  eq "$(credit_of "$LENDER")" $((before + bond)) "lender credited the bond"
-  eq "$(shares_of "$LENDER")" "$shares" "lender keeps the shares"
+  agree "$(repo_json "$ID" | jq -r .status)" 3 "status Defaulted"
+  agree "$(credit_of "$LENDER")" $((before + bond)) "lender credited the bond"
+  agree "$(shares_of "$LENDER")" "$shares" "lender keeps the shares"
 
   SELLER=$(addr "$CLAIMER")
   owed=$(repo_json "$CID" | jq -r .owed) bond=$(repo_json "$CID" | jq -r .bond)
@@ -321,9 +321,9 @@ if [ "$MODE" = finish ]; then
   before_t=$(view "$TOKEN" balance --account "$SELLER" | tr -d '"')
   send "$CLAIMER" "$DESK" claim_failed --repo_id "$CID"
   step "claim_failed repo $CID: lender never delivered" "$HASH"
-  eq "$(repo_json "$CID" | jq -r .status)" 2 "status FailedDelivery"
-  eq "$(cash_of "$SELLER")" $((before_c + owed + bond)) "seller gets the payment back and the bond"
-  eq "$(view "$TOKEN" balance --account "$SELLER" | tr -d '"')" "$before_t" "the one unit proof moved nothing"
+  agree "$(repo_json "$CID" | jq -r .status)" 2 "status FailedDelivery"
+  agree "$(cash_of "$SELLER")" $((before_c + owed + bond)) "seller gets the payment back and the bond"
+  agree "$(view "$TOKEN" balance --account "$SELLER" | tr -d '"')" "$before_t" "the one unit proof moved nothing"
   record '.pending.default.closed = true | .pending.claim.closed = true'
   echo "== finished"
   exit 0
@@ -353,10 +353,10 @@ sell() { # offer ; the seller sells 10 shares, sets REPO
   send $SK "$DESK" sell --seller "$SELLER" --offer_id "$1" --units $((10 * U)) --pay_to "$SELLER"
   REPO=$RESULT
   step "sell 10 shares, open repo $REPO" "$HASH"
-  eq "$(shares_of "$SELLER")" $((before_s - 10 * U)) "seller shares"
-  eq "$(shares_of "$lender")" $((before_l + 10 * U)) "lender shares"
-  eq "$(cash_of "$SELLER")" $((before_c + $(repo_field "$REPO" cash | tr -d '"'))) "seller cash"
-  eq "$(shares_of "$DESK")" 0 "desk shares"
+  agree "$(shares_of "$SELLER")" $((before_s - 10 * U)) "seller shares"
+  agree "$(shares_of "$lender")" $((before_l + 10 * U)) "lender shares"
+  agree "$(cash_of "$SELLER")" $((before_c + $(repo_field "$REPO" cash | tr -d '"'))) "seller cash"
+  agree "$(shares_of "$DESK")" 0 "desk shares"
 }
 max_pay() { echo $(($(view "$DESK" owed --repo_id "$1" | tr -d '"') + 100000)); }
 repurchase_ok() { # repo
@@ -367,12 +367,12 @@ repurchase_ok() { # repo
   max=$(max_pay "$1")
   send $SK "$DESK" repurchase --repo_id "$1" --max_pay "$max"
   step "repurchase repo $1" "$HASH"
-  eq "$RESULT" 1 "status Repurchased"
+  agree "$RESULT" 1 "status Repurchased"
   paid=$((before_c - $(cash_of "$SELLER")))
-  [ "$paid" -ge "$cash" ] && [ "$paid" -le "$max" ] || die "paid $paid outside [$cash, $max]"
-  eq "$(credit_of "$lender")" $((before_cr + paid + bond)) "lender credited owed + bond"
-  eq "$(shares_of "$SELLER")" $((before_s + 10 * U)) "seller has the shares back"
-  eq "$(shares_of "$DESK")" 0 "desk shares"
+  [ "$paid" -ge "$cash" ] && [ "$paid" -le "$max" ] || miss "paid $paid outside [$cash, $max]"
+  agree "$(credit_of "$lender")" $((before_cr + paid + bond)) "lender credited owed + bond"
+  agree "$(shares_of "$SELLER")" $((before_s + 10 * U)) "seller has the shares back"
+  agree "$(shares_of "$DESK")" 0 "desk shares"
 }
 repurchase_fault() { # repo, label
   local bond before_c before_s
@@ -380,9 +380,9 @@ repurchase_fault() { # repo, label
   before_c=$(cash_of "$SELLER") before_s=$(shares_of "$SELLER")
   send $SK "$DESK" repurchase --repo_id "$1" --max_pay "$(max_pay "$1")"
   step "$2" "$HASH"
-  eq "$RESULT" 2 "status FailedDelivery"
-  eq "$(cash_of "$SELLER")" $((before_c + bond)) "seller keeps the cash and gets the bond"
-  eq "$(shares_of "$SELLER")" "$before_s" "no shares moved"
+  agree "$RESULT" 2 "status FailedDelivery"
+  agree "$(cash_of "$SELLER")" $((before_c + bond)) "seller keeps the cash and gets the bond"
+  agree "$(shares_of "$SELLER")" "$before_s" "no shares moved"
 }
 
 echo "== offer"
@@ -399,7 +399,7 @@ owed=$(credit_of "$L1")
 before=$(cash_of "$L1")
 send $K1 "$DESK" withdraw --who "$L1"
 step "lender1 withdraws proceeds" "$HASH"
-eq "$(cash_of "$L1")" $((before + owed)) "lender1 paid out"
+agree "$(cash_of "$L1")" $((before + owed)) "lender1 paid out"
 
 echo "== 2. sell, lender frozen, failed delivery pays the bond"
 sell "$OFFER1"
@@ -413,7 +413,7 @@ echo "== 3. sell, default (closed later: term 1h + grace 1h is the minimum)"
 sell "$OFFER1"
 DEFAULT_REPO=$REPO
 DEFAULT_ENDS=$(repo_field "$REPO" grace_ends_at)
-refused "close_default before grace ends" 122 deployer "$DESK" close_default --repo_id "$REPO"
+denied "close_default before grace ends" 122 deployer "$DESK" close_default --repo_id "$REPO"
 
 echo "== 4. roll to a second lender at a lower bid, then repurchase"
 sell "$OFFER1"
@@ -428,11 +428,11 @@ ROLL_HASH=$HASH
 step "roll repo $FIRST into repo $ROLLED" "$HASH"
 short=$((before_c - $(cash_of "$SELLER")))
 bond=$(repo_field "$FIRST" bond | tr -d '"')
-[ "$short" -ge $((U / 10)) ] && [ "$short" -le $((U / 10 + 100000)) ] || die "shortfall $short"
-eq "$(credit_of "$L1")" $((before_cr + 99 * U / 10 + short + bond)) "lender1 credited owed + bond"
-eq "$(repo_field "$FIRST" status)" 4 "status Rolled"
-eq "$(repo_field "$ROLLED" lender)" "$L2" "new lender"
-eq "$(shares_of "$DESK")" 0 "desk shares"
+[ "$short" -ge $((U / 10)) ] && [ "$short" -le $((U / 10 + 100000)) ] || miss "shortfall $short"
+agree "$(credit_of "$L1")" $((before_cr + 99 * U / 10 + short + bond)) "lender1 credited owed + bond"
+agree "$(repo_field "$FIRST" status)" 4 "status Rolled"
+agree "$(repo_field "$ROLLED" lender)" "$L2" "new lender"
+agree "$(shares_of "$DESK")" 0 "desk shares"
 repurchase_ok "$ROLLED"
 
 echo "== 5. seller strips the lender's trustline from the footprint to fake a fault"
@@ -442,31 +442,31 @@ MAX=$(max_pay "$LOCK_REPO")
 S contract invoke --id "$DESK" --source $SK --network $NET --build-only -- \
   repurchase --repo_id "$LOCK_REPO" --max_pay "$MAX" 2>"$LOG" |
   S tx simulate --source $SK --network $NET 2>"$LOG" |
-  S tx decode --output json >"$TMP/sim.json" || die "simulate tampered tx"
+  S tx decode --output json >"$TMP/sim.json" || miss "simulate tampered tx"
 jq --arg l "$L2" --arg c "$CODE" \
   '(.. | objects | select(has("read_write")) | .read_write) |= map(select((.trustline.account_id == $l and (.trustline.asset | tostring | contains($c))) | not))' \
   "$TMP/sim.json" >"$TMP/tampered.json"
-eq "$(($(jq '[.. | objects | .read_write? // empty | .[]] | length' "$TMP/sim.json") - $(jq '[.. | objects | .read_write? // empty | .[]] | length' "$TMP/tampered.json")))" 1 "one footprint key removed"
-SIGNED=$(S tx encode <"$TMP/tampered.json" | S tx sign --sign-with-key $SK --network $NET 2>"$LOG") || die "sign tampered tx"
-BAD_HASH=$(echo "$SIGNED" | S tx hash --network $NET 2>"$LOG") || die "hash tampered tx"
+agree "$(($(jq '[.. | objects | .read_write? // empty | .[]] | length' "$TMP/sim.json") - $(jq '[.. | objects | .read_write? // empty | .[]] | length' "$TMP/tampered.json")))" 1 "one footprint key removed"
+SIGNED=$(S tx encode <"$TMP/tampered.json" | S tx sign --sign-with-key $SK --network $NET 2>"$LOG") || miss "sign tampered tx"
+BAD_HASH=$(echo "$SIGNED" | S tx hash --network $NET 2>"$LOG") || miss "hash tampered tx"
 before_c=$(cash_of "$SELLER")
 if echo "$SIGNED" | S tx send --network $NET >"$LOG" 2>&1; then
-  grep -q '"status": *"FAILED"' "$LOG" || die "tampered transaction succeeded"
+  grep -q '"status": *"FAILED"' "$LOG" || miss "tampered transaction succeeded"
 fi
 step "tampered repurchase fails on chain" "$BAD_HASH" failed
-eq "$(repo_field "$LOCK_REPO" status)" 0 "repo still Open"
-eq "$(cash_of "$SELLER")" "$before_c" "no bond paid"
+agree "$(repo_field "$LOCK_REPO" status)" 0 "repo still Open"
+agree "$(cash_of "$SELLER")" "$before_c" "no bond paid"
 
 echo "== 6. lender locks the shares in a classic DEX offer"
 locked=$(shares_of "$L2")
 classic $K2 manage-sell-offer --selling "$CODE:$ISSUER" --buying native --amount "$locked" --price 1000000:1
 step "lender2 offers every share on the DEX" "$HASH"
-eq "$(shares_of "$L2")" "$locked" "balance still shows the locked shares"
+agree "$(shares_of "$L2")" "$locked" "balance still shows the locked shares"
 repurchase_fault "$LOCK_REPO" "repurchase repo $LOCK_REPO: locked shares, bond paid"
 
 echo "== control: the same shares are refused by a contract the issuer never approved"
-refused "transfer shares to the desk" 11 $SK "$SHARE" transfer --from "$SELLER" --to "$DESK" --amount $U
-eq "$(shares_of "$DESK")" 0 "desk shares"
+denied "transfer shares to the desk" 11 $SK "$SHARE" transfer --from "$SELLER" --to "$DESK" --amount $U
+agree "$(shares_of "$DESK")" 0 "desk shares"
 
 echo "== 7. Signed delivery on Spiko's token: no allowance, the lender signs the shares back"
 for who in $SK $K1; do allow $who; done
@@ -474,7 +474,7 @@ send deployer "$TOKEN" mint --account "$SELLER" --amount 100000000 --caller "$(a
 step "mint 1,000 Spiko test shares to the seller" "$HASH"
 buy_usdc_more() { classic "$1" path-payment-strict-receive --send-asset native --send-max $(($2 * 3 * U)) --destination "$(addr "$1")" --dest-asset "$USDC" --dest-amount $(($2 * U)); step "$1 buys $2 more USDC" "$HASH"; }
 buy_usdc_more $K1 30
-refused "allowance offer on a token without allowances" 110 $K1 "$DESK" post_offer --lender "$L1" \
+denied "allowance offer on a token without allowances" 110 $K1 "$DESK" post_offer --lender "$L1" \
   --asset "$TOKEN" --price 1000000000 --rate_bps 500 --term_secs 3600 --grace_secs 3600 --bond_bps 200 \
   --min_units 1 --units 3000000 --expires_at $(($(date +%s) + 518400))
 send $K1 "$DESK" post_signed_offer --lender "$L1" --asset "$TOKEN" --delivery_secs 3600 --terms \
@@ -487,9 +487,9 @@ signed_sell() { # sells 10 shares into the signed offer, sets REPO
   send $SK "$DESK" sell --seller "$SELLER" --offer_id "$SOFFER" --units 1000000 --pay_to "$SELLER"
   REPO=$RESULT
   step "sell 10 Spiko shares, open repo $REPO" "$HASH"
-  eq "$(spiko_of "$SELLER")" $((before_s - 1000000)) "seller Spiko shares"
-  eq "$(spiko_of "$L1")" $((before_l + 1000000)) "lender Spiko shares"
-  eq "$(spiko_of "$DESK")" 0 "desk Spiko shares"
+  agree "$(spiko_of "$SELLER")" $((before_s - 1000000)) "seller Spiko shares"
+  agree "$(spiko_of "$L1")" $((before_l + 1000000)) "lender Spiko shares"
+  agree "$(spiko_of "$DESK")" 0 "desk Spiko shares"
 }
 request() { # repo ; seller pays what is owed into the desk
   local before owed max
@@ -498,14 +498,14 @@ request() { # repo ; seller pays what is owed into the desk
   send $SK "$DESK" request_return --repo_id "$1" --max_pay "$max"
   step "request_return repo $1" "$HASH"
   owed=$(repo_field "$1" owed | tr -d '"')
-  eq "$(repo_field "$1" status)" 5 "status Returning"
-  eq "$(cash_of "$SELLER")" $((before - owed)) "seller paid exactly what is owed"
+  agree "$(repo_field "$1" status)" 5 "status Returning"
+  agree "$(cash_of "$SELLER")" $((before - owed)) "seller paid exactly what is owed"
 }
 
 signed_sell
 SSELL_HASH=$HASH
 FIRST_SIGNED=$REPO
-refused "repurchase on a signed repo" 129 $SK "$DESK" repurchase --repo_id "$REPO" --max_pay $((20 * U))
+denied "repurchase on a signed repo" 129 $SK "$DESK" repurchase --repo_id "$REPO" --max_pay $((20 * U))
 request "$FIRST_SIGNED"
 REQUEST_HASH=$HASH
 before_cr=$(credit_of "$L1") before_s=$(spiko_of "$SELLER")
@@ -513,19 +513,19 @@ due=$(($(repo_field "$FIRST_SIGNED" owed | tr -d '"') + $(repo_field "$FIRST_SIG
 send $K1 "$DESK" deliver --repo_id "$FIRST_SIGNED"
 DELIVER_HASH=$HASH
 step "lender1 delivers the shares back" "$HASH"
-eq "$(repo_field "$FIRST_SIGNED" status)" 1 "status Repurchased"
-eq "$(spiko_of "$SELLER")" $((before_s + 1000000)) "seller has the shares back"
-eq "$(credit_of "$L1")" $((before_cr + due)) "lender credited owed + bond"
+agree "$(repo_field "$FIRST_SIGNED" status)" 1 "status Repurchased"
+agree "$(spiko_of "$SELLER")" $((before_s + 1000000)) "seller has the shares back"
+agree "$(credit_of "$L1")" $((before_cr + due)) "lender credited owed + bond"
 
-echo "== 8. a return nobody delivers, claimed later by scripts/demo.sh finish"
+echo "== 8. a return nobody delivers, claimed later by bench/demo.sh finish"
 signed_sell
 CLAIM_REPO=$REPO
 before=$(spiko_of "$SELLER")
 send $SK "$TOKEN" transfer --from "$SELLER" --to "$SELLER" --amount 1
 step "Spiko token: transfer(seller, seller, 1) succeeds" "$HASH"
-eq "$(spiko_of "$SELLER")" "$before" "a transfer to oneself moves nothing"
+agree "$(spiko_of "$SELLER")" "$before" "a transfer to oneself moves nothing"
 request "$CLAIM_REPO"
-refused "claim_failed before deliver_by" 132 $SK "$DESK" claim_failed --repo_id "$CLAIM_REPO"
+denied "claim_failed before deliver_by" 132 $SK "$DESK" claim_failed --repo_id "$CLAIM_REPO"
 
 record --argjson r "$DEFAULT_REPO" --argjson e "$DEFAULT_ENDS" --argjson c "$CLAIM_REPO" \
   --argjson d "$(repo_field "$CLAIM_REPO" deliver_by | tr -d '"')" --arg k "$SK" \
@@ -550,9 +550,9 @@ cost() { # hash
 COSTS=$(jq -n --argjson s "$(cost "$SELL_HASH")" --argjson r "$(cost "$REPURCHASE_HASH")" \
   --argjson o "$(cost "$ROLL_HASH")" --argjson a "$(cost "$SSELL_HASH")" --argjson b "$(cost "$REQUEST_HASH")" \
   --argjson d "$(cost "$DELIVER_HASH")" \
-  '{sell:$s, repurchase:$r, roll:$o, signed_sell:$a, request_return:$b, deliver:$d}') || die "cost"
+  '{sell:$s, repurchase:$r, roll:$o, signed_sell:$a, request_return:$b, deliver:$d}') || miss "cost"
 echo "$COSTS" | jq -r 'to_entries[] | "  \(.key): \(.value.instructions) instructions, \(.value.fee_charged_stroops) stroops"'
 
 record --argjson c "$COSTS" '.costs = $c'
 echo "== done: $OUT"
-echo "after $(($(jq -r '[.pending.default.grace_ends_at, .pending.claim.deliver_by] | max' "$OUT") + 15)) (unix) run: scripts/demo.sh finish"
+echo "after $(($(jq -r '[.pending.default.grace_ends_at, .pending.claim.deliver_by] | max' "$OUT") + 15)) (unix) run: bench/demo.sh finish"

@@ -5,6 +5,7 @@ members = ["contracts/desk", "contracts/test_fund", "contracts/spiko_faucet"]
 [workspace.dependencies]
 soroban-sdk = "=30.0.0"
 
+# release wasm for the desk, the fund and the faucet
 [profile.release]
 opt-level = "z"
 overflow-checks = true

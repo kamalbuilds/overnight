@@ -1,5 +1,5 @@
 //! Against Spiko's own token and permission manager, built from their source by
-//! scripts/build-spiko.sh.
+//! bench/build-spiko.sh.
 extern crate std;
 
 use super::*;
@@ -13,7 +13,7 @@ const AMOUNT: i128 = 1_000 * 100_000;
 fn wasm(name: &str) -> std::vec::Vec<u8> {
     let path = std::format!("{}/../../target/spiko/{}.wasm", env!("CARGO_MANIFEST_DIR"), name);
     std::fs::read(&path).unwrap_or_else(|e| {
-        panic!("{}: {}. Run scripts/build-spiko.sh first: these tests use Spiko's contracts.", path, e)
+        panic!("{}: {}. Run bench/build-spiko.sh first: these tests use Spiko's contracts.", path, e)
     })
 }
 

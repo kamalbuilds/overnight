@@ -1,6 +1,6 @@
 # Mutation checks
 
-`scripts/mutate.sh` breaks one guard at a time in a scratch copy, runs that contract's tests, then runs the untouched copy. It exits 1 if any mutation survives. Output of the run that produced this file:
+`bench/mutate.sh` breaks one guard at a time in a scratch copy, runs that contract's tests, then runs the untouched copy. It exits 1 if any mutation survives. Output of the run that produced this file:
 
 ```text
 RED    M1 seller-receive check (a frozen seller must not cost the lender the bond)

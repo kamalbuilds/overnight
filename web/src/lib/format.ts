@@ -33,7 +33,7 @@ export const perShare = (price: bigint, decimals: number) => (price * scale(deci
 export const cashFor = (units: bigint, price: bigint) => (units * price) / UNIT;
 export const bondFor = (cash: bigint, bondBps: number) => (cash * BigInt(bondBps)) / 10_000n;
 
-/** Interest, rounded up, actual/360. Mirrors contracts/INTERFACE.md. */
+/** Interest, rounded up, actual/360. Mirrors contracts/METHODS.md. */
 export function interest(cash: bigint, rateBps: number, elapsedSecs: bigint): bigint {
   const n = cash * BigInt(rateBps) * elapsedSecs;
   return n === 0n ? 0n : (n + YEAR_DENOM - 1n) / YEAR_DENOM;

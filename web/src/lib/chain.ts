@@ -47,7 +47,7 @@ export function withTimeout<T>(p: Promise<T>, ms = 20_000): Promise<T> {
   });
 }
 
-async function fetchJson(url: string, ms = 20_000): Promise<{ status: number; body: any }> {
+async function loadJson(url: string, ms = 20_000): Promise<{ status: number; body: any }> {
   const res = await fetch(url, { signal: AbortSignal.timeout(ms) });
   return { status: res.status, body: await res.json().catch(() => null) };
 }
@@ -76,7 +76,7 @@ export type Progress = (stage: 'preparing' | 'signing' | 'pending', hash?: strin
 const FEE = '1000000';
 
 /** Builds, signs, submits and waits for a final state. Resolves only on SUCCESS. */
-async function submit(
+async function pushSigned(
   signer: Signer,
   op: xdr.Operation,
   soroban: boolean,
@@ -107,7 +107,7 @@ async function submit(
     }
     if (sent.status === 'TRY_AGAIN_LATER') throw new UserError('The network is busy. Nothing was sent. Try again.');
     progress?.('pending', hash);
-    return { hash, value: await settle(hash) };
+    return { hash, value: await pollLedger(hash) };
   } catch (err) {
     if (err instanceof UserError) {
       err.hash ??= hash;
@@ -118,7 +118,7 @@ async function submit(
 }
 
 /** Polls until the transaction is final. A pending transaction is never reported as success. */
-async function settle(hash: string): Promise<unknown> {
+async function pollLedger(hash: string): Promise<unknown> {
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 1500));
@@ -153,12 +153,12 @@ export function invoke(
 ) {
   // a supplied auth tree replaces whatever simulation would have recorded
   const op = Operation.invokeContractFunction({ contract, function: fn, args, auth });
-  return submit(signer, op, true, progress);
+  return pushSigned(signer, op, true, progress);
 }
 
 type Call = { contract: string; fn: string; args: xdr.ScVal[]; calls?: Call[] };
 
-function invocation(c: Call): xdr.SorobanAuthorizedInvocation {
+function authCall(c: Call): xdr.SorobanAuthorizedInvocation {
   return new xdr.SorobanAuthorizedInvocation({
     function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
       new xdr.InvokeContractArgs({
@@ -167,7 +167,7 @@ function invocation(c: Call): xdr.SorobanAuthorizedInvocation {
         args: c.args,
       }),
     ),
-    subInvocations: (c.calls ?? []).map(invocation),
+    subInvocations: (c.calls ?? []).map(authCall),
   });
 }
 
@@ -175,11 +175,11 @@ function invocation(c: Call): xdr.SorobanAuthorizedInvocation {
 export const sourceAuth = (root: Call) =>
   new xdr.SorobanAuthorizationEntry({
     credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
-    rootInvocation: invocation(root),
+    rootInvocation: authCall(root),
   });
 
 export function trust(signer: Signer, code: string, issuer: string, progress?: Progress) {
-  return submit(signer, Operation.changeTrust({ asset: new Asset(code, issuer) }), false, progress);
+  return pushSigned(signer, Operation.changeTrust({ asset: new Asset(code, issuer) }), false, progress);
 }
 
 /** XLM needed on the testnet DEX to receive `amount` of an asset, with the route. */
@@ -191,7 +191,7 @@ export async function quoteBuy(code: string, issuer: string, amount: string) {
     destination_asset_issuer: issuer,
     destination_amount: amount,
   });
-  const { status, body } = await fetchJson(`${HORIZON_TESTNET}/paths/strict-receive?${q}`);
+  const { status, body } = await loadJson(`${HORIZON_TESTNET}/paths/strict-receive?${q}`);
   const best = body?._embedded?.records?.[0];
   if (status !== 200 || !best) throw new UserError('The testnet DEX has no offers for that amount of USDC right now.');
   return {
@@ -212,7 +212,7 @@ export async function buyWithXlm(signer: Signer, code: string, issuer: string, a
     destAmount: amount,
     path: q.path,
   });
-  return submit(signer, op, false, progress);
+  return pushSigned(signer, op, false, progress);
 }
 
 // asked over RPC: a Horizon 404 for a new account would show up as a console error
@@ -228,9 +228,9 @@ export async function accountExists(address: string): Promise<boolean> {
 
 export async function friendbot(address: string): Promise<string | null> {
   if (await accountExists(address)) return null;
-  const { status, body } = await fetchJson(`${FRIENDBOT}?addr=${address}`, 45_000);
+  const { status, body } = await loadJson(`${FRIENDBOT}?addr=${address}`, 45_000);
   if (status === 200 && body?.hash) {
-    await settle(body.hash);
+    await pollLedger(body.hash);
     return body.hash;
   }
   if (await accountExists(address)) return null;

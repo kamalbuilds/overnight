@@ -10,12 +10,12 @@ Shares go straight from one approved holder's wallet to another. The contract ho
 
 *One full repo in the app, on testnet, with our own deployment of Spiko's fund token.*
 
-## Who it is for
+## Sellers and lenders
 
 - **The seller:** a treasury or fund desk that holds tokenized fund shares and needs USDC before the fund pays out a redemption.
 - **The lender:** another approved holder with idle USDC that wants a short, secured return.
 
-The first target is Spiko's money market funds. On Stellar mainnet USTBL has 453 holders, SAFO 1,250 and EUTBL 1,751, and every holder account can sign with its own key. USTBL shares have moved between holders 198 times ([method and sources](gtm/overnight/KILL.md), read 2026-12-28).
+The first target is Spiko's money market funds. On Stellar mainnet USTBL has 453 holders, SAFO 1,250 and EUTBL 1,751, and every holder account can sign with its own key. USTBL shares have moved between holders 198 times (read 2026-12-28).
 
 ## The problem
 
@@ -42,9 +42,9 @@ There is no price oracle, no liquidation, no admin key, no upgrade path and no f
 ### Two ways to return shares
 
 - **Allowance:** for Stellar Asset Contract shares. The lender's approval lets the desk return the shares when the seller pays.
-- **Signed delivery:** for tokens without allowances, such as Spiko's. The seller requests the return, and the lender signs the delivery or loses the bond. It is safe only for tokens where a holder cannot change its own right to receive. [contracts/INTERFACE.md](contracts/INTERFACE.md) gives the exact conditions.
+- **Signed delivery:** for tokens without allowances, such as Spiko's. The seller requests the return, and the lender signs the delivery or loses the bond. It is safe only for tokens where a holder cannot change its own right to receive. [contracts/METHODS.md](contracts/METHODS.md) gives the exact conditions.
 
-## Live on Stellar testnet
+## Deployed on testnet
 
 | Contract | Address |
 |---|---|
@@ -69,26 +69,26 @@ There is no price oracle, no liquidation, no admin key, no upgrade path and no f
 
 Every transaction is in [deployments/testnet.json](deployments/testnet.json).
 
-## How to run
+## From a clone
 
 You need Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, `curl`, `git` and GNU `timeout`.
 
 **Run the whole thing on testnet with fresh accounts:**
 
 ```sh
-scripts/build-spiko.sh && scripts/demo.sh
+bench/build-spiko.sh && bench/demo.sh
 ```
 
 It deploys the contracts, plays the scenarios and rewrites `deployments/testnet.json` with your own transactions. Two of them wait for a deadline: a seller who never buys back, and a lender who never delivers. About two hours later, close both with:
 
 ```sh
-scripts/demo.sh finish
+bench/demo.sh finish
 ```
 
 **Check the recorded deployment, without keys:**
 
 ```sh
-stellar contract build && scripts/build-spiko.sh && node scripts/verify.mjs
+stellar contract build && bench/build-spiko.sh && node bench/verify.mjs
 ```
 
 It checks each transaction, compares the deployed code with your local build, and confirms that the desk holds zero shares. It exits 1 on any mismatch.
@@ -96,7 +96,7 @@ It checks each transaction, compares the deployed code with your local build, an
 **Run the tests:**
 
 ```sh
-scripts/build-spiko.sh && cargo test
+bench/build-spiko.sh && cargo test
 ```
 
 **Run the web app:**
@@ -114,17 +114,17 @@ Open **Try it**. It needs no wallet: throwaway testnet accounts play every party
 | `contracts/desk` | The repo desk |
 | `contracts/test_fund` | Plays the fund issuer on testnet: approves visitors and mints test shares |
 | `contracts/spiko_faucet` | Lets a testnet visitor onto the allowlist of our Spiko deployment |
-| `contracts/INTERFACE.md` | Functions, errors, events and token conditions |
+| `contracts/METHODS.md` | Functions, errors, events and token conditions |
 | `contracts/MUTATIONS.md` | Guards removed one at a time, and the tests that catch each |
-| `audit/FINDINGS.md` | Our internal adversarial review, with a test for each finding |
+| `threat/FINDINGS.md` | Our internal adversarial review, with a test for each finding |
 | `web` | The app. Static, with no backend |
 
-## What is real and what is a test asset
+## Spiko shares and the test fund
 
 - The desk contract, its transactions and Circle's testnet USDC are real testnet objects.
 - `TESTFUND` is a test share that we issue. It has the same three issuer controls as a regulated fund share: approval, freeze and clawback.
 - The Spiko token on testnet is **our own deployment** of [Spiko's public source](https://github.com/spiko-tech/stellar-contracts) at commit `60b7110`, unmodified. Its shares have no value. Spiko has not reviewed or endorsed Overnight.
 - The standing offers on the desk are ours.
 - No Spiko holder has used Overnight, and we have not asked Spiko whether its fund terms allow a repo.
-- Overnight runs on testnet. The review in `audit/` is our own work, not a third-party audit.
+- Overnight runs on testnet. The review in `threat/` is our own work, not a third-party audit.
 - A lender who fails keeps the shares and has paid the price plus the bond. The app shows the seller that amount before they sign, so they can compare it with what the shares are worth to them.

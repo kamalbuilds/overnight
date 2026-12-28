@@ -105,7 +105,7 @@ async function main() {
     check(tx.successful === want, s.step, `${s.hash} ${tx.successful ? "succeeded" : "failed"}`);
   }
 
-  console.log("\ncontract code (local builds: stellar contract build, scripts/build-spiko.sh)");
+  console.log("\ncontract code (local builds: stellar contract build, bench/build-spiko.sh)");
   for (const [name, file] of [
     ["desk", "target/wasm32v1-none/release/desk.wasm"],
     ["test_fund", "target/wasm32v1-none/release/test_fund.wasm"],
@@ -179,6 +179,6 @@ async function main() {
 main()
   .catch((e) => check(false, "verification could not finish", e.message))
   .finally(() => {
-    console.log(failed ? `\n${failed} check(s) failed` : "\nall checks passed");
+    console.log(failed ? `\n${failed} check(s) failed` : "\ndesk checks hold");
     process.exit(failed ? 1 : 0);
   });

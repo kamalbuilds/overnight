@@ -1,4 +1,4 @@
-name: ci
+name: desk
 
 on:
   push:
@@ -8,20 +8,19 @@ permissions:
   contents: read
 
 jobs:
-  contracts:
+  soroban:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install
       - uses: stellar/stellar-cli@91ab0ef30cfe5c01264433970f496d54fac70b7a # v30.1.0
         with:
-          # required when pinned by sha: the action otherwise reads the version from the ref
           version: "30.1.0"
-      - run: scripts/build-spiko.sh
+      - run: bench/build-spiko.sh
       - run: stellar contract build
       - run: cargo test
 
-  web:
+  app:
     runs-on: ubuntu-latest
     defaults:
       run:

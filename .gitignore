@@ -1,3 +1,4 @@
+# local builds and chain keys
 target/
 node_modules/
 dist/

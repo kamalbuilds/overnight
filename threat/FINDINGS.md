@@ -1,8 +1,8 @@
 # Overnight desk: adversarial audit
 
-Scope: `contracts/desk` and `contracts/test_fund`. Everything outside `audit/` was read only.
+Scope: `contracts/desk` and `contracts/test_fund`. Everything outside `threat/` was read only.
 Part 1 is Allowance mode at commit af36a4a (desk/src/lib.rs sha256 20fe0c22...759e). Line numbers in part 1 refer to that commit.
-Part 2 is Signed mode, from the SPEC.md design and the uncommitted desk/src/lib.rs with sha256 91e08f5f...f407. Line numbers in part 2 refer to that file.
+Part 2 is Signed mode, from the DESK.md design and the uncommitted desk/src/lib.rs with sha256 91e08f5f...f407. Line numbers in part 2 refer to that file.
 
 | id | severity | state in 91e08f5f |
 |---|---|---|
@@ -18,29 +18,29 @@ Part 2 is Signed mode, from the SPEC.md design and the uncommitted desk/src/lib.
 | F-06 cash issuer blocks the desk | Low, external | open |
 | F-07, F-08 signatures that miss a state change | Low | open, client side |
 | S-05 seller cash waits in Returning without pay | Low | open, by design |
-| F-09 I1 is not an equality | Info | open, SPEC.md wording |
+| F-09 I1 is not an equality | Info | open, DESK.md wording |
 
 How to run:
 
 ```
-cd audit/poc && ./sync.sh && cargo test sound      # attacks that failed, must be green
-cd audit/poc && ./sync.sh && cargo test findings   # each test states the safe property, red = finding open
+cd threat/poc && ./sync.sh && cargo test sound      # attacks that failed, must be green
+cd threat/poc && ./sync.sh && cargo test findings   # each test states the safe property, red = finding open
 ```
 
-`sync.sh` copies the current contract source. Commit 86f302d holds the crate with the af36a4a source, where every F test is red. The crate now holds 91e08f5f. `audit/fixes.patch` (against af36a4a) holds the fixes for F-02 to F-05 and `audit/fixes-signed.patch` (against 91e08f5f) those for S-01 and S-02. Each turned its tests green and left the sound tests green.
+`sync.sh` copies the current contract source. Commit 86f302d holds the crate with the af36a4a source, where every F test is red. The crate now holds 91e08f5f. `threat/fixes.patch` (against af36a4a) holds the fixes for F-02 to F-05 and `threat/fixes-signed.patch` (against 91e08f5f) those for S-01 and S-02. Each turned its tests green and left the sound tests green.
 
 No Critical was found in either mode. No path was found that takes the desk's cash or another user's deposit.
 
 ## Part 1: Allowance mode findings, by money at risk
 
 ### F-01 High (economic): a lender profits by failing whenever the haircut is larger than the bond
-- Where: terms rule in SPEC.md; `repurchase` fault branch, lib.rs:446.
+- Where: terms rule in DESK.md; `repurchase` fault branch, lib.rs:446.
 - Rule: the lender ends with shares worth V for price * (1 + bond). If price * (1 + bond) < V, failing beats honouring. Failing costs one `approve(desk, 0)`; the lender keeps the shares.
 - Measured, 1,000 shares worth 1.00, price 0.95, bond 2%, rate 5%, 7 days: honouring earns the lender 0.92, failing earns 31.00. The seller loses 31.00.
 - Break-even bond is V / price - 1: 2.05% at price 0.98, 5.27% at 0.95, 11.12% at 0.90. The 50% cap covers prices down to 0.667.
 - The demo terms (price 1.00, bond 2%) are on the safe side by 2%.
 - Test: `f01_lender_must_not_profit_from_failing`.
-- Smallest fix: the contract cannot know V, so it cannot enforce this. Show "if the lender fails you end with price * (1 + bond) per share" beside every offer before the seller signs, and state the break-even in SPEC.md. An on-chain option is a `min_keep` argument on `sell` that reverts when cash + bond is lower.
+- Smallest fix: the contract cannot know V, so it cannot enforce this. Show "if the lender fails you end with price * (1 + bond) per share" beside every offer before the seller signs, and state the break-even in DESK.md. An on-chain option is a `min_keep` argument on `sell` that reverts when cash + bond is lower.
 
 ### F-02 Medium: anyone with one lot of shares can empty any offer for free
 - Where: `owed_at`, lib.rs:720. Zero elapsed seconds means zero interest.
@@ -60,12 +60,12 @@ No Critical was found in either mode. No path was found that takes the desk's ca
 - Steps: the share token calls a compliance hook inside transfer. The seller is a contract that calls repurchase through a chain of contracts. At the right depth the desk's reads fit under the host's 100 frame limit, but the hook inside transfer_from does not. That error can be caught, so both the delivery and the lender to lender probe fail and the honest lender is judged at fault. Seen at a chain of 97: the seller holds price + bond, the lender loses the bond.
 - Not possible with a Stellar Asset Contract: its transfer makes no further call, so it succeeds wherever the reads do.
 - Test: `f04_call_depth_must_not_make_a_lender_fault`. It runs on the native host with resource limits off. Whether 97 nested Wasm calls fit in a network transaction is UNPROVEN.
-- Smallest fix: in Allowance mode require `asset.executable() == Some(Executable::StellarAsset)`. SPEC.md already limits the mode to those shares.
+- Smallest fix: in Allowance mode require `asset.executable() == Some(Executable::StellarAsset)`. DESK.md already limits the mode to those shares.
 
 ### F-05 Low: a lender who sold the shares recovers the bond when the seller is frozen
 - Where: lib.rs:408 is checked before the lender fault.
 - Steps: the issuer freezes the seller, the lender disposes of the shares, repurchase returns SellerCannotReceive, grace ends, close_default credits the bond to the lender.
-- This is the outcome SPEC.md states in repurchase step 1, so it is a spec decision. The seller loses the bond they were owed.
+- This is the outcome DESK.md states in repurchase step 1, so it is a spec decision. The seller loses the bond they were owed.
 - Test: `f05_lender_without_shares_must_not_recover_the_bond`.
 - Fix if wanted: judge a lender whose balance or allowance is below the units before the seller check. Keep the seller check ahead of "lender not authorized", so a freeze of both still counts against nobody.
 
@@ -73,7 +73,7 @@ No Critical was found in either mode. No path was found that takes the desk's ca
 - Where: lib.rs:419. Horizon on 2026-12-27: USDC on mainnet and on testnet has auth_revocable true and auth_clawback_enabled false.
 - Steps: Circle freezes the desk's balance. Every repurchase reverts with token error 11, grace ends, and each repo closes as a default. Sellers lose the haircut and all cash in the desk is stuck until unfrozen.
 - Test: `f06_cash_issuer_block_must_not_default_a_paying_seller`.
-- Partial fix: make close_default revert while the desk is not authorized on the cash. Otherwise state the trust in SPEC.md.
+- Partial fix: make close_default revert while the desk is not authorized on the cash. Otherwise state the trust in DESK.md.
 
 ### F-07 Low: a repurchase signed while the lender is at fault reverts if the lender repairs first
 - Where: lib.rs:419. The simulated signature has no cash transfer in it.
@@ -87,13 +87,13 @@ No Critical was found in either mode. No path was found that takes the desk's ca
 
 ### F-09 Info: I1 is not an equality
 - Anyone can send cash to the desk. Test: `f09_i1_must_hold_after_a_donation`. The surplus stays in the desk forever.
-- Fix: write I1 as "cash balance >= ..." in SPEC.md.
+- Fix: write I1 as "cash balance >= ..." in DESK.md.
 
 ## Issuer actions while a repo is open
 
 Measured by `issuer_actions_by_state`: 1,000 shares, price 0.95, bond 2%, before interest.
 
-| action | status | seller cash | lender cash | lender shares | matches SPEC.md |
+| action | status | seller cash | lender cash | lender shares | matches DESK.md |
 |---|---|---|---|---|---|
 | lender frozen | FailedDelivery | +969 | -969 | 1,000 frozen | yes |
 | lender clawed back | FailedDelivery | +969 | -969 | 0 | yes |
@@ -116,7 +116,7 @@ Run by a test in `sound.rs`:
 - Views return at most 50 items for any argument.
 - The approval outlives offer life, term and grace at 5 second ledgers, and still does down to about 1.2 seconds per ledger with today's 3,110,400 ledger maximum.
 
-Run on testnet with `audit/testnet/footprint.sh` (own test cash, own shares, desk CB7AHD2PUDYIAX3Y4RTDYF2QR532ABSQBEUNGZLFQTOEZM7XETB2SKG6, wasm 815fb68b...51f4). A seller tampers with the resources of their own repurchase:
+Run on testnet with `threat/testnet/footprint.sh` (own test cash, own shares, desk CB7AHD2PUDYIAX3Y4RTDYF2QR532ABSQBEUNGZLFQTOEZM7XETB2SKG6, wasm 815fb68b...51f4). A seller tampers with the resources of their own repurchase:
 
 | transaction | result | repo after |
 |---|---|---|
@@ -147,14 +147,14 @@ The core of the design holds. `deliver` reverts on any failure and does not gues
 - Steps: the seller requests the return, the issuer pauses the token until after deliver_by, then unpauses. deliver is refused although nobody has claimed. The seller's proof now passes and claim_failed pays the bond.
 - While the pause lasts the seller cannot claim either, because the one unit proof fails. That part works.
 - Test: `s02_lender_must_be_able_to_deliver_after_a_pause_if_unclaimed`.
-- Smallest fix, tested: let deliver work for as long as the repo is Returning. Remaining case: after the unpause the lender and the seller race, and a seller who claims first still takes the bond. SPEC.md says "while now <= deliver_by" and would need the change.
+- Smallest fix, tested: let deliver work for as long as the repo is Returning. Remaining case: after the unpause the lender and the seller race, and a seller who claims first still takes the bond. DESK.md says "while now <= deliver_by" and would need the change.
 
 ### S-03 High where the token allows it: the seller blocks itself, then claims
 - Where: `claim_failed`, lib.rs:571. The proof shows the seller can receive at claim time, not during the window.
 - Steps, on a token where a holder can block and unblock its own account: request_return, block, wait for deliver_by, unblock, claim_failed. The seller gains the bond, 20 per 1,000. With the S-01 and S-02 fixes it still works, because unblock and claim can share one transaction.
 - Test: `s03_seller_must_not_block_itself_and_take_the_bond`.
 - Spiko at commit 60b7110, read in the source, not run: `renounce_role` panics for the whitelisted role, and only a holder of the whitelister role can revoke it. So the seller has no on-chain way to do this. Spiko's docs say an investor adds a wallet in their account settings. Whether they can also remove one there is UNPROVEN. If they can, this attack works on Spiko.
-- No on-chain fix was found: the desk cannot tell a missing signature from a token's refusal, so it cannot record why a delivery failed. State it in SPEC.md: Signed mode is safe only for tokens where a holder cannot change its own right to receive. Show lenders which tokens were checked.
+- No on-chain fix was found: the desk cannot tell a missing signature from a token's refusal, so it cannot record why a delivery failed. State it in DESK.md: Signed mode is safe only for tokens where a holder cannot change its own right to receive. Show lenders which tokens were checked.
 
 ### S-04 Medium where the token has a holding cap: the proof passes while delivery cannot
 - Where: `claim_failed` moves one raw unit from the seller to itself, lib.rs:580.

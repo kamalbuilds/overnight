@@ -1,5 +1,5 @@
 //! Each test states the property that SHOULD hold, so it FAILS while the finding
-//! is open and passes once it is fixed. Ids match audit/FINDINGS.md.
+//! is open and passes once it is fixed. Ids match threat/FINDINGS.md.
 use super::*;
 use soroban_sdk::{
     testutils::{MockAuth, MockAuthInvoke},

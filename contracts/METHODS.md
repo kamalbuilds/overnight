@@ -2,7 +2,7 @@
 
 Source of truth for the web and script lanes. Soroban, soroban-sdk 30.0.0. Amounts are i128 in 7-decimal units. UNIT = 10_000_000. Times are unix seconds (u64). Ids start at 1.
 
-## Differences from SPEC.md (read these)
+## Differences from DESK.md (read these)
 
 1. `repurchase(repo_id, max_pay)` and `roll(repo_id, offer_id, max_pay)` take a third argument. The amount owed grows every second, and Soroban authorization pins the exact arguments of the cash transfer, so a signed `owed` would never match at execution. The desk pulls `max_pay` and returns the unused part in the same call. Send `max_pay = owed(repo_id) + a few minutes of interest`. For `roll`, send `max_pay = 0` when the new cash clearly covers the old debt (nothing is pulled).
 2. Lender fault also covers a lender whose shares are locked (classic DEX selling liabilities): `balance` still shows them but the transfer fails. If delivery fails, the desk probes a lender to lender transfer of the same units. Probe fails: lender fault. Probe succeeds: the failure is on the seller side and the call reverts.

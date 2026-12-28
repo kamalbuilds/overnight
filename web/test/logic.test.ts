@@ -12,7 +12,7 @@ test('amounts round trip at 7 decimals', () => {
   assert.throws(() => parseAmount('-1'));
 });
 
-test('cash, bond and interest match contracts/INTERFACE.md', () => {
+test('cash, bond and interest match contracts/METHODS.md', () => {
   const cash = cashFor(500n * UNIT, UNIT);
   assert.equal(cash, 500n * UNIT);
   assert.equal(bondFor(cash, 500), 25n * UNIT);

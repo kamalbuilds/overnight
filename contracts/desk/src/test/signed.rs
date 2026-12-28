@@ -1,5 +1,5 @@
 //! Signed delivery against Spiko's own token and permission manager, built from
-//! their source by scripts/build-spiko.sh. No allowance exists on that token.
+//! their source by bench/build-spiko.sh. No allowance exists on that token.
 use super::*;
 use soroban_sdk::{
     testutils::{MockAuth, MockAuthInvoke},
@@ -18,7 +18,7 @@ const DAY: u64 = 86_400;
 fn wasm(name: &str) -> StdVec<u8> {
     let path = std::format!("{}/../../target/spiko/{}.wasm", env!("CARGO_MANIFEST_DIR"), name);
     std::fs::read(&path).unwrap_or_else(|e| {
-        panic!("{}: {}. Run scripts/build-spiko.sh first: these tests use Spiko's contracts.", path, e)
+        panic!("{}: {}. Run bench/build-spiko.sh first: these tests use Spiko's contracts.", path, e)
     })
 }
 
