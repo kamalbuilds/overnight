@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bondFor, cashFor, contractPrice, perShare, fmt, interest, parseAmount, plain, repoHashes, UNIT } from '../src/lib/format.ts';
+import { ask } from '../src/lib/ask.ts';
 import { explain } from '../src/lib/errors.ts';
 
 test('amounts round trip at 7 decimals', () => {
@@ -57,4 +58,16 @@ test('a repo only ever gets its own recorded hashes', async () => {
   assert.deepEqual(repoHashes(steps, 3n), { sell: undefined, buyBack: undefined });
   // "repurchase repo 4: bond to seller" ended in a failed delivery, not a buy back
   assert.equal(repoHashes(steps, 4n).buyBack, undefined);
+});
+
+test('a busy network is asked again, any other failure is not', async () => {
+  let asked = 0;
+  const busyOnce = async () => {
+    if (++asked === 1) throw { code: -32004, message: 'preflight queue full; retry later' };
+    return 'answer';
+  };
+  assert.equal(await ask(busyOnce), 'answer');
+  assert.equal(asked, 2);
+  await assert.rejects(ask(async () => { asked++; throw new Error('Error(Contract, #415)'); }), /#415/);
+  assert.equal(asked, 3);
 });

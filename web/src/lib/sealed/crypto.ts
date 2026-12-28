@@ -40,6 +40,7 @@ export const toBytes = (v: bigint, size = 32) => {
   for (let i = size - 1; i >= 0; i--, v >>= 8n) out[i] = Number(v & 255n);
   return out;
 };
+export const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 export const fromBytes = (b: Uint8Array) => b.reduce((v, x) => (v << 8n) | BigInt(x), 0n);
 
 /** x || y, big endian. The identity is all zeros, as in the contract. */
@@ -148,14 +149,19 @@ export function makeNote(senderVk: bigint, toPvk: P, amount: bigint, sigma: bigi
   };
 }
 
-/** Opens a note with the recipient's viewing key. Throws when the note does not carry what it says. */
-export function openNote(vk: bigint, note: Note): Opening {
-  const sigma = fromBytes(note.sigma);
-  const s = ecdh(vk, decodePoint(note.r_e_point));
-  const opening = {
-    v: mod(fromBytes(note.v_tilde) - hash(TAG.transferAmount, s, sigma), R),
+/** What a payment event says to its recipient. The token proved it before it published the event. */
+export function received(vk: bigint, e: Omit<Note, 'commitment'>): Opening {
+  const sigma = fromBytes(e.sigma);
+  const s = ecdh(vk, decodePoint(e.r_e_point));
+  return {
+    v: mod(fromBytes(e.v_tilde) - hash(TAG.transferAmount, s, sigma), R),
     r: hash(TAG.transferBlind, s, sigma),
   };
+}
+
+/** Opens a note with the recipient's viewing key. Throws when the note does not carry what it says. */
+export function openNote(vk: bigint, note: Note): Opening {
+  const opening = received(vk, note);
   if (!opens(opening, note.commitment)) throw new Error('This note does not open with your key');
   return opening;
 }

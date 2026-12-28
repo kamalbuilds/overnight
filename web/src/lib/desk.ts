@@ -154,21 +154,7 @@ export const deliver = (s: Signer, repo: bigint, progress?: Progress) =>
 export const claimFailed = (s: Signer, repo: bigint, progress?: Progress) =>
   invoke(s, ids().desk, 'claim_failed', [u64(repo)], progress);
 
-const allowance = (share: string, owner: string) => view<bigint>(share, 'allowance', [addr(owner), addr(ids().desk)]);
-
-/** The signed approve pins the allowance sum, so if a fill or buy back moved it, simulate and sign once more. */
-export async function postOffer(s: Signer, t: OfferTerms, progress?: Progress) {
-  const before = await allowance(t.asset, s.address);
-  try {
-    return await sendOffer(s, t, progress);
-  } catch (e) {
-    if (e instanceof UserError && e.refused && (await allowance(t.asset, s.address)) !== before)
-      return sendOffer(s, t, progress);
-    throw e;
-  }
-}
-
-const sendOffer = (s: Signer, t: OfferTerms, progress?: Progress) =>
+export const postOffer = (s: Signer, t: OfferTerms, progress?: Progress) =>
   invoke(
     s,
     ids().desk,
@@ -224,6 +210,11 @@ export const withdraw = (s: Signer, progress?: Progress) =>
 
 export const faucetAmount = () => view<bigint>(ids().spikoFaucet, 'amount');
 export const hasClaimed = (who: string) => view<boolean>(ids().spikoFaucet, 'has_claimed', [addr(who)]);
+/** Whether the issuer's permission manager lists this address, read from the chain. */
+export const isAllowlisted = async (who: string) => {
+  const role = await view<number | null | undefined>(ids().spikoManager, 'has_role', [addr(who), nativeToScVal('WLISTED', { type: 'symbol' })]);
+  return role !== null && role !== undefined;
+};
 export const claim = (s: Signer, progress?: Progress) =>
   invoke(s, ids().spikoFaucet, 'claim', [addr(s.address)], progress);
 /** Simulates a claim and returns the faucet's refusal code; null if it would be accepted. Nothing is sent. */

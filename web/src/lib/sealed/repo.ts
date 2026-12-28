@@ -1,43 +1,33 @@
 // Calls for a sealed repo: a repo whose price, interest and bond are carried by the confidential cash token.
-import { Address, Operation, nativeToScVal, xdr } from '@stellar/stellar-sdk';
-import { addr, eventsOf, i128, invoke, invokeTogether, pushSigned, u32, view, type Progress, type Sent, type Signer } from '../chain.ts';
+import { Address, Operation, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { ask } from '../ask.ts';
+import { addr, eventsOf, i128, invoke, invokeTogether, pushSigned, server, u32, view, type Progress, type Sent, type Signer } from '../chain.ts';
 import { UserError } from '../errors.ts';
+import {
+  type Agreed, type CashAccount, type Later, type Sealed, type SealedRepo, type Seen, checkForLender, checkForSeller, repoKeys,
+} from './agree.ts';
 import {
   auditTransfer,
   type Keys, type Note, type Opening, EMPTY, addressField, decodePoint, encodePoint, fold, fromBytes, keysFor, makeNote, openNote,
-  randomField, ready, repoSecret, samePoint, spentBlind, transferValues, withdrawValues,
+  opens, randomField, ready, received, samePoint, spentBlind, toHex, transferValues, withdrawValues,
 } from './crypto.ts';
 import { proveRegister, proveTransfer, proveWithdraw } from './prove.ts';
-
-export type Sealed = { cash: string; repoWasm: string; auditorId: number; auditorKey: Uint8Array };
 
 export const SEALED_STATUS = [
   'Created', 'Funded', 'Open', 'Returning', 'Repurchased', 'FailedDelivery', 'Defaulted', 'Unwound', 'Cancelled',
 ] as const;
 export type SealedStatus = (typeof SEALED_STATUS)[number];
+/** How long after `deliver_by` the seller can claim before the repo can be unwound. */
+export const CLAIM_SECS = 7 * 86_400;
 
-export type SealedTerms = {
-  lender: string;
-  seller: string;
-  shares: string;
-  units: bigint;
-  cash: string;
-  open_by: bigint;
-  term_secs: bigint;
-  grace_secs: bigint;
-  delivery_secs: bigint;
-};
-export type SealedRepo = {
-  terms: SealedTerms;
-  status: number;
-  notes: { bond?: Note; price?: Note; repay?: Note; refund?: Note };
-  matures_at: bigint;
-  grace_ends_at: bigint;
-  deliver_by: bigint;
-};
 
-/** One party on the confidential token. `spend` is what its on-chain balance commitment opens to. */
-export type Party = { signer: Signer; keys: Keys; spend: Opening };
+export type { Agreed, Later, Sealed } from './agree.ts';
+
+/**
+ * One party on the confidential token. `spend` is what its on-chain balance commitment opens to.
+ * `since` is where to look for payments not merged yet: a ledger, then the event of the last merge.
+ */
+export type Party = { signer: Signer; keys: Keys; spend: Opening; since: string };
 
 const bytes = (b: Uint8Array) => nativeToScVal(b);
 const struct = (fields: Record<string, xdr.ScVal>) =>
@@ -53,13 +43,12 @@ const envelope = (payload: Record<string, Uint8Array>, proof: Uint8Array) =>
   bytes(struct({ payload: byteStruct(payload), proof: bytes(proof) }).toXdr());
 const noteArg = ({ commitment, r_e_point, sigma, v_tilde }: Note) => byteStruct({ commitment, r_e_point, sigma, v_tilde });
 
-type OnChain = {
-  spending_public_key: Uint8Array;
-  viewing_public_key: Uint8Array;
-  spendable_commitment: Uint8Array;
-  receiving_commitment: Uint8Array;
-};
-export const cashAccount = (s: Sealed, who: string) => view<OnChain>(s.cash, 'confidential_balance', [addr(who)]);
+export const cashAccount = (s: Sealed, who: string) => view<CashAccount>(s.cash, 'confidential_balance', [addr(who)]);
+/** A proof for any other balance would be refused, so a mismatch stops here with its reason. */
+async function mustHold(s: Sealed, who: string, spend: Opening) {
+  if (!opens(spend, (await cashAccount(s, who)).spendable_commitment))
+    throw new UserError('The sealed balance on the chain is not the one this page has on record, so no payment was made.');
+}
 export const getSealed = (id: string) => view<SealedRepo>(id, 'repo');
 
 async function registerData(s: Sealed, keys: Keys, who: string) {
@@ -70,28 +59,71 @@ async function registerData(s: Sealed, keys: Keys, who: string) {
 export async function joinCash(s: Sealed, signer: Signer, progress?: Progress): Promise<{ party: Party; sent: Sent }> {
   await ready();
   const keys = keysFor(randomField(), addressField(s.cash));
+  const { sequence } = await ask(() => server.getLatestLedger());
   const data = await registerData(s, keys, signer.address);
   const sent = await invoke(signer, s.cash, 'register', [addr(signer.address), u32(s.auditorId), data], progress);
-  return { party: { signer, keys, spend: EMPTY }, sent };
+  return { party: { signer, keys, spend: EMPTY, since: String(sequence) }, sent };
 }
 
 /** The amount of a deposit is public. What happens to it afterwards is not. */
 export async function sealCash(s: Sealed, p: Party, amount: bigint, progress?: Progress): Promise<Sent> {
   const who = addr(p.signer.address);
   const sent = await invoke(p.signer, s.cash, 'deposit', [who, who, i128(amount)], progress);
-  await mergeIn(s, p, { v: amount, r: 0n });
+  await mergeIn(s, p);
   return sent;
 }
 
-/** Folds what the account received into what it can spend. */
-export async function mergeIn(s: Sealed, p: Party, received: Opening, progress?: Progress): Promise<Sent> {
+const topic = (...names: string[]) => names.map((n) => (n === '*' ? n : nativeToScVal(n, { type: 'symbol' }).toXdr('base64')));
+
+/**
+ * Everything the account received up to one of its merges, read from the token's events. Anyone may
+ * pay an account, so the sum can be more than the payment its owner waits for.
+ */
+async function receivedUntil(s: Sealed, p: Party, merge: string): Promise<{ total: Opening; since: string }> {
+  const me = addr(p.signer.address).toXdr('base64');
+  const filters = [{
+    type: 'contract' as const,
+    contractIds: [s.cash],
+    topics: [
+      [...topic('deposit', '*'), me],
+      [...topic('transfer', '*'), me],
+      [...topic('spender_transfer', '*', '*'), me],
+      [...topic('merge'), me],
+    ],
+  }];
+  let total = EMPTY;
+  let from: { cursor: string } | { startLedger: number } = p.since.includes('-') ? { cursor: p.since } : { startLedger: Number(p.since) };
+  for (const deadline = Date.now() + 60_000; Date.now() < deadline; ) {
+    const page = await ask(() => server.getEvents({ ...from, filters, limit: 100 }));
+    for (const e of page.events) {
+      const name = scValToNative(e.topic[0]);
+      if (name === 'merge') {
+        if (e.txHash === merge) return { total, since: e.id };
+        continue;
+      }
+      const data = scValToNative(e.value);
+      total = fold(total, name === 'deposit' ? { v: amountOf(data), r: 0n } : received(p.keys.vk, { ...data, sigma: data.sigma ?? data.sigma_a_new }));
+    }
+    from = { cursor: page.cursor };
+    if (!page.events.length) await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new UserError('The network did not return the payments of this account in time. Try again.', merge);
+}
+const amountOf = (data: bigint | { amount: bigint }) => (typeof data === 'bigint' ? data : data.amount);
+
+/** Folds everything the account received into what it can spend. */
+export async function mergeIn(s: Sealed, p: Party, progress?: Progress): Promise<Sent> {
   const sent = await invoke(p.signer, s.cash, 'merge', [addr(p.signer.address)], progress);
-  p.spend = fold(p.spend, received);
+  const { total, since } = await receivedUntil(s, p, sent.hash);
+  const spend = fold(p.spend, total);
+  await mustHold(s, p.signer.address, spend);
+  Object.assign(p, { spend, since });
   return sent;
 }
 
 /** The amount and the receiver of a withdrawal are public. */
 export async function unsealCash(s: Sealed, p: Party, amount: bigint, progress?: Progress): Promise<Sent> {
+  await mustHold(s, p.signer.address, p.spend);
   const { rE, next, payload } = withdrawValues(p.keys, p.spend, amount, decodePoint(s.auditorKey), randomField());
   const proof = await proveWithdraw({
     from: p.keys, spend: p.spend, amount, rE, payload, tokenField: addressField(s.cash), auditor: s.auditorKey,
@@ -102,7 +134,10 @@ export async function unsealCash(s: Sealed, p: Party, amount: bigint, progress?:
   return sent;
 }
 
-async function payment(s: Sealed, from: Keys, spend: Opening, toPvk: Uint8Array, amount: bigint, sigma = randomField()) {
+async function payment(
+  s: Sealed, who: string, from: Keys, spend: Opening, toPvk: Uint8Array, amount: bigint, sigma = randomField(),
+) {
+  await mustHold(s, who, spend);
   const auditor = decodePoint(s.auditorKey);
   const { rE, next, note, payload } = transferValues(
     from, spend, decodePoint(toPvk), amount, { from: auditor, to: auditor }, sigma,
@@ -114,24 +149,9 @@ async function payment(s: Sealed, from: Keys, spend: Opening, toPvk: Uint8Array,
   return { data: envelope(payload, proof), next, note };
 }
 
-/** The key of the repo's own account, from one party's key and the other's public viewing key. */
-export function repoKeys(s: Sealed, mine: Keys, otherPvk: Uint8Array, repo: string): Keys {
-  return keysFor(repoSecret(mine.vk, decodePoint(otherPvk), repo), addressField(s.cash));
-}
-
-export type Proposal = {
-  seller: string;
-  shares: string;
-  units: bigint;
-  open_by: bigint;
-  term_secs: bigint;
-  grace_secs: bigint;
-  delivery_secs: bigint;
-};
-
 /** The lender deploys the repo, gives it an account and locks the bond in it. */
 export async function proposeSealed(
-  s: Sealed, lender: Party, t: Proposal, bond: bigint, step?: (name: string, sent: Sent) => void, progress?: Progress,
+  s: Sealed, lender: Party, t: Agreed, step?: (name: string, sent: Sent) => void, progress?: Progress,
 ): Promise<string> {
   const me = lender.signer.address;
   const u64 = (v: bigint) => nativeToScVal(v, { type: 'u64' });
@@ -154,14 +174,11 @@ export async function proposeSealed(
   const seller = await cashAccount(s, t.seller);
   const keys = repoKeys(s, lender.keys, seller.viewing_public_key, id);
   step?.('register', await invoke(lender.signer, id, 'register', [u32(s.auditorId), await registerData(s, keys, id)], progress));
-  const paid = await payment(s, lender.keys, lender.spend, encodePoint(keys.pvk), bond);
+  const paid = await payment(s, me, lender.keys, lender.spend, encodePoint(keys.pvk), t.bond);
   step?.('fund', await invoke(lender.signer, id, 'fund', [paid.data], progress));
   lender.spend = paid.next;
   return id;
 }
-
-/** The two later payments, agreed at opening. */
-export type Later = { repay: Note; refund: Note };
 
 /** The seller fixes the commitment of its own buy back payment, and of the refund it would get. */
 export async function sellerTerms(s: Sealed, seller: Party, id: string, buyBack: bigint): Promise<Later> {
@@ -174,41 +191,38 @@ export async function sellerTerms(s: Sealed, seller: Party, id: string, buyBack:
   };
 }
 
-export type Price = { data: xdr.ScVal; note: Note; next: Opening };
+/** `data` goes to the seller. `next` is the lender's own balance after it. */
+export type Price = { data: xdr.ScVal; next: Opening };
 /** The lender's payment of the price, proved but not sent. */
 export async function preparePrice(s: Sealed, lender: Party, seller: string, price: bigint): Promise<Price> {
   const to = await cashAccount(s, seller);
-  return payment(s, lender.keys, lender.spend, to.viewing_public_key, price);
+  const { data, next } = await payment(s, lender.signer.address, lender.keys, lender.spend, to.viewing_public_key, price);
+  return { data, next };
 }
 
-/** What the seller must check before signing. Reads the bond from the chain, not from the lender. */
-export async function sellerReads(s: Sealed, seller: Party, id: string, price: Note, later: Later) {
-  const repo = await getSealed(id);
-  const [lender, account] = await Promise.all([cashAccount(s, repo.terms.lender), cashAccount(s, id)]);
-  const keys = repoKeys(s, seller.keys, lender.viewing_public_key, id);
-  if (!samePoint(encodePoint(keys.y), account.spending_public_key))
-    throw new UserError('The account of this repo does not use the key you share with the lender. Do not sign.');
-  if (!repo.notes.bond || !samePoint(repo.notes.bond.commitment, account.receiving_commitment))
-    throw new UserError('The bond is not in this repo. Do not sign.');
-  return {
-    price: openNote(seller.keys.vk, price).v,
-    bond: openNote(keys.vk, repo.notes.bond).v,
-    buyBack: openNote(keys.vk, later.repay).v,
-    refund: openNote(seller.keys.vk, later.refund).v,
-  };
+async function look(s: Sealed, id: string): Promise<Seen> {
+  const [instance, repo] = await Promise.all([ask(() => server.getContractInstance(id)), getSealed(id)]);
+  const { executable } = instance;
+  const [account, seller, lender] = await Promise.all([id, repo.terms.seller, repo.terms.lender].map((who) => cashAccount(s, who)));
+  const wasm = executable.type === 'contractExecutableWasm' ? toHex(executable.wasmHash.value) : '';
+  return { wasm, repo, account, seller, lender };
 }
 
-/** What the lender must check before signing: the buy back price the seller has fixed. */
-export async function lenderReads(s: Sealed, lender: Party, id: string, later: Later): Promise<bigint> {
-  const { terms } = await getSealed(id);
-  const seller = await cashAccount(s, terms.seller);
-  return openNote(repoKeys(s, lender.keys, seller.viewing_public_key, id).vk, later.repay).v;
-}
+/** Throws unless the repo on the chain and the payment to be signed are the agreed deal. */
+export const sellerReads = async (s: Sealed, seller: Party, id: string, agreed: Agreed, price: xdr.ScVal, later: Later) =>
+  checkForSeller(s, id, seller.keys, await look(s, id), agreed, price, later);
+export const lenderReads = async (s: Sealed, lender: Party, id: string, agreed: Agreed, later: Later) =>
+  checkForLender(s, id, lender.keys, await look(s, id), agreed, later);
 
 /** Shares and price change hands in one call that both sign. */
-export async function openSealed(seller: Party, lender: Party, id: string, price: Price, later: Later, progress?: Progress) {
+export async function openSealed(
+  s: Sealed, seller: Party, lender: Party, id: string, agreed: Agreed, price: Price, later: Later, progress?: Progress,
+) {
+  const [from, to] = [addr(agreed.seller), addr(agreed.lender)];
   const sent = await invokeTogether(
-    seller.signer, lender.signer, id, 'open', [price.data, noteArg(later.repay), noteArg(later.refund)], progress,
+    { signer: seller.signer, calls: [{ contract: agreed.shares, fn: 'transfer', args: [from, to, i128(agreed.units)] }] },
+    { signer: lender.signer, calls: [{ contract: s.cash, fn: 'confidential_transfer', args: [to, from, price.data] }] },
+    id, 'open', [price.data, noteArg(later.repay), noteArg(later.refund)], progress,
   );
   lender.spend = price.next;
   return sent;
@@ -225,7 +239,7 @@ export async function requestSealedReturn(s: Sealed, seller: Party, id: string, 
   const sigma = fromBytes(repay.sigma);
   const amount = await sealedBuyBack(s, seller.keys, id);
   // The same sigma as agreed: only then does the payment carry the agreed commitment.
-  const paid = await payment(s, seller.keys, seller.spend, account.viewing_public_key, amount, sigma);
+  const paid = await payment(s, seller.signer.address, seller.keys, seller.spend, account.viewing_public_key, amount, sigma);
   const sent = await invoke(seller.signer, id, 'request_return', [paid.data], progress);
   seller.spend = paid.next;
   return sent;
@@ -234,7 +248,7 @@ export async function requestSealedReturn(s: Sealed, seller: Party, id: string, 
 /** Any payment into the repo other than the agreed one. The contract refuses it. */
 export async function underpay(s: Sealed, seller: Party, id: string, amount: bigint): Promise<Sent> {
   const account = await cashAccount(s, id);
-  const paid = await payment(s, seller.keys, seller.spend, account.viewing_public_key, amount);
+  const paid = await payment(s, seller.signer.address, seller.keys, seller.spend, account.viewing_public_key, amount);
   return invoke(seller.signer, id, 'request_return', [paid.data]);
 }
 
@@ -271,7 +285,7 @@ export const cancelSealed = (lender: Signer, id: string, progress?: Progress) =>
 /** A closed repo pays its whole balance to the one party it belongs to. */
 export async function collectSealed(s: Sealed, winner: Party, id: string, progress?: Progress) {
   const { keys, spend } = await sealedBalance(s, winner.keys, id);
-  const paid = await payment(s, keys, spend, encodePoint(winner.keys.pvk), spend.v);
+  const paid = await payment(s, id, keys, spend, encodePoint(winner.keys.pvk), spend.v);
   const sent = await invoke(winner.signer, id, 'collect', [paid.data], progress);
   return { sent, received: paid.note.opening };
 }
@@ -281,7 +295,7 @@ export async function unwindSealed(s: Sealed, either: Party, id: string, progres
   const { spend } = await sealedBalance(s, either.keys, id);
   const seller = await cashAccount(s, repo.terms.seller);
   const sigma = fromBytes(need(repo.notes.refund).sigma);
-  const paid = await payment(s, keys, spend, seller.viewing_public_key, openNote(keys.vk, need(repo.notes.repay)).v, sigma);
+  const paid = await payment(s, id, keys, spend, seller.viewing_public_key, openNote(keys.vk, need(repo.notes.repay)).v, sigma);
   return invoke(either.signer, id, 'unwind', [paid.data], progress);
 }
 

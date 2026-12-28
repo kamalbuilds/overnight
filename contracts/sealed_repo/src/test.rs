@@ -271,6 +271,33 @@ fn opening_takes_both_signatures() {
     is(w.repo(&id).try_open(&w.pay(&w.lender, LENT), &w.note(1), &w.note(1)), Error::WrongStatus);
 }
 
+#[contract]
+struct Wallet;
+
+/// Such a seller could refuse the refund in `unwind` and lock the lender's bond.
+#[test]
+fn a_seller_with_code_cannot_open() {
+    let w = World::new();
+    let id = w.funded();
+    w.env.register_at(&w.seller, Wallet, ());
+    is(w.repo(&id).try_open(&w.pay(&w.lender, LENT), &w.note(BUY_BACK), &w.note(BUY_BACK)), Error::BadParty);
+}
+
+/// The parties agreed the right amount with a wrong salt. The repo keeps the one
+/// that was proved, which is the one that opens its balance.
+#[test]
+fn a_repo_stores_the_note_that_was_proved() {
+    let w = World::new();
+    let id = w.funded();
+    let wrong = Note { sigma: w.field(9), ..w.note(BUY_BACK) };
+    w.repo(&id).open(&w.pay(&w.lender, LENT), &wrong, &wrong);
+    w.repo(&id).request_return(&w.pay(&w.seller, BUY_BACK));
+    assert_eq!(w.repo(&id).repo().notes.get(REPAY), Some(w.note(BUY_BACK)));
+    w.set_time(START + 30 * 24 * HOUR);
+    w.repo(&id).unwind(&w.pay(&id, BUY_BACK));
+    assert_eq!(w.repo(&id).repo().notes.get(REFUND), Some(w.note(BUY_BACK)));
+}
+
 #[test]
 fn a_buy_back_must_be_the_agreed_amount() {
     let w = World::new();

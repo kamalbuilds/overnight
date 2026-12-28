@@ -26,6 +26,8 @@ export type Deployment = {
   testFund: string;
   spikoToken: string;
   spikoFaucet: string;
+  /** holds the issuer's allowlist */
+  spikoManager: string;
   /** the account behind the standing test offers */
   maker: string | undefined;
   /** signed-delivery tokens whose holders cannot block themselves and have no cap */
@@ -54,11 +56,24 @@ function read(): Deployment | null {
   const testFund = pick('test_fund', 'testFund');
   const signed = pick('spiko_token', 'spiko', 'signed_share');
   const faucet = pick('spiko_faucet');
+  const manager = pick('spiko_permission_manager');
   const maker = (json.accounts as Record<string, string> | undefined)?.maker;
-  return desk && testFund && signed && faucet
-    ? { desk, testFund, spikoToken: signed, spikoFaucet: faucet, maker, checkedSigned: [signed], steps: (json.steps ?? []) as Step[] }
+  return desk && testFund && signed && faucet && manager
+    ? { desk, testFund, spikoToken: signed, spikoFaucet: faucet, spikoManager: manager, maker, checkedSigned: [signed], steps: (json.steps ?? []) as Step[] }
     : null;
 }
+
+/** The sealed cash deployment, and one repo played on it. Written by web/e2e/sealed.mjs. */
+export type SealedDeployment = {
+  sealed_cash: { id: string };
+  auditor_keys: { id: string };
+  sealed_repo: { wasm_hash: string };
+  repo?: string;
+  audit?: { what: string; hash: string; usdc: string }[];
+  steps: Step[];
+};
+const sealedFiles = import.meta.glob<{ default: SealedDeployment }>('../../deployments/sealed.json', { eager: true });
+export const SEALED: SealedDeployment | null = Object.values(sealedFiles)[0]?.default ?? null;
 
 export const DEPLOYMENT = read();
 export const LOAD_ERROR =

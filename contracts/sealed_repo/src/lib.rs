@@ -234,13 +234,19 @@ impl SealedRepo {
     }
 
     /// Both sign. The shares and the price change hands in this call, and the two
-    /// later payments are fixed. Before signing, each party opens the notes it
-    /// relies on: the seller the bond, `data` and `refund`, the lender `repay`.
+    /// later payments are fixed. The contract cannot tell a wrong amount from a right
+    /// one here: before signing, the seller checks the bond, `data`, `repay` and
+    /// `refund`, and the lender `repay` and `refund` (`web/src/lib/sealed/agree.ts`).
     pub fn open(env: Env, data: Bytes, repay: Note, refund: Note) -> Result<(), Error> {
         let mut repo = load(&env, Status::Funded)?;
         let terms = repo.terms.clone();
         terms.seller.require_auth();
         terms.lender.require_auth();
+        // The cash token asks a contract for its signature before it pays it, so a
+        // seller with code could block `unwind` and keep the bond locked.
+        if !matches!(terms.seller.executable(), None | Some(Executable::Account)) {
+            return Err(Error::BadParty);
+        }
         let now = env.ledger().timestamp();
         if now > terms.open_by {
             return Err(Error::OfferExpired);
@@ -280,7 +286,8 @@ impl SealedRepo {
         if now > repo.grace_ends_at {
             return Err(Error::GraceExpired);
         }
-        must_carry(&env, &data, repo.notes.get(REPAY))?;
+        let proved = must_carry(&env, &data, repo.notes.get(REPAY))?;
+        repo.notes.set(REPAY, proved);
         repo.status = Status::Returning;
         repo.deliver_by = now.max(repo.matures_at) + repo.terms.delivery_secs;
         save(&env, &repo);
@@ -342,11 +349,12 @@ impl SealedRepo {
     /// the seller. The seller gets exactly its payment back, the lender the bond.
     /// Only a party can prove `data`, so the call needs no other signature.
     pub fn unwind(env: Env, data: Bytes) -> Result<(), Error> {
-        let repo = load(&env, Status::Returning)?;
+        let mut repo = load(&env, Status::Returning)?;
         if env.ledger().timestamp() <= repo.deliver_by + CLAIM_SECS {
             return Err(Error::DeliveryPending);
         }
-        must_carry(&env, &data, repo.notes.get(REFUND))?;
+        let proved = must_carry(&env, &data, repo.notes.get(REFUND))?;
+        repo.notes.set(REFUND, proved);
         cash(&env, &repo).confidential_transfer(
             &env.current_contract_address(),
             &repo.terms.seller,
@@ -417,11 +425,12 @@ fn note(p: TransferPayload) -> Note {
 }
 
 /// The cash token proves that a payment carries the commitment in its payload.
-/// Comparing that commitment is comparing the amount.
-fn must_carry(env: &Env, data: &Bytes, agreed: Option<Note>) -> Result<(), Error> {
-    let paid = payload(env, data)?.c_transfer;
+/// Comparing that commitment is comparing the amount. Returns the note as proved,
+/// so that what the repo stores always opens its balance.
+fn must_carry(env: &Env, data: &Bytes, agreed: Option<Note>) -> Result<Note, Error> {
+    let paid = note(payload(env, data)?);
     match agreed {
-        Some(n) if n.commitment == paid => Ok(()),
+        Some(n) if n.commitment == paid.commitment => Ok(paid),
         _ => Err(Error::WrongAmount),
     }
 }

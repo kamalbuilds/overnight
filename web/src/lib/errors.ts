@@ -1,4 +1,5 @@
-// desk codes start at 101, test_fund at 201 and spiko_faucet at 301, so lower codes come from a token
+// desk codes start at 101, test_fund at 201, spiko_faucet at 301, sealed_repo at 401 and the sealed
+// cash token at 3500, so lower codes come from a share token
 const CONTRACT: Record<number, string> = {
   101: 'No offer with that id.',
   102: 'No repo with that id.',
@@ -39,6 +40,24 @@ const CONTRACT: Record<number, string> = {
   202: 'This account has not been onboarded to the test fund.',
   301: 'This account already claimed from the faucet. It gives shares once per account.',
   302: 'The faucet refuses the desk contract, so the desk can never hold these shares.',
+  401: 'Seller, lender and repo must be three different accounts.',
+  402: 'This share token cannot be used in a sealed repo. Use the desk for a Stellar asset.',
+  403: 'Invalid number of shares.',
+  404: 'Term must be between 1 hour and 30 days.',
+  405: 'Grace must be between 1 hour and 3 days.',
+  406: 'The delivery window must be between 1 hour and 3 days.',
+  407: 'The offer must end in the future and at most 7 days away.',
+  408: 'This repo is not at the stage that action needs. Reload its state.',
+  409: 'This offer has expired.',
+  410: 'The grace period is over. The lender keeps the shares.',
+  411: 'The grace period is not over yet.',
+  412: 'The lender still has time to deliver.',
+  413: 'Keep at least one smallest share unit in your wallet when selling.',
+  414: 'The sealed payment could not be read. Nothing moved.',
+  415: 'The payment is not the amount agreed at opening. Nothing moved.',
+  3500: 'This account is already registered on the sealed cash token.',
+  3501: 'An account in this payment is not registered on the sealed cash token.',
+  3506: 'The proof does not match the current balance of the paying account. Nothing moved.',
 };
 
 export class UserError extends Error {

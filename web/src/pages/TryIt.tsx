@@ -1,31 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Keypair } from '@stellar/stellar-sdk';
-import { DEPLOYMENT, LOAD_ERROR, USDC } from '../config.ts';
-import {
-  balance,
-  buyWithXlm,
-  friendbot,
-  keypairSigner,
-  quoteBuy,
-  trust,
-  view,
-  addr,
-  type Progress,
-  type Signer,
-} from '../lib/chain.ts';
+import { DEPLOYMENT, LOAD_ERROR, SEALED, USDC } from '../config.ts';
+import { addr, balance, friendbot, keypairSigner, trust, view, type Signer } from '../lib/chain.ts';
 import * as desk from '../lib/desk.ts';
 import { UserError, explain } from '../lib/errors.ts';
-import { UNIT, bondFor, cashFor, contractPrice, fmt, pct, plain } from '../lib/format.ts';
-import { Account, Failure, Moves, TxLink, toError, useLoad, type Move } from '../ui.tsx';
-
-type Role = 'seller' | 'lender' | 'lenderA' | 'lenderB' | 'supplier';
-const NAMES: Record<Role, string> = {
-  seller: 'You (seller)',
-  lender: 'Lender (also you)',
-  lenderA: 'Lender A',
-  lenderB: 'Lender B',
-  supplier: 'Your supplier',
-};
+import { UNIT, bondFor, cashFor, contractPrice, fmt, pct } from '../lib/format.ts';
+import { Account, Failure, Moves, TxLink, toError, useLoad } from '../ui.tsx';
+import { NAMES, dexMove, shares, topUp, usdc, type Ctx, type Role, type Step } from './run.ts';
+import { Readers, SEALED_ROLES, sealedSteps } from './sealed.tsx';
 
 type Done = { hashes: string[]; result: string };
 type Saved = { keys: Record<Role, string>; done: Done[]; ids: Record<string, string> };
@@ -49,43 +31,6 @@ function restore(store: string, roles: readonly Role[]): Saved {
     /* no saved run in this tab */
   }
   return fresh(roles);
-}
-
-type Ctx = {
-  who: Record<Role, Signer>;
-  share: desk.Share;
-  /** shares per trade */
-  lot: bigint;
-  ids: Record<string, string>;
-};
-type Step = {
-  title: string;
-  why: string;
-  signer: string;
-  action: string;
-  preview: (c: Ctx) => Promise<Move[]>;
-  run: (c: Ctx, progress: Progress, sent: (hash: string | null) => void) => Promise<string>;
-};
-
-const usdc = (v: bigint) => `${fmt(v)} test USDC`;
-const shares = (c: Ctx, v: bigint) => `${fmt(v, c.share.decimals)} ${c.share.code} (test share)`;
-const bal = async (token: string, who: string) => (await balance(token, who)) ?? 0n;
-
-/** Buys from the testnet DEX only what the account is short of. */
-async function topUp(s: Signer, target: bigint, p: Progress, sent: (h: string | null) => void) {
-  const short = target - (await bal(USDC.sac, s.address));
-  if (short <= 0n) return 0n;
-  sent((await buyWithXlm(s, USDC.code, USDC.issuer, plain(short), p)).hash);
-  return short;
-}
-async function dexMove(s: Signer, name: string, target: bigint): Promise<Move[]> {
-  const short = target - (await bal(USDC.sac, s.address));
-  if (short <= 0n) return [{ kind: 'flag', what: `${name} already holds ${usdc(target)}. Nothing to buy.` }];
-  const q = await quoteBuy(USDC.code, USDC.issuer, plain(short));
-  return [
-    { kind: 'xlm', what: `about ${q.xlm.toFixed(2)} test XLM (at most 5% more)`, from: name, to: 'testnet DEX' },
-    { kind: 'cash', what: usdc(short), from: 'testnet DEX', to: name },
-  ];
 }
 
 function offerStep(role: 'lenderA' | 'lenderB', lots: bigint, key: string): Step {
@@ -540,7 +485,7 @@ const SPIKO_STEPS: Step[] = [
   },
 ];
 
-type Kind = 'spiko' | 'classic';
+type Kind = 'spiko' | 'sealed' | 'classic';
 type RunSpec = {
   label: string;
   store: string;
@@ -549,7 +494,10 @@ type RunSpec = {
   share: () => Promise<desk.Share>;
   lot: (share: desk.Share) => bigint;
   done: string;
+  /** the contract whose balances stand under the accounts */
+  contract: (ids: Record<string, string>) => { name: string; id: string } | null;
 };
+const theDesk = () => ({ name: 'Desk contract', id: DEPLOYMENT!.desk });
 
 async function spikoShare(): Promise<desk.Share> {
   const [asset, grant] = await Promise.all([desk.getAsset(DEPLOYMENT!.spikoToken), desk.faucetAmount()]);
@@ -569,6 +517,17 @@ const RUNS: Record<Kind, RunSpec> = {
     share: spikoShare,
     lot: lotOf(100n),
     done: 'You sold, asked for your shares, delivered them and collected. The contract held no share at any point.',
+    contract: theDesk,
+  },
+  sealed: {
+    label: 'Spiko fund token, sealed cash',
+    store: 'overnight.sealed.v1',
+    roles: SEALED_ROLES,
+    steps: sealedSteps(SPIKO_STEPS.slice(0, 2)),
+    share: spikoShare,
+    lot: lotOf(50n),
+    done: 'The shares moved in public and came back. The price, the buy back price and the bond moved as sealed payments, and the auditor key could read each one.',
+    contract: (ids) => (ids.repo ? { name: 'Repo contract', id: ids.repo } : null),
   },
   classic: {
     label: 'Classic asset with freeze',
@@ -578,10 +537,13 @@ const RUNS: Record<Kind, RunSpec> = {
     share: () => desk.getShare(),
     lot: lotOf(500n),
     done: 'You sold, paid a third party, bought back, rolled, and were paid the bond when the lender failed. The contract held no share at any point.',
+    contract: theDesk,
   },
 };
 
-function Ledger({ who, roles, share, version }: { who: Record<Role, Signer>; roles: readonly Role[]; share: desk.Share; version: number }) {
+function Ledger({ spec, who, share, ids, version }: { spec: RunSpec; who: Record<Role, Signer>; share: desk.Share; ids: Record<string, string>; version: number }) {
+  const { roles } = spec;
+  const contract = spec.contract(ids);
   // only the classic share has an issuer that can freeze a holder
   const freezable = !!share.issuer;
   const { data, error, loading, reload } = useLoad(async () => {
@@ -590,13 +552,18 @@ function Ledger({ who, roles, share, version }: { who: Record<Role, Signer>; rol
         const a = who[r].address;
         const [cash, units] = await Promise.all([balance(USDC.sac, a), balance(share.sac, a)]);
         const frozen = freezable && units !== null && units > 0n && !(await view<boolean>(share.sac, 'authorized', [addr(a)]));
-        return { name: NAMES[r], id: a, cash, units, frozen };
+        const approved = freezable ? null : await desk.isAllowlisted(a);
+        return { name: NAMES[r], id: a, cash, units, frozen, approved, sealed: ids[r + 'V'] };
       }),
     );
-    const c = DEPLOYMENT!.desk;
-    const [cash, units] = await Promise.all([balance(USDC.sac, c), balance(share.sac, c)]);
-    return [...rows, { name: 'Desk contract', id: c, cash: cash ?? 0n, units: units ?? 0n, frozen: false }];
-  }, [version, who.seller.address, share.sac]);
+    if (!contract) return rows;
+    const [cash, units, approved] = await Promise.all([
+      balance(USDC.sac, contract.id),
+      balance(share.sac, contract.id),
+      freezable ? null : desk.isAllowlisted(contract.id),
+    ]);
+    return [...rows, { ...contract, cash: cash ?? 0n, units: units ?? 0n, frozen: false, approved, sealed: undefined }];
+  }, [version, who.seller.address, share.sac, contract?.id]);
 
   return (
     <aside className="panel ledger" aria-labelledby="ledger-h" aria-busy={loading}>
@@ -620,6 +587,14 @@ function Ledger({ who, roles, share, version }: { who: Record<Role, Signer>; rol
               <th scope="row">
                 {r.name} {r.frozen && <span className="chip bad">Frozen</span>}
                 <Account id={r.id} />
+                {r.approved !== null && (
+                  <span className={r.approved ? 'list ok' : 'list'}>
+                    {r.approved ? 'On the issuer’s allowlist' : 'Never approved by the issuer'}
+                  </span>
+                )}
+                {r.sealed && BigInt(r.sealed) > 0n && (
+                  <span className="list">Sealed: {fmt(BigInt(r.sealed))} USDC, readable with this account’s key</span>
+                )}
               </th>
               <td className="num">{r.cash === null ? <span className="muted">none</span> : fmt(r.cash)}</td>
               <td className="num">{r.units === null ? <span className="muted">none</span> : fmt(r.units, share.decimals)}</td>
@@ -650,7 +625,10 @@ function Preview({ step, ctx, attempt }: { step: Step; ctx: Ctx; attempt: number
 }
 
 export function TryIt() {
-  const [kind, setKind] = useState<Kind>(() => (sessionStorage.getItem(PICKED) === 'classic' ? 'classic' : 'spiko'));
+  const [kind, setKind] = useState<Kind>(() => {
+    const picked = sessionStorage.getItem(PICKED);
+    return picked === 'classic' || (picked === 'sealed' && SEALED) ? picked : 'spiko';
+  });
   const [busy, setBusy] = useState(false);
   useEffect(() => sessionStorage.setItem(PICKED, kind), [kind]);
 
@@ -666,13 +644,13 @@ export function TryIt() {
         <h1>One repo, start to finish, on testnet</h1>
         <p>No wallet needed. You play every party with throwaway keys. Test assets only.</p>
         <p className="actions" role="group" aria-label="Choose a run">
-          {(Object.keys(RUNS) as Kind[]).map((k) => (
+          {(Object.keys(RUNS) as Kind[]).filter((k) => k !== 'sealed' || SEALED).map((k) => (
             <button key={k} className={k === kind ? 'btn primary' : 'btn'} aria-pressed={k === kind} onClick={() => setKind(k)} disabled={busy}>
               {RUNS[k].label}
             </button>
           ))}
         </p>
-        {kind === 'spiko' && (
+        {kind !== 'classic' && (
           <p>
             This token is our own testnet deployment of{' '}
             <a href="https://github.com/spiko-tech/stellar-contracts" target="_blank" rel="noreferrer">
@@ -680,6 +658,17 @@ export function TryIt() {
             </a>
             , unmodified. It has no value. Spiko has not reviewed or endorsed this app.{' '}
             <Account id={DEPLOYMENT.spikoToken} />
+          </p>
+        )}
+        {kind === 'sealed' && (
+          <p>
+            Here the cash moves on{' '}
+            <a href="https://github.com/OpenZeppelin/stellar-contracts/tree/bb10b0a51dd331e6cacb6adf7bf87b706e413a12/packages/confidential" target="_blank" rel="noreferrer">
+              OpenZeppelin’s confidential token
+            </a>
+            . Amounts are not published in readable form. Both parties and the auditor they name can read them. OpenZeppelin
+            states that its proofs carry no full zero-knowledge guarantee, so treat this as amounts kept off the public
+            record, not as secrecy against analysis. Accounts, dates, share counts, and USDC moved in or out stay public.
           </p>
         )}
       </div>
@@ -744,6 +733,8 @@ function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void 
       setRun((prev) => ({ ...prev, ids: ctx.ids, done: [...prev.done, { hashes: got, result }] }));
       setHashes([]);
     } catch (e) {
+      // keys and balances of the calls that did land
+      setRun((prev) => ({ ...prev, ids: ctx.ids }));
       setError(toError(e));
     } finally {
       setBusy('');
@@ -822,7 +813,10 @@ function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void 
             </li>
           )}
         </ol>
-        <Ledger who={who} roles={roles} share={s} version={version} />
+        <div className="side">
+          <Ledger spec={spec} who={who} share={s} ids={run.ids} version={version} />
+          {spec === RUNS.sealed && <Readers ids={run.ids} share={s} />}
+        </div>
       </div>
     </>
   );

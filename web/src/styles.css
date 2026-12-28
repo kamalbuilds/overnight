@@ -79,7 +79,14 @@ footer { max-width: 1152px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
 .trail dt { font-size: 11px; color: var(--muted); }
 .trail dd { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 16px; align-items: start; }
-.ledger { position: sticky; top: 16px; }
+.side { position: sticky; top: 16px; }
+.list { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.list.ok { color: var(--ok); }
+.readers { margin: 0; }
+.readers div { padding: 8px 0; border-top: 1px solid var(--line); }
+.readers dt { font-weight: 600; }
+.readers dd { margin: 2px 0 0; font-family: var(--sans); }
+.cipher { display: block; font: 12px/1.5 var(--mono); overflow-wrap: anywhere; color: var(--muted); }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
 thead th { font-size: 12px; color: var(--muted); font-weight: 500; }
@@ -128,7 +135,7 @@ dialog::backdrop { background: rgb(19 32 41 / 0.6); }
 
 @media (max-width: 860px) {
   .split { grid-template-columns: minmax(0, 1fr); }
-  .ledger { position: static; grid-row: 1; }
+  .side { position: static; grid-row: 1; }
 }
 @media (max-width: 520px) {
   h1 { font-size: 22px; }

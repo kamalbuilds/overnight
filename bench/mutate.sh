@@ -161,6 +161,14 @@ nick "S13 shares with a trustline are refused" \
 nick "S14 an early request does not shorten the term" \
   'now.max(repo.matures_at) + repo.terms.delivery_secs' \
   'now + repo.terms.delivery_secs'
+
+nick "S15 a seller cannot refuse its own refund" \
+  'if !matches!(terms.seller.executable(), None | Some(Executable::Account)) {' \
+  'if false {'
+
+nick "S16 the repo keeps the note that was proved" \
+  'repo.notes.set(REPAY, proved);' \
+  'let _ = proved;'
 green
 
 use sealed_cash sealed_repo

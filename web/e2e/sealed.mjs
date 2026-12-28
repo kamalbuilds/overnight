@@ -89,7 +89,7 @@ async function play(record) {
     say(signer.name + ' joins the allowlist', await chain.invoke(signer, DEPLOYMENT.spikoFaucet, 'claim', [chain.addr(signer.address)]));
   }
   await chain.buyWithXlm(seller.signer, USDC.code, USDC.issuer, '20');
-  await chain.buyWithXlm(lender.signer, USDC.code, USDC.issuer, '60');
+  await chain.buyWithXlm(lender.signer, USDC.code, USDC.issuer, '61');
 
   // The auditor is this run's own: nobody else holds its key.
   const auditor = crypto.randomField();
@@ -107,21 +107,27 @@ async function play(record) {
   const units = 1_000_000n; // 10 shares at 5 decimals
   const [price, buyBack, bond] = [98_000_000n, 98_100_000n, 5_000_000n];
   const opened = async (label) => {
-    const id = await sealed.proposeSealed(s, lender.party, {
-      seller: seller.signer.address, shares: token, units, open_by: BigInt(Math.floor(Date.now() / 1000) + 3600),
-      term_secs: 3600n, grace_secs: 3600n, delivery_secs: 3600n,
-    }, bond, (step, sent) => say(`${label}: lender ${{ create: 'creates the repo', register: 'gives it an account', fund: 'locks the bond' }[step]}`, sent));
+    const deal = {
+      seller: seller.signer.address, lender: lender.signer.address, shares: token, units,
+      open_by: BigInt(Math.floor(Date.now() / 1000) + 3600), term_secs: 3600n, grace_secs: 3600n, delivery_secs: 3600n, price, bond, buyBack,
+    };
+    const id = await sealed.proposeSealed(s, lender.party, deal, (step, sent) => say(`${label}: lender ${{ create: 'creates the repo', register: 'gives it an account', fund: 'locks the bond' }[step]}`, sent));
     const later = await sealed.sellerTerms(s, seller.party, id, buyBack);
     const offer = await sealed.preparePrice(s, lender.party, seller.signer.address, price);
-    const seen = await sealed.sellerReads(s, seller.party, id, offer.note, later);
-    assert.deepEqual(seen, { price, bond, buyBack, refund: buyBack });
-    assert.equal(await sealed.lenderReads(s, lender.party, id, later), buyBack);
+    await sealed.sellerReads(s, seller.party, id, deal, offer.data, later);
+    await sealed.lenderReads(s, lender.party, id, deal, later);
+    await assert.rejects(sealed.sellerReads(s, seller.party, id, { ...deal, units: units - 1n }, offer.data, later), /Do not sign/);
     const before = [await shares(seller.signer.address), await shares(lender.signer.address)];
-    const sent = say(label + ': both sign, shares and price change hands', await sealed.openSealed(seller.party, lender.party, id, offer, later));
+    const sent = say(label + ': both sign, shares and price change hands', await sealed.openSealed(s, seller.party, lender.party, id, deal, offer, later));
     assert.equal(await shares(seller.signer.address), before[0] - units);
     assert.equal(await shares(lender.signer.address), before[1] + units);
     assert.equal(await shares(id), 0n);
-    await sealed.mergeIn(s, seller.party, crypto.openNote(seller.party.keys.vk, offer.note));
+    // Anyone can pay an account. The merge must count what it did not expect.
+    const dust = [lender.signer.address, seller.signer.address].map(chain.addr);
+    say(label + ': someone sends the seller 0.0000001 USDC', await chain.invoke(lender.signer, s.cash, 'deposit', [...dust, chain.i128(1n)]));
+    const had = seller.party.spend.v;
+    await sealed.mergeIn(s, seller.party);
+    assert.equal(seller.party.spend.v, had + price + 1n);
     return { id, sent };
   };
   const status = async (id) => sealed.SEALED_STATUS[(await sealed.getSealed(id)).status];
@@ -138,7 +144,7 @@ async function play(record) {
   const { sent: collected, received } = await sealed.collectSealed(s, lender.party, one.id);
   say('repo: lender collects the payment and the bond', collected);
   assert.equal(received.v, buyBack + bond);
-  await sealed.mergeIn(s, lender.party, received);
+  await sealed.mergeIn(s, lender.party);
   const back = say('lender moves 5 USDC out (public)', await sealed.unsealCash(s, lender.party, 5n * UNIT));
 
   console.log('What the auditor key reads from the chain');
@@ -162,7 +168,7 @@ async function play(record) {
   const f = await sealed.getSealed(fails.id);
   const d = await sealed.getSealed(late.id);
   mkdirSync(at('.stellar'), { recursive: true });
-  const keep = (p) => ({ secret: p.secret, sk: String(p.party.keys.sk), v: String(p.party.spend.v), r: String(p.party.spend.r) });
+  const keep = (p) => ({ secret: p.secret, sk: String(p.party.keys.sk), v: String(p.party.spend.v), r: String(p.party.spend.r), since: p.party.since });
   writeFileSync(KEYS, JSON.stringify({ seller: keep(seller), lender: keep(lender), auditorId: s.auditorId, auditorKey: Buffer.from(auditorKey).toString('hex'), auditor: String(auditor) }), { mode: 0o600 });
   chmodSync(KEYS, 0o600);
   writeFileSync(RECORD, JSON.stringify({
@@ -180,7 +186,7 @@ async function finish() {
   const k = JSON.parse(readFileSync(KEYS));
   const s = { cash: dep.sealed_cash.id, repoWasm: dep.sealed_repo.wasm_hash, auditorId: k.auditorId, auditorKey: new Uint8Array(Buffer.from(k.auditorKey, 'hex')) };
   const party = (p, n) => ({
-    signer: chain.keypairSigner(p.secret, n), keys: crypto.keysFor(BigInt(p.sk), crypto.addressField(s.cash)), spend: { v: BigInt(p.v), r: BigInt(p.r) },
+    signer: chain.keypairSigner(p.secret, n), keys: crypto.keysFor(BigInt(p.sk), crypto.addressField(s.cash)), spend: { v: BigInt(p.v), r: BigInt(p.r) }, since: p.since,
   });
   const [seller, lender] = [party(k.seller, 'seller'), party(k.lender, 'lender')];
   const { default: late, claim: fails } = dep.pending;
