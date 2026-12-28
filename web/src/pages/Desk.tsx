@@ -727,7 +727,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                         {fmt(r.bond)}
                       </Cell>
                       <Cell label={open ? 'Owed now' : 'Owed, held'} right>
-                        {open || r.status === desk.RETURNING ? (owed === undefined ? '…' : fmt(owed)) : '–'}
+                        {open || r.status === desk.RETURNING ? (owed === undefined ? '…' : fmt(owed)) : '-'}
                       </Cell>
                       <Cell label={r.status === desk.RETURNING ? 'Lender must deliver in' : open ? (toMaturity > 0 ? 'Matures in' : toGrace > 0 ? 'Grace ends in' : 'Grace over') : 'Clock'} right>
                         {r.status === desk.RETURNING
@@ -738,7 +738,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                             ? toGrace > 0
                               ? duration(toMaturity > 0 ? toMaturity : toGrace)
                               : 'can be closed'
-                            : '–'}
+                            : '-'}
                       </Cell>
                       <Cell label="Status">
                         <Status tone={tone}>{r.status === 2 ? 'Lender failed to deliver' : desk.STATUS[r.status]}</Status>

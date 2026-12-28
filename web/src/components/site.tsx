@@ -40,7 +40,7 @@ export const SectionHead = ({ title, id, children }: { title: ReactNode; id?: st
 export const Row = ({ label, children, strong }: { label: ReactNode; children: ReactNode; strong?: boolean }) => (
   <div className={cn('flex items-baseline justify-between gap-6 text-[15px]', strong && 'font-semibold')}>
     <dt className={strong ? undefined : 'text-muted-foreground'}>{label}</dt>
-    <dd className="text-right tabular-nums">{children}</dd>
+    <dd className="text-right whitespace-nowrap tabular-nums">{children}</dd>
   </div>
 );
 
