@@ -92,6 +92,11 @@ export type TreasuryDeployment = { treasury: { wasm_hash: string; id?: string };
 const treasuryFiles = import.meta.glob<{ default: TreasuryDeployment }>('../../deployments/treasury.json', { eager: true });
 export const TREASURY: TreasuryDeployment | null = Object.values(treasuryFiles)[0]?.default ?? null;
 
+/** The desk that can roll part of a repo, and one such roll. Written by web/e2e/roll.mjs. */
+export type RollDeployment = { desk: { id: string; wasm_hash: string }; steps: Step[] };
+const rollFiles = import.meta.glob<{ default: RollDeployment }>('../../deployments/roll.json', { eager: true });
+export const ROLL: RollDeployment | null = Object.values(rollFiles)[0]?.default ?? null;
+
 export const DEPLOYMENT = read();
 export const LOAD_ERROR =
   'Could not load contract addresses: this build found no desk, test_fund, spiko_token and spiko_faucet ids in deployments/testnet.json. Build again from a full checkout of the repository.';

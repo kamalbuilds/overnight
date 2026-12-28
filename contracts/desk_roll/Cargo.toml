@@ -1,0 +1,23 @@
+# The desk with `roll_part`: the same source as contracts/desk, built with one more
+# file. Two crates, so that each deployed contract can be compared with its own build.
+[package]
+name = "desk_roll"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "../desk/src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[features]
+default = ["part"]
+part = []
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+proptest = "1"

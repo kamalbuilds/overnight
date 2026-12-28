@@ -6,7 +6,7 @@ use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use std::{collections::BTreeMap, string::String, vec};
 
 #[derive(Clone, Debug)]
-enum Op {
+pub enum Op {
     Post { lender: usize, units: i128 },
     Cancel { offer: u64 },
     Sell { seller: usize, offer: u64, units: i128 },
@@ -22,7 +22,7 @@ enum Op {
     CashLine { lender: usize, on: bool },
 }
 
-fn op() -> impl Strategy<Value = Op> {
+pub fn op() -> impl Strategy<Value = Op> {
     let who = 0usize..2;
     let id = 0u64..6;
     let units = (1i128..600).prop_map(|u| u * 100_000 + 7);
@@ -47,19 +47,19 @@ fn op() -> impl Strategy<Value = Op> {
     ]
 }
 
-struct Sim {
-    s: Spiko,
-    lenders: [Address; 2],
-    sellers: [Address; 2],
-    sink: Address,
-    offers: u64,
-    repos: u64,
-    statuses: BTreeMap<u64, RepoStatus>,
-    paused: bool,
+pub struct Sim {
+    pub s: Spiko,
+    pub lenders: [Address; 2],
+    pub sellers: [Address; 2],
+    pub sink: Address,
+    pub offers: u64,
+    pub repos: u64,
+    pub statuses: BTreeMap<u64, RepoStatus>,
+    pub paused: bool,
 }
 
 impl Sim {
-    fn new() -> Sim {
+    pub fn new() -> Sim {
         let s = Spiko::new();
         let lenders = [s.holder(100_000 * U, 0), s.holder(100_000 * U, 0)];
         let sellers = [
@@ -93,14 +93,14 @@ impl Sim {
         has.is_some()
     }
 
-    fn repo_id(&self, pick: u64) -> Option<u64> {
+    pub fn repo_id(&self, pick: u64) -> Option<u64> {
         (self.repos > 0).then(|| self.repos - pick % self.repos)
     }
-    fn offer_id(&self, pick: u64) -> Option<u64> {
+    pub fn offer_id(&self, pick: u64) -> Option<u64> {
         (self.offers > 0).then(|| self.offers - pick % self.offers)
     }
 
-    fn apply(&mut self, op: &Op, seen: &mut BTreeMap<String, u32>) {
+    pub fn apply(&mut self, op: &Op, seen: &mut BTreeMap<String, u32>) {
         let mut hit = |k: &str| *seen.entry(k.into()).or_insert(0) += 1;
         let w = &self.s.w;
         let c = w.client();
@@ -229,7 +229,7 @@ impl Sim {
         }
     }
 
-    fn invariants(&mut self) {
+    pub fn invariants(&mut self) {
         let w = &self.s.w;
         let c = w.client();
         let mut owed_to_someone = 0;

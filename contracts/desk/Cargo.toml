@@ -8,6 +8,10 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 doctest = false
 
+[features]
+# `roll_part`. Off here; contracts/desk_roll builds this source with it on.
+part = []
+
 [dependencies]
 soroban-sdk = { workspace = true }
 

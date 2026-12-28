@@ -53,10 +53,11 @@ function ids() {
   return DEPLOYMENT;
 }
 
-export const getOffer = (id: bigint) => view<Offer>(ids().desk, 'offer', [u64(id)]);
-export const getRepo = (id: bigint) => view<Repo>(ids().desk, 'repo', [u64(id)]);
-export const getOwed = (id: bigint) => view<bigint>(ids().desk, 'owed', [u64(id)]);
-export const getCredit = (who: string) => view<bigint>(ids().desk, 'credit', [addr(who)]);
+// `at` names another desk contract: the one that rolls part of a repo has the same calls
+export const getOffer = (id: bigint, at = ids().desk) => view<Offer>(at, 'offer', [u64(id)]);
+export const getRepo = (id: bigint, at = ids().desk) => view<Repo>(at, 'repo', [u64(id)]);
+export const getOwed = (id: bigint, at = ids().desk) => view<bigint>(at, 'owed', [u64(id)]);
+export const getCredit = (who: string, at = ids().desk) => view<bigint>(at, 'credit', [addr(who)]);
 export const isOnboarded = (who: string) => view<boolean>(ids().testFund, 'is_onboarded', [addr(who)]);
 
 async function all<T>(fn: 'offers' | 'repos'): Promise<T[]> {
@@ -139,8 +140,8 @@ export const signedOfferArgs = (lender: string, t: OfferTerms, deliverySecs: num
   u64(deliverySecs),
   termsStruct(t),
 ];
-export const postSignedOffer = (s: Signer, t: OfferTerms, deliverySecs: number, progress?: Progress) =>
-  invoke(s, ids().desk, 'post_signed_offer', signedOfferArgs(s.address, t, deliverySecs), progress);
+export const postSignedOffer = (s: Signer, t: OfferTerms, deliverySecs: number, progress?: Progress, at = ids().desk) =>
+  invoke(s, at, 'post_signed_offer', signedOfferArgs(s.address, t, deliverySecs), progress);
 
 function termsStruct(t: OfferTerms) {
   const fields = {
@@ -158,10 +159,10 @@ function termsStruct(t: OfferTerms) {
   });
 }
 
-export const requestReturn = (s: Signer, repo: bigint, max: bigint, progress?: Progress) =>
-  invoke(s, ids().desk, 'request_return', [u64(repo), i128(max)], progress);
-export const deliver = (s: Signer, repo: bigint, progress?: Progress) =>
-  invoke(s, ids().desk, 'deliver', [u64(repo)], progress);
+export const requestReturn = (s: Signer, repo: bigint, max: bigint, progress?: Progress, at = ids().desk) =>
+  invoke(s, at, 'request_return', [u64(repo), i128(max)], progress);
+export const deliver = (s: Signer, repo: bigint, progress?: Progress, at = ids().desk) =>
+  invoke(s, at, 'deliver', [u64(repo)], progress);
 export const claimFailed = (s: Signer, repo: bigint, progress?: Progress) =>
   invoke(s, ids().desk, 'claim_failed', [u64(repo)], progress);
 
@@ -188,8 +189,8 @@ export const postOffer = (s: Signer, t: OfferTerms, progress?: Progress) =>
 export const cancelOffer = (s: Signer, id: bigint, progress?: Progress) =>
   invoke(s, ids().desk, 'cancel_offer', [u64(id)], progress);
 
-export const sell = (s: Signer, offer: bigint, units: bigint, payTo: string, progress?: Progress) =>
-  invoke(s, ids().desk, 'sell', [addr(s.address), u64(offer), i128(units), addr(payTo)], progress);
+export const sell = (s: Signer, offer: bigint, units: bigint, payTo: string, progress?: Progress, at = ids().desk) =>
+  invoke(s, at, 'sell', [addr(s.address), u64(offer), i128(units), addr(payTo)], progress);
 
 /**
  * Always signs the cash transfer too, so the signature still works if the lender
@@ -216,8 +217,8 @@ export const roll = (s: Signer, repo: bigint, offer: bigint, max: bigint, progre
 export const closeDefault = (s: Signer, repo: bigint, progress?: Progress) =>
   invoke(s, ids().desk, 'close_default', [u64(repo)], progress);
 
-export const withdraw = (s: Signer, progress?: Progress) =>
-  invoke(s, ids().desk, 'withdraw', [addr(s.address)], progress);
+export const withdraw = (s: Signer, progress?: Progress, at = ids().desk) =>
+  invoke(s, at, 'withdraw', [addr(s.address)], progress);
 
 export const faucetAmount = () => view<bigint>(ids().spikoFaucet, 'amount');
 export const hasClaimed = (who: string) => view<boolean>(ids().spikoFaucet, 'has_claimed', [addr(who)]);

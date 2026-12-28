@@ -25,7 +25,7 @@ sell ─> Open ─request_return(seller)─> Returning ─deliver(lender), any t
 - `deliver`: the lender signs the share transfer. Any failure reverts. It works as long as the repo is Returning, also after `deliver_by`, so a pause lifted late does not cost the lender the bond. After `deliver_by` the lender's `deliver` and the seller's `claim_failed` race; the first wins.
 - `claim_failed`: seller is credited `owed` plus the bond and keeps the original cash. The call first transfers 1 raw unit from seller to seller. If the seller cannot receive (removed from the issuer's allowlist, token paused), that transfer fails and nothing is paid. **A seller must keep at least 1 raw unit** (`sell` enforces it: `KeepOneUnit`).
 - `close_default` on a Returning repo, after `deliver_by + 604800`: seller gets `owed` back, lender gets the bond back and keeps the shares. Nobody gains.
-- `roll` rejects Signed repos (`RollUnsupported`): the old lender's shares cannot move without the old lender.
+- `roll` rejects Signed repos (`RollUnsupported`): the old lender's shares cannot move without the old lender. `roll_part` on `desk_roll` takes both signatures.
 - A Signed offer on a Stellar Asset Contract is rejected (`UseAllowance`): there a holder can block receipt with a trustline limit and still pass the 1 unit proof.
 - **Condition for a Signed token: a holder cannot change its own right to receive, and there is no cap on a holding.** A holder who can block and unblock itself can block for the window and claim after unblocking; a capped holder can pass the 1 unit proof while the full delivery cannot land. The desk cannot detect either. Checked: Spiko's token at 60b7110 (renouncing the allowlist role panics, no cap). Whether Spiko's account settings let an investor remove a wallet is not checked. Show lenders which tokens were checked.
 - `deliver` does not try to guess who is at fault. A contract sees the same error for a missing signature and for a token `assert!`, so a lender could sign only a probe and fake a seller fault.
@@ -68,6 +68,23 @@ Limits: price > 0; rate_bps 0..=10000; term_secs 3600..=2_592_000; grace_secs 36
 Repurchase, request_return and roll are allowed while now <= grace_ends_at. close_default on an Open repo is allowed while now > grace_ends_at. delivery_secs 3600..=259_200.
 
 Shares need not have 7 decimals (Spiko uses 5): price is cash units per 10_000_000 raw share units. Read `decimals`.
+
+## desk_roll
+
+The same source as `desk` with one more function, built as its own crate, so the code of the desk that is already deployed stays byte for byte the same. Everything above holds for it too. The two desks share no state: an offer or a repo belongs to the desk it was opened on. Address and hashes: `deployments/roll.json`.
+
+```rust
+fn roll_part(repo_id: u64, offer_id: u64, units_back: i128, max_pay: i128) -> u64;  // seller signs, and for Signed repos
+                                                                                   // the old lender too; returns the new repo id
+```
+
+- Ends an Open repo. `units_back` shares go to the seller and `repo.units - units_back` go to the lender of `offer_id`, straight from the old lender. `units_back` is 0 to `repo.units - 1`; to buy everything back use `repurchase` or `request_return`.
+- The old lender is credited `owed(repo_id)` for the whole repo plus its bond, whatever the split. Nothing is divided pro rata, so nothing is rounded beyond the two formulas above: `owed` rounds up, the new `cash` rounds down.
+- The seller's net is `cash(units_rolled) - owed`. If negative, the desk pulls `max_pay` and returns the unused part. If the new cash covers the debt, send `max_pay = 0`.
+- The result equals buying everything back and selling `units_rolled` into the same offer in the same second. A property test compares the two.
+- The new offer may have another rate, term, price or bond, and may come from the same lender. In that case the shares are moved from the lender to itself, which shows that they are free to move.
+- Works for Signed repos, which `roll` rejects: the old lender signs the same call, and its signature covers the exact transfers. A lender that will not sign leaves the repo as it was, and `request_return` stays open to the seller.
+- Allowed while now <= grace_ends_at. Fails with LenderFault if the old lender cannot give the shares or the new one could not give them back, and with KeepOneUnit if a Signed seller would keep nothing to claim with. With `units_back = 0` on a Signed repo the seller also signs a transfer of 1 raw unit to itself, which shows that it can still receive.
 
 ## Types
 
@@ -138,6 +155,7 @@ Topic 0 is the event name in snake case, then the topic fields in order. Data is
 | failed_delivery | repo_id, seller, lender | units, cash_kept, bond, refund (owed returned; 0 for Allowance) |
 | return_requested | repo_id, seller, lender | units, owed, deliver_by |
 | unwound | repo_id, seller, lender | units, refund, bond |
+| part_rolled (desk_roll) | repo_id, seller, lender | units_back, units_rolled, new_repo_id, new_lender, offer_id, owed, new_cash |
 | rolled | repo_id, seller, lender | new_repo_id, new_lender, offer_id, owed, new_cash |
 | defaulted | repo_id, seller, lender | units, bond |
 | withdrawn | who | amount |

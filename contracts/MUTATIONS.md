@@ -1,6 +1,6 @@
 # Mutation checks
 
-`bench/mutate.sh` breaks one guard at a time in a scratch copy, runs that contract's tests, then runs the untouched copy. It exits 1 if any mutation survives. `bench/mutate.sh treasury` runs one contract. Output of the run that produced this file:
+`bench/mutate.sh` breaks one guard at a time in a scratch copy, runs that contract's tests, then runs the untouched copy. It exits 1 if any mutation survives. `bench/mutate.sh treasury` runs one contract. Output of the runs that produced this file, one per contract:
 
 ```text
 RED    M1 seller-receive check (a frozen seller must not cost the lender the bond)
@@ -43,6 +43,103 @@ RED    M7 claim_failed proves the seller can receive (Signed)
          test result: FAILED. 53 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 67.62s
 GREEN  desk: all guards restored
          test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 67.66s
+RED    R1 a repo rolls once
+         test::part::part_comes_back_and_the_rest_moves_to_a_new_lender
+         test::part::random_sequences_with_partial_rolls_hold_the_invariants
+         test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
+         test::part::spiko_guards
+         test result: FAILED. 61 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 96.66s
+RED    R2 the seller signs
+         test::part::a_token_without_allowance_rolls_in_part_or_whole
+         test::part::guards
+         test::part::one_call_equals_buying_back_and_selling_the_rest
+         test::part::part_comes_back_and_the_rest_moves_to_a_new_lender
+         test::part::random_sequences_with_partial_rolls_hold_the_invariants
+         test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
+         test::part::spiko_guards
+         test::part::the_same_lender_can_take_the_rest_at_other_terms
+         test::part::the_seller_signs_and_without_allowance_the_old_lender_too
+         test result: FAILED. 56 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.11s
+RED    R3 a lender whose shares need its signature signs the call (Signed)
+         test::part::a_token_without_allowance_rolls_in_part_or_whole
+         test::part::one_call_equals_buying_back_and_selling_the_rest
+         test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
+         test::part::spiko_guards
+         test::part::the_seller_signs_and_without_allowance_the_old_lender_too
+         test result: FAILED. 60 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 105.08s
+RED    R4 no roll after grace
+         test::part::guards
+         test result: FAILED. 64 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 106.72s
+RED    R5 a negative part cannot come back
+         test::part::guards
+         test result: FAILED. 64 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 106.63s
+RED    R6 a seller off the allowlist cannot roll everything (Signed)
+         test::part::spiko_guards
+         test result: FAILED. 64 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.32s
+RED    R7 the new offer is for the same share
+         test::part::guards
+         test result: FAILED. 64 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.94s
+RED    R8 a seller does not roll into its own offer
+         test::part::guards
+         test result: FAILED. 64 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.08s
+RED    R9 a frozen seller cannot roll
+         test::part::guards
+         test result: FAILED. 64 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 100.32s
+RED    R10 a lender that cannot deliver is not paid by a roll
+         test::part::guards
+         test::part::spiko_guards
+         test result: FAILED. 63 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 100.08s
+RED    R11 the old lender is paid in full
+         test::part::part_comes_back_and_the_rest_moves_to_a_new_lender
+         test::part::random_sequences_with_partial_rolls_hold_the_invariants
+         test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
+         test result: FAILED. 62 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 109.23s
+RED    R12 a negative payment is refused
+         test::part::a_surplus_is_paid_out_and_nothing_is_pulled
+         test result: FAILED. 64 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 102.62s
+RED    R13 the new lender can give the shares back
+         test::part::guards
+         test result: FAILED. 64 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 99.28s
+RED    R14 the seller keeps one raw unit to claim with (Signed)
+         test::part::spiko_guards
+         test result: FAILED. 64 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 103.33s
+RED    R15 a refused share transfer reverts
+         test::part::guards
+         test::part::random_sequences_with_partial_rolls_hold_the_invariants
+         test result: FAILED. 63 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 101.30s
+RED    R16 the shares that come back are the shares asked for
+         test::part::a_surplus_is_paid_out_and_nothing_is_pulled
+         test::part::a_token_without_allowance_rolls_in_part_or_whole
+         test::part::guards
+         test::part::one_call_equals_buying_back_and_selling_the_rest
+         test::part::part_comes_back_and_the_rest_moves_to_a_new_lender
+         test::part::random_sequences_with_partial_rolls_hold_the_invariants
+         test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
+         test::part::the_same_lender_can_take_the_rest_at_other_terms
+         test::part::the_seller_signs_and_without_allowance_the_old_lender_too
+         test result: FAILED. 56 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 99.22s
+RED    R17 every share that stays out moves to the new lender
+         test::part::a_surplus_is_paid_out_and_nothing_is_pulled
+         test::part::a_token_without_allowance_rolls_in_part_or_whole
+         test::part::guards
+         test::part::one_call_equals_buying_back_and_selling_the_rest
+         test::part::part_comes_back_and_the_rest_moves_to_a_new_lender
+         test::part::random_sequences_with_partial_rolls_hold_the_invariants
+         test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
+         test::part::the_seller_signs_and_without_allowance_the_old_lender_too
+         test result: FAILED. 57 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.15s
+RED    R18 the surplus goes back to the seller, to the unit
+         test::part::a_surplus_is_paid_out_and_nothing_is_pulled
+         test::part::a_token_without_allowance_rolls_in_part_or_whole
+         test::part::guards
+         test::part::one_call_equals_buying_back_and_selling_the_rest
+         test::part::part_comes_back_and_the_rest_moves_to_a_new_lender
+         test::part::random_sequences_with_partial_rolls_hold_the_invariants
+         test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
+         test::part::the_same_lender_can_take_the_rest_at_other_terms
+         test result: FAILED. 57 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.19s
+GREEN  desk_roll: all guards restored
+         test result: ok. 65 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 101.08s
 RED    F1 the faucet never allowlists the desk
          test::the_desk_is_never_allowlisted
          test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
@@ -246,6 +343,6 @@ GREEN  treasury: all guards restored
 | F2 | once-per-address check | one address mints without limit and re-allowlists itself after removal |
 | F3 | `who.require_auth()` | anyone allowlists and mints for any address |
 
-The names of the S, C, P, A and T mutations say what their guard does. They cover `sealed_repo`, `sealed_cash`, `proof_keys`, `auditor_keys` and `treasury`.
+The names of the R, S, C, P, A and T mutations say what their guard does. They cover `roll_part` in `desk_roll`, `sealed_repo`, `sealed_cash`, `proof_keys`, `auditor_keys` and `treasury`.
 
 The checks that each party of a sealed repo makes in the app have their own cheating counterparties in `web/test/agree.test.ts`.

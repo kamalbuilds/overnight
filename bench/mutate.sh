@@ -13,9 +13,9 @@ cp -R Cargo.toml Cargo.lock rust-toolchain.toml contracts "$work"/
 mkdir "$work/target"
 cp -R target/spiko "$work/target/"
 survived=0 only=${1:-}
-use() { # contract crate to edit, crate whose tests cover it (default: the same)
-  pkg=${2:-$1} src="$work/contracts/$1/src/lib.rs" orig="$work/$1.orig" skip=
-  [ -z "$only" ] || [ "$only" = "$1" ] || skip=1
+use() { # contract crate to edit, crate whose tests cover it (default: the same), file (default: lib.rs)
+  pkg=${2:-$1} src="$work/contracts/$1/src/${3:-lib.rs}" orig="$work/$1.orig" skip=
+  [ -z "$only" ] || [ "$only" = "$1" ] || [ "$only" = "$pkg" ] || skip=1
   cp "$src" "$orig"
 }
 
@@ -87,9 +87,83 @@ nick "M7 claim_failed proves the seller can receive (Signed)" \
 green() { # restores the crate under test and expects its tests to pass
   [ -z "$skip" ] || return 0
   cp "$orig" "$src"
-  if out=$(exercise); then echo "GREEN  $(basename "$orig" .orig): all guards restored"; grep -E '^test result' <<<"$out" | head -1 | sed 's/^/         /'
+  if out=$(exercise); then echo "GREEN  $pkg: all guards restored"; grep -E '^test result' <<<"$out" | head -1 | sed 's/^/         /'
   else echo "$out" | tail -30; exit 1; fi
 }
+green
+
+use desk desk_roll part.rs
+nick "R1 a repo rolls once" \
+  'if repo.status != RepoStatus::Open {' \
+  'if false {'
+
+nick "R2 the seller signs" \
+  'repo.seller.require_auth();' \
+  ''
+
+nick "R3 a lender whose shares need its signature signs the call (Signed)" \
+  'repo.lender.require_auth();' \
+  ''
+
+nick "R4 no roll after grace" \
+  'if now > repo.grace_ends_at {' \
+  'if false {'
+
+nick "R5 a negative part cannot come back" \
+  'units_back < 0 || ' \
+  ''
+
+nick "R6 a seller off the allowlist cannot roll everything (Signed)" \
+  'shares.transfer(&next.seller, &next.seller, &1);' \
+  ''
+
+nick "R7 the new offer is for the same share" \
+  'if offer.asset != repo.asset {' \
+  'if false {'
+
+nick "R8 a seller does not roll into its own offer" \
+  'if offer.lender == repo.seller {' \
+  'if false {'
+
+nick "R9 a frozen seller cannot roll" \
+  'if repo.delivery == Delivery::Allowance && !authorized(&env, &repo.asset, &repo.seller) {' \
+  'if false {'
+
+nick "R10 a lender that cannot deliver is not paid by a roll" \
+  'if delivery(&env, &repo).lender_fault {' \
+  'if false {'
+
+nick "R11 the old lender is paid in full" \
+  'cash.checked_add(max_pay).ok_or(Error::Overflow)? < owed' \
+  'cash.checked_add(max_pay).ok_or(Error::Overflow)? < 0'
+
+nick "R12 a negative payment is refused" \
+  'max_pay < 0 || ' \
+  ''
+
+nick "R13 the new lender can give the shares back" \
+  'if delivery(&env, &next).lender_fault {' \
+  'if false {'
+
+nick "R14 the seller keeps one raw unit to claim with (Signed)" \
+  '.balance(&next.seller) < 1' \
+  '.balance(&next.seller) < 0'
+
+nick "R15 a refused share transfer reverts" \
+  'return Err(Error::ShareTransferFailed);' \
+  ''
+
+nick "R16 the shares that come back are the shares asked for" \
+  'hand_over(&env, &repo, &repo.seller, units_back)?;' \
+  'hand_over(&env, &repo, &repo.seller, units_back - units_back.min(1))?;'
+
+nick "R17 every share that stays out moves to the new lender" \
+  'hand_over(&env, &repo, &offer.lender, units_rolled)?;' \
+  'hand_over(&env, &repo, &offer.lender, units_rolled - 1)?;'
+
+nick "R18 the surplus goes back to the seller, to the unit" \
+  'pay(&env, &repo.seller, cash + max_pay - owed);' \
+  'pay(&env, &repo.seller, cash + max_pay - owed + 1);'
 green
 
 use spiko_faucet

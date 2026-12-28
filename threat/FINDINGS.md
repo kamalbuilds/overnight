@@ -2,7 +2,7 @@
 
 Scope: `contracts/desk` and `contracts/test_fund`. Everything outside `threat/` was read only.
 Part 1 is Allowance mode at commit af36a4a (desk/src/lib.rs sha256 20fe0c22...759e). Line numbers in part 1 refer to that commit.
-Part 3 is the sealed repo.
+Part 3 is the sealed repo. Part 5 is `roll_part`.
 Part 2 is Signed mode, from the DESK.md design and the uncommitted desk/src/lib.rs with sha256 91e08f5f...f407. Line numbers in part 2 refer to that file.
 
 The table gives the state in the current contract (desk/src/lib.rs sha256 35a3dffe...e46d), read from `cargo test findings`. The sections below describe the versions they were found in.
@@ -213,6 +213,18 @@ Scope: `contracts/treasury`, reviewed on 2026-12-28 before the recorded deployme
 | K-02 offers outlive the key | Low | an offer stays open up to 7 days after the key's date | fixed: no offer ends after `until`, and grace counts toward the term limit |
 | K-03 the lender in the call is not checked | Low | a key posts for another account that trusts this one | fixed: the lender must be this account |
 | K-04 a stolen key trades inside its limits | by design | bonds, and shares bought at the highest price allowed | `contracts/METHODS.md` says how to set limits and what to do after a theft |
+
+Each guard is in `bench/mutate.sh`.
+
+## Part 5: Buy back part and roll the rest
+
+Scope: `roll_part` in `contracts/desk/src/part.rs`, reviewed on 2026-12-28 before its deployment. No path was found that takes the desk's cash, splits shares unevenly, or rounds in the caller's favour.
+
+| id | severity | what could happen | state today |
+|---|---|---|---|
+| P-01 a seller off the allowlist rolls everything | Low | a new lender, who signs nothing, gets a repo it cannot deliver, and can lose the bond if the issuer relists the seller after the deadline | fixed: with nothing bought back, one raw unit moves from the seller to itself in the same call |
+
+Attacks that failed, each run: 716 random rolls with the same lender (its allowance always equalled its open and unsold units), 200 tiny rolls in one second (the seller's net was never positive), a lender's signature used for another repo, offer, split or payment, shares locked or oversold by one unit, every order of cancel, roll and close in one ledger, and a hostile share token. Control for the last one: with every signature granted the attack does move the cash.
 
 Each guard is in `bench/mutate.sh`.
 

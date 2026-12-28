@@ -497,4 +497,4 @@ fn every_signed_step_needs_its_signer() {
     assert!(c.try_claim_failed(&returning).is_err());
 }
 
-mod property;
+pub mod property;

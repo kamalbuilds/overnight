@@ -3,7 +3,7 @@
 Run:  BU_NAME=<name> BU_CDP_WS=<ws url> browser-harness -c "$(cat e2e/drive.py)"
 Env:  E2E_URL (default http://localhost:4173), E2E_WIDTH (default 1200),
       E2E_MODE=pages|try|play (default pages; play presses the one button, on the home page for the Spiko run),
-      E2E_RUN=spiko|sealed|treasury|classic (try and play, default spiko), E2E_BREAK=N (play: no network from step N)
+      E2E_RUN=spiko|roll|sealed|treasury|classic (try and play, default spiko), E2E_BREAK=N (play: no network from step N)
 """
 import os, json, time, base64
 
@@ -42,7 +42,7 @@ def shot(name):
     data = cdp(
         "Page.captureScreenshot",
         captureBeyondViewport=True,
-        clip={"x": 0, "y": 0, "width": WIDTH, "height": size["height"], "scale": 1},
+        clip={"x": 0, "y": 0, "width": WIDTH, "height": min(size["height"], 16000), "scale": 1},
     )["data"]
     with open(f"{SHOTS}/{name}-{WIDTH}.png", "wb") as f:
         f.write(base64.b64decode(data))
@@ -89,6 +89,7 @@ else:
     run = os.environ.get("E2E_RUN", "spiko")
     label, store = {
         "spiko": ("Spiko fund token", "overnight.spiko.v1"),
+        "roll": ("Buy back part, roll the rest", "overnight.roll.v1"),
         "sealed": ("Spiko fund token, sealed cash", "overnight.sealed.v1"),
         "treasury": ("Treasury with a limited key", "overnight.treasury.v1"),
         "classic": ("Classic asset with freeze", "overnight.try.v1"),

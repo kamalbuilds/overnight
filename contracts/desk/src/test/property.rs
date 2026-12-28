@@ -7,7 +7,7 @@ use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use std::{collections::BTreeMap, vec};
 
 #[derive(Clone, Debug)]
-enum Op {
+pub enum Op {
     Post { lender: usize, price_bps: i128, units: i128, min: i128 },
     Cancel { offer: u64 },
     Sell { seller: usize, offer: u64, units: i128 },
@@ -27,7 +27,7 @@ enum Op {
     SellerRoom { seller: usize, units: i128 },
 }
 
-fn op() -> impl Strategy<Value = Op> {
+pub fn op() -> impl Strategy<Value = Op> {
     let who = 0usize..2;
     let id = 0u64..12;
     let units = (1i128..600).prop_map(|u| u * U + 1_234_567);
@@ -56,14 +56,14 @@ fn op() -> impl Strategy<Value = Op> {
     ]
 }
 
-struct Sim {
-    w: World,
-    lenders: [Address; 2],
-    sellers: [Address; 2],
-    sink: Address,
-    offers: u64,
-    repos: u64,
-    statuses: BTreeMap<u64, RepoStatus>,
+pub struct Sim {
+    pub w: World,
+    pub lenders: [Address; 2],
+    pub sellers: [Address; 2],
+    pub sink: Address,
+    pub offers: u64,
+    pub repos: u64,
+    pub statuses: BTreeMap<u64, RepoStatus>,
 }
 
 fn selling(tl: &xdr::TrustLineEntry) -> i128 {
@@ -81,7 +81,7 @@ fn buying(tl: &xdr::TrustLineEntry) -> i128 {
 }
 
 impl Sim {
-    fn new() -> Sim {
+    pub fn new() -> Sim {
         let w = World::new();
         let lenders = [w.holder(100_000 * U, 0), w.holder(100_000 * U, 0)];
         let sellers = [
@@ -136,14 +136,14 @@ impl Sim {
     }
 
     /// Recent ids, so most picks land on something still open.
-    fn repo_id(&self, pick: u64) -> Option<u64> {
+    pub fn repo_id(&self, pick: u64) -> Option<u64> {
         (self.repos > 0).then(|| self.repos - pick % self.repos)
     }
-    fn offer_id(&self, pick: u64) -> Option<u64> {
+    pub fn offer_id(&self, pick: u64) -> Option<u64> {
         (self.offers > 0).then(|| self.offers - pick % self.offers)
     }
 
-    fn apply(&mut self, op: &Op, seen: &mut BTreeMap<std::string::String, u32>) {
+    pub fn apply(&mut self, op: &Op, seen: &mut BTreeMap<std::string::String, u32>) {
         let mut hit = |k: std::string::String| *seen.entry(k).or_insert(0) += 1;
         let w = &self.w;
         let c = w.client();
@@ -272,7 +272,7 @@ impl Sim {
         }
     }
 
-    fn invariants(&mut self) {
+    pub fn invariants(&mut self) {
         let w = &self.w;
         let c = w.client();
         let mut owed_to_someone = 0;

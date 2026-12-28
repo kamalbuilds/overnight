@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Keypair } from '@stellar/stellar-sdk';
-import { DEPLOYMENT, LOAD_ERROR, SEALED, TREASURY, USDC } from '../config.ts';
+import { DEPLOYMENT, LOAD_ERROR, ROLL, SEALED, TREASURY, USDC } from '../config.ts';
 import { addr, balance, friendbot, keypairSigner, trust, view, type Signer } from '../lib/chain.ts';
 import * as desk from '../lib/desk.ts';
 import { UserError, explain } from '../lib/errors.ts';
 import { UNIT, bondFor, cashFor, contractPrice, fmt, pct } from '../lib/format.ts';
 import { Account, Failure, Moves, TxLink, toError, useLoad } from '../ui.tsx';
+import { ROLL_ROLES, ROLL_STEPS, rollContracts } from './roll.tsx';
 import { NAMES, dexMove, shares, topUp, usdc, type Ctx, type Role, type Step } from './run.ts';
 import { Readers, SEALED_ROLES, sealedSteps } from './sealed.tsx';
 import { TREASURY_NAME, TREASURY_ROLES, treasurySteps } from './treasury.tsx';
@@ -495,7 +496,7 @@ const SPIKO_STEPS: Step[] = [
   },
 ];
 
-type Kind = 'spiko' | 'sealed' | 'treasury' | 'classic';
+type Kind = 'spiko' | 'roll' | 'sealed' | 'treasury' | 'classic';
 type RunSpec = {
   label: string;
   store: string;
@@ -528,6 +529,16 @@ const RUNS: Record<Kind, RunSpec> = {
     lot: lotOf(100n),
     done: 'You sold, asked for your shares, delivered them and collected. The contract held no share at any point.',
     contracts: theDesk,
+  },
+  roll: {
+    label: 'Buy back part, roll the rest',
+    store: 'overnight.roll.v1',
+    roles: ROLL_ROLES,
+    steps: ROLL_STEPS,
+    share: spikoShare,
+    lot: lotOf(100n),
+    done: 'You bought part back, moved the rest to a second lender in the same transaction, and closed. The contract held no share at any point.',
+    contracts: rollContracts,
   },
   sealed: {
     label: 'Spiko fund token, sealed cash',
@@ -562,7 +573,7 @@ const RUNS: Record<Kind, RunSpec> = {
 };
 
 /** A build without the record of a deployment does not offer its run. */
-const offered = (k: Kind) => (k !== 'sealed' || !!SEALED) && (k !== 'treasury' || !!TREASURY);
+const offered = (k: Kind) => (k !== 'sealed' || !!SEALED) && (k !== 'treasury' || !!TREASURY) && (k !== 'roll' || !!ROLL);
 
 function Ledger({ spec, who, share, ids, version }: { spec: RunSpec; who: Record<Role, Signer>; share: desk.Share; ids: Record<string, string>; version: number }) {
   const { roles } = spec;
@@ -889,9 +900,10 @@ function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void 
               <h2>Done</h2>
               <p>{spec.done}</p>
               <p className="actions">
-                {spec === RUNS.sealed ? (
-                  <a className="btn primary" href={`https://stellar.expert/explorer/testnet/contract/${run.ids.repo}`} target="_blank" rel="noreferrer">
-                    Open the repo contract
+                {spec === RUNS.sealed || spec === RUNS.roll ? (
+                  // the Desk page lists the trades of the first desk only
+                  <a className="btn primary" href={`https://stellar.expert/explorer/testnet/contract/${spec.contracts(run.ids)[0].id}`} target="_blank" rel="noreferrer">
+                    {spec === RUNS.roll ? 'See these trades on the explorer' : 'Open the repo contract'}
                   </a>
                 ) : (
                   <a className="btn primary" href="#/desk">

@@ -1111,5 +1111,7 @@ where
     out
 }
 
+#[cfg(feature = "part")]
+mod part;
 #[cfg(test)]
 mod test;

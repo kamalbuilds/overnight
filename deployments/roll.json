@@ -1,0 +1,69 @@
+{
+  "network": "Test SDF Network ; September 2015",
+  "deployed_at": "2026-12-28T13:44:57.362Z",
+  "desk": {
+    "id": "CCTJKLNFOCP3FCDGVIR7HJPJGJ6YR2GK73Q5OWB7W242V3OK2I3ZK3WL",
+    "wasm_hash": "bed33e05900210d01aaeebe89fbf57d34f6adc682a91f057b104d8eedb940653"
+  },
+  "steps": [
+    {
+      "step": "deploy the desk that rolls part of a repo",
+      "hash": "1782dd5967c09bff207d85ce7bde8d17dd11138fbe3370924bd1e209df7bccd0",
+      "expect": "success"
+    },
+    {
+      "step": "lender A posts an offer: 10 shares, 5% a year",
+      "hash": "0dfd510383e64aaf9c1c60eeeb2e6956161dbaa62facdd8f728e43875ecf0508",
+      "expect": "success"
+    },
+    {
+      "step": "seller sells 10 shares for 10 USDC",
+      "hash": "e419c68fc6b41e43b56af86ad7c662a3064810b965572d6144f2ac9121f3cba8",
+      "expect": "success"
+    },
+    {
+      "step": "lender B posts an offer: 6 shares, 4% a year, longer term",
+      "hash": "46f1f4b1b29f01bdc596d7a3cb5e218231f46efc4436da61c3b1653d555d4e29",
+      "expect": "success"
+    },
+    {
+      "step": "seller buys 4 back and rolls 6 to lender B, one transaction",
+      "hash": "e0360b62cbad3cefbf711466c6f2b6981e2c7e6aa8e17f13f38ffeda9216ba2a",
+      "expect": "success"
+    },
+    {
+      "step": "seller pays for the 6 and asks for them",
+      "hash": "ae5cb80d55b54ba4219defc9f27a4602771f6fbda40171147aaf08861559a76f",
+      "expect": "success"
+    },
+    {
+      "step": "lender B delivers the 6 shares",
+      "hash": "f2cc6f4b09472f18bc1f2fbbed44d43663dd91cc09d51013aa8e0129ff804fd0",
+      "expect": "success"
+    },
+    {
+      "step": "lender A collects price, interest and bond",
+      "hash": "d9e2f78f39d13b652adba3a15b5d6f019667355ba2eead0ffeafffa309fec0c4",
+      "expect": "success"
+    },
+    {
+      "step": "lender B collects price, interest and bond",
+      "hash": "e3c880ddfd58a0fc3edf1e0e954902aea4e10a93c8dcb0cfc5635e29174ce7c8",
+      "expect": "success"
+    }
+  ],
+  "accounts": {
+    "seller": "GAA5P7VS34FMRUKFCG3NC6VCEGKRT6IELV6X4KNB7MXWEWDLAJDIX7LC",
+    "lenderA": "GD3LYLTYJDPRE35GKXXLNMXWHHFVWEBWW7POEWPMZACYGO5BAP5VNXSQ",
+    "lenderB": "GD5AW4Z26BOIH4NVEYDWFG7E5MPYIBG6U5NEXA4K4LW7JKADWO4KBPZE"
+  },
+  "roll": {
+    "repo": "1",
+    "new_repo": "2",
+    "hash": "e0360b62cbad3cefbf711466c6f2b6981e2c7e6aa8e17f13f38ffeda9216ba2a",
+    "units_back": "400000",
+    "units_rolled": "600000",
+    "owed": "100000579",
+    "new_cash": "60000000"
+  }
+}

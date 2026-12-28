@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Read-only check of the deployment records (testnet, sealed, treasury) against the
+// Read-only check of the deployment records (testnet, roll, sealed, treasury) against the
 // network. No keys, no dependencies (Node 22). Exit 1 on any mismatch.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -12,6 +12,7 @@ const BENJI = "GBHNGLLIE3KWGKCHIKMHJ5HVZHYIK7WTBE4QF5PLAKL4CJGSEU7HZIW5";
 const root = new URL("..", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root));
 const record = JSON.parse(read("deployments/testnet.json"));
+const roll = JSON.parse(read("deployments/roll.json"));
 const sealed = JSON.parse(read("deployments/sealed.json"));
 const treasury = JSON.parse(read("deployments/treasury.json"));
 
@@ -78,6 +79,11 @@ const balanceKey = (token, holder) =>
     token,
     Buffer.concat([int(16), int(1), int(2), symbol("Balance"), int(18), scAddress(holder)]),
   );
+const repoKey = (desk, id) => {
+  const n = Buffer.alloc(8);
+  n.writeBigUInt64BE(BigInt(id));
+  return contractData(desk, Buffer.concat([int(16), int(1), int(2), symbol("Repo"), int(5), n]));
+};
 
 async function ledgerEntry(key) {
   const body = {
@@ -99,7 +105,7 @@ const field = (val, name) => val.map.find((e) => e.key.symbol === name)?.val;
 
 async function main() {
   console.log("transactions (Horizon testnet)");
-  for (const [name, { steps }] of [["desk", record], ["sealed repo", sealed], ["treasury", treasury]]) {
+  for (const [name, { steps }] of [["desk", record], ["partial roll", roll], ["sealed repo", sealed], ["treasury", treasury]]) {
     const hashed = steps.filter((s) => s.hash);
     check(hashed.length > 0, `the ${name} record has transactions`, `${hashed.length}`);
     for (const s of hashed) {
@@ -120,6 +126,7 @@ async function main() {
   const built = (name) => `target/wasm32v1-none/release/${name}.wasm`;
   for (const [name, at, file] of [
     ["desk", record.desk, built("desk")],
+    ["desk_roll", roll.desk, built("desk_roll")],
     ["test_fund", record.test_fund, built("test_fund")],
     ["spiko_token", record.spiko_token, "target/spiko/token.wasm"],
     ["spiko_permission_manager", record.spiko_permission_manager, "target/spiko/permission_manager.wasm"],
@@ -182,6 +189,36 @@ async function main() {
   // Positive control first: the same key shape finds the seller of the run.
   check(await role(record.accounts.seller, "WLISTED"), "the seller of the run is allowlisted");
   check(!(await role(desk, "WLISTED")), "desk is not allowlisted on the Spiko token");
+
+  console.log("\npart bought back, the rest rolled, in one transaction");
+  const { roll: move, accounts: party } = roll;
+  const { _embedded: { records: effects } } = await getJson(`${HORIZON}/transactions/${move.hash}/effects?limit=200`);
+  // Horizon states USDC moves of the desk as contract effects, in whole USDC with seven decimals.
+  const units = (type) =>
+    effects
+      .filter((e) => e.type === type && e.contract === roll.desk.id && e.asset_code === "USDC")
+      .reduce((sum, e) => sum + BigInt(e.amount.replace(".", "")), 0n);
+  const net = BigInt(move.owed) - BigInt(move.new_cash);
+  check(
+    net > 0n && units("contract_credited") - units("contract_debited") === net,
+    "the desk took from the seller only the debt less the new cash",
+    `${net}`,
+  );
+  const partOf = (await getJson(`${HORIZON}/transactions/${move.hash}`)).source_account;
+  check(partOf === party.seller, "the seller sent it", partOf);
+  const [first, second] = [await ledgerEntry(repoKey(roll.desk.id, move.repo)), await ledgerEntry(repoKey(roll.desk.id, move.new_repo))];
+  const number = (repo, name) => BigInt(field(repo, name).i128);
+  check(
+    first !== null && second !== null &&
+      number(first, "units") === BigInt(move.units_back) + number(second, "units") &&
+      number(second, "units") === BigInt(move.units_rolled),
+    "shares returned plus shares rolled equal shares sold",
+    `${move.units_back} + ${move.units_rolled}`,
+  );
+  const rollShares = await ledgerEntry(balanceKey(record.spiko_token.id, roll.desk.id));
+  check(rollShares === null || rollShares.i128 === "0", "this desk holds zero Spiko shares", rollShares === null ? "no balance entry" : `amount ${rollShares.i128}`);
+  check(await role(party.lenderB, "WLISTED"), "its second lender is allowlisted");
+  check(!(await role(roll.desk.id, "WLISTED")), "this desk is not allowlisted on the Spiko token");
 
   console.log("\nthe sealed repo never holds shares");
   const sold = await ledgerEntry(balanceKey(record.spiko_token.id, sealed.accounts.seller));

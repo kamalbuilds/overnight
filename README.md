@@ -4,7 +4,7 @@
 
 Redeem Spiko's dollar funds after the Friday cut-off, and the order is not executed until Monday evening. The desk takes the sale at any hour, and you keep your position.
 
-**Live on testnet: [kamalbuilds.github.io/overnight](https://kamalbuilds.github.io/overnight/)**
+**Live on testnet: [overnight-repo.vercel.app](https://overnight-repo.vercel.app/)**
 
 Overnight is a repo desk for permissioned fund shares on Stellar. An outright sale gives you cash and ends your position. Overnight brings the position back: the same number of shares returns at a price fixed on day one. If the lender cannot return them, you keep the cash and take the lender's bond.
 
@@ -17,7 +17,7 @@ Repo already exists on Stellar: [Ascend](https://ascend.gl/blog/first-institutio
 | Redeem with the fund | The order waits | Executed between 4 PM and 8 PM Paris time |
 | Sell on the desk | 99.00 USDC in your wallet, in the same transaction | Buy the same 100 shares back for 99.04125 USDC |
 
-Three days of cash cost 0.04125 USDC, 5% a year. These are the terms of our standing three day offer on the desk, for 100 test shares. The [home page](https://kamalbuilds.github.io/overnight/) computes them from the live offer. The lender's bond is 2.97 USDC. The same number of shares comes back, so what they gain over the weekend is yours.
+Three days of cash cost 0.04125 USDC, 5% a year. These are the terms of our standing three day offer on the desk, for 100 test shares. The [home page](https://overnight-repo.vercel.app/) computes them from the live offer. The lender's bond is 2.97 USDC. The same number of shares comes back, so what they gain over the weekend is yours.
 
 [Spiko's order schedule](https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle) sets the cut-off at 11:30 AM Paris time for USTBL and 3 PM for SAFO. Later orders "are deferred to the next business day's execution". Quotes and time read: [evidence/schedule.md](evidence/schedule.md). A repo sold into that offer and finished: [sale](https://stellar.expert/explorer/testnet/tx/cc4711e541fb5ec2a70f6de1e558c378cd4fb9ab203a0b2907b4b8a237829181), [return](https://stellar.expert/explorer/testnet/tx/e7b0d6ab9e45d19aefba975b170d29692b55bafd8757dada90a86006b965bddb).
 
@@ -31,20 +31,22 @@ Three days of cash cost 0.04125 USDC, 5% a year. These are the terms of our stan
 bench/judge.sh
 ```
 
-One command, from a clone, with Node 22 or newer and nothing else. It creates new testnet accounts, plays four repos and prints every contract ID and transaction hash:
+One command, from a clone, with Node 22 or newer and nothing else. It creates new testnet accounts, plays five repos and prints every contract ID and transaction hash:
 
 1. A finished one, on Spiko's token: sale, return request, delivery, payment. The shares come back.
 2. A failed one, on our test share: the issuer freezes the lender, so the seller keeps the cash and takes the bond.
-3. A sealed one, on Spiko's token: the price, buy back price and bond are not published in readable form, and an auditor key reads them.
-4. One where the lender is a treasury account. Its limited key posts the offer and delivers, and is refused everything else.
+3. One that ends in parts: the seller buys some shares back and rolls the rest to a second lender, in one transaction.
+4. A sealed one, on Spiko's token: the price, buy back price and bond are not published in readable form, and an auditor key reads them.
+5. One where the lender is a treasury account. Its limited key posts the offer and delivers, and is refused everything else.
 
-It takes about five minutes. `bench/judge.sh quick` plays the first two in one. Or press **Play the whole repo** in the [live app](https://kamalbuilds.github.io/overnight/). It runs all nine steps on Spiko's token in about a minute, without a wallet, and shows each transaction as testnet confirms it.
+It takes about seven minutes. `bench/judge.sh quick` plays the first two in one. Or press **Play the whole repo** in the [live app](https://overnight-repo.vercel.app/). It runs all nine steps on Spiko's token in about a minute, without a wallet, and shows each transaction as testnet confirms it.
 
 ## Verify on testnet
 
 | Contract | Address |
 |---|---|
 | Desk | [CCPP35Q7SJ4LIPMM6SH5V2WMSWZJRLSXAVHUZRPQ2C3Z457DYM22RCQN](https://stellar.expert/explorer/testnet/contract/CCPP35Q7SJ4LIPMM6SH5V2WMSWZJRLSXAVHUZRPQ2C3Z457DYM22RCQN) |
+| Desk that rolls part of a repo | [CCTJKLNFOCP3FCDGVIR7HJPJGJ6YR2GK73Q5OWB7W242V3OK2I3ZK3WL](https://stellar.expert/explorer/testnet/contract/CCTJKLNFOCP3FCDGVIR7HJPJGJ6YR2GK73Q5OWB7W242V3OK2I3ZK3WL) |
 | Spiko token, built from Spiko's source | [CASXLHOU2RCCXETDP4R3GGCK676GL7UG2OT2XR5XPDHRMD74QHUBCTNZ](https://stellar.expert/explorer/testnet/contract/CASXLHOU2RCCXETDP4R3GGCK676GL7UG2OT2XR5XPDHRMD74QHUBCTNZ) |
 | Spiko faucet (allowlists visitors on our Spiko deployment) | [CAUPMB7MNEWQGFIC57BBSF6VVDIWBK2CJENRYTRH5GDNTBEA3BSGVYEJ](https://stellar.expert/explorer/testnet/contract/CAUPMB7MNEWQGFIC57BBSF6VVDIWBK2CJENRYTRH5GDNTBEA3BSGVYEJ) |
 | One sealed repo, finished | [CARK26SO5IR6IRKFUAGGFYVI5RGJUGIX6IX5MXRT5JERQ2EU3IF4QWGM](https://stellar.expert/explorer/testnet/contract/CARK26SO5IR6IRKFUAGGFYVI5RGJUGIX6IX5MXRT5JERQ2EU3IF4QWGM) |
@@ -53,15 +55,16 @@ It takes about five minutes. `bench/judge.sh quick` plays the first two in one. 
 | Treasury account with a limited key, after its run | [CCETQIGAOAMSNYDKDXZ47NVZWTKDTQPXLJTDRJOXW4GUAUPFUPBPABQ5](https://stellar.expert/explorer/testnet/contract/CCETQIGAOAMSNYDKDXZ47NVZWTKDTQPXLJTDRJOXW4GUAUPFUPBPABQ5) |
 | Test fund and its share, for the classic asset run | [CAZVIYO3IQCLYSA2EUS44FRU6NC3XQ544OJH26EL3AY44XW2FFPZPMCN](https://stellar.expert/explorer/testnet/contract/CAZVIYO3IQCLYSA2EUS44FRU6NC3XQ544OJH26EL3AY44XW2FFPZPMCN), [CCSIILTHTCPDXVSSPNXJWZ2MLUVRMSJYUWBJWZ3ZIVGIZRTDLPQHVSN2](https://stellar.expert/explorer/testnet/contract/CCSIILTHTCPDXVSSPNXJWZ2MLUVRMSJYUWBJWZ3ZIVGIZRTDLPQHVSN2) |
 
-| Open these five | Transaction |
+| Open these six | Transaction |
 |---|---|
 | Spiko token: shares go wallet to wallet, USDC goes to the seller | [ef5feb18](https://stellar.expert/explorer/testnet/tx/ef5feb1852338e7bb355ffb8a5696a1384b1cd5760d702a92c30e0fb803d2ac8) |
 | Spiko token: the lender delivers the same shares back | [9e4b6164](https://stellar.expert/explorer/testnet/tx/9e4b6164fc3cd69938b09efc89b76e797009ca046eb2f24ac44bbeec64fcdda2) |
+| Part back, rest rolled: 4 shares return and 6 move to a second lender, for 4.0000579 USDC net | [e0360b62](https://stellar.expert/explorer/testnet/tx/e0360b62cbad3cefbf711466c6f2b6981e2c7e6aa8e17f13f38ffeda9216ba2a) |
 | The lender never delivered: the seller claims its payment back and the bond | [f4b114f3](https://stellar.expert/explorer/testnet/tx/f4b114f316b018198938742448e4a93e0445751b4995d07b52fd6f8291883449) |
 | A contract the issuer has not approved tries to take shares, and fails | [37b2cb82](https://stellar.expert/explorer/testnet/tx/37b2cb825bc49c4e49aa6a03215e11c168e15d361cd0aeebb61b8dbe6a7b9339) |
 | Sealed repo: 10 shares move in public, the price is an encrypted amount. The auditor key of that run reads 9.8000 USDC | [c677586b](https://stellar.expert/explorer/testnet/tx/c677586bbda8bf50094f47009bd2dd2b2974a5ae35880a20e8796317490a0ab0) |
 
-`node bench/verify.mjs` checks every recorded transaction, compares the deployed code with your local build, and confirms that neither the desk nor the sealed repo holds a share or is on the allowlist. It needs no keys and exits 1 on any mismatch. Build first: `stellar contract build && bench/build-spiko.sh`.
+`node bench/verify.mjs` checks every recorded transaction, compares the deployed code with your local build, and confirms that neither desk nor the sealed repo holds a share or is on the allowlist. It needs no keys and exits 1 on any mismatch. Build first: `stellar contract build && bench/build-spiko.sh`.
 
 ## Who needs it
 
@@ -93,7 +96,7 @@ A repo needs no pool. Title passes to the lender, and a fixed price brings it ba
 1. **The lender posts an offer.** They name a price, a rate and a term, and lock the cash plus a bond.
 2. **The seller sells.** Shares go to the lender and USDC goes to the seller, or straight to a supplier, in one transaction.
 3. **The seller buys back.** They pay the price plus interest for the time used, and the same number of shares returns.
-4. **They can roll instead.** Shares pass from the old lender to a new one, and the seller settles only the difference.
+4. **They can roll instead.** Shares pass from the old lender to a new one, and the seller settles only the difference. They can also buy part back and roll the rest.
 
 | If this happens | Then |
 |---|---|
@@ -118,6 +121,19 @@ With signed delivery, a seller who has not claimed within 7 days of the lender's
 
 - **Allowance:** for Stellar Asset Contract shares. The lender's approval lets the desk return the shares when the seller pays.
 - **Signed delivery:** for tokens without allowances, such as Spiko's. The seller requests the return, and the lender signs the delivery or loses the bond. It is safe only for tokens where a holder cannot change its own right to receive. [contracts/METHODS.md](contracts/METHODS.md) gives the exact conditions.
+
+## Buy back part, roll the rest
+
+On Monday you may have cash for part of the shares and need the rest of the money for longer. One transaction does both, on Spiko's token and on classic assets. From [e0360b62](https://stellar.expert/explorer/testnet/tx/e0360b62cbad3cefbf711466c6f2b6981e2c7e6aa8e17f13f38ffeda9216ba2a), on Spiko's token:
+
+| Before | In one transaction | After |
+|---|---|---|
+| 10 shares with lender A at 5% | 4 shares return to the seller, 6 go from lender A to lender B | 6 shares with lender B at 4%, for a longer term |
+| Lender A is owed 10.0000579 USDC | Lender B's offer pays 6.00, the seller pays the net 4.0000579 | Lender A can collect the debt in full and its bond |
+
+The new offer can have another rate, term and price, and can come from the same lender. The old lender is always paid for the whole repo, so there is no pro rata split to round. Shares returned plus shares rolled equal shares sold. A property test plays random repos twice, once with this call and once by buying everything back and selling the rest, and requires every balance to match.
+
+On Spiko's token the old lender signs the same call, because only a holder can move its shares. It runs on its own desk contract, next to the first one. The first desk has no upgrade path, and its code and its trades stay exactly as they were. Pick **Buy back part, roll the rest** on the [Try it page](https://overnight-repo.vercel.app/#/try).
 
 ## Sealed repo: keep the price off the public record
 
@@ -149,7 +165,7 @@ It uses delegated signing for account contracts ([CAP-71](https://github.com/ste
 
 ## Work on it
 
-The tests catch 49 of 49 guard removals. `bench/mutate.sh` takes one check out of a contract at a time and requires a test to fail. [contracts/MUTATIONS.md](contracts/MUTATIONS.md) records each one with the tests that caught it.
+The tests catch 67 of 67 guard removals. `bench/mutate.sh` takes one check out of a contract at a time and requires a test to fail. [contracts/MUTATIONS.md](contracts/MUTATIONS.md) records each one with the tests that caught it.
 
 The contracts need Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, `curl`, `git` and GNU `timeout`.
 
@@ -168,6 +184,7 @@ The contracts need Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, 
 | Path | What is there |
 |---|---|
 | `contracts/desk` | The repo desk |
+| `contracts/desk/src/part.rs` | Buy back part and roll the rest. `contracts/desk_roll` builds the desk with it |
 | `contracts/sealed_repo` | One repo with sealed cash, one contract each |
 | `contracts/sealed_cash`, `contracts/proof_keys`, `contracts/auditor_keys` | OpenZeppelin's confidential token over USDC, its verification keys, and the auditor list |
 | `contracts/treasury` | An account contract for a lender, with limited keys |
