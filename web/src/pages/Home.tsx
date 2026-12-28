@@ -1,8 +1,8 @@
 import { Networks, rpc } from '@stellar/stellar-sdk';
 import { DEPLOYMENT, MAINNET_RPC, REPO_URL, SEALED, SPIKO_API, SPIKO_TOKENS, USDC } from '../config.ts';
 import { balance, view } from '../lib/chain.ts';
-import { SIGNED, STATUS, allRepos, getAsset, getRepo } from '../lib/desk.ts';
-import { fmt, pct, repoHashes, short } from '../lib/format.ts';
+import { SIGNED, STATUS, allOffers, allRepos, getAsset, getRepo } from '../lib/desk.ts';
+import { bondFor, cashFor, duration, fmt, interest, pct, repoHashes, scale, short } from '../lib/format.ts';
 import { Account, Failure, TxLink, useLoad } from '../ui.tsx';
 
 async function readFinished() {
@@ -140,6 +140,40 @@ function Finished() {
   );
 }
 
+/** The live offer with the longest term, priced for up to 100 shares. */
+async function readOnOffer() {
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const [offer] = (await allOffers())
+    .filter((o) => o.expires_at > now && o.units_left > 0n && o.units_left >= o.min_units)
+    .sort((a, b) => Number(b.term_secs - a.term_secs) || b.delivery - a.delivery);
+  if (!offer) return null;
+  const share = await getAsset(offer.asset);
+  const lot = 100n * scale(share.decimals);
+  const units = offer.units_left < lot ? offer.units_left : lot;
+  const cash = cashFor(units, offer.price);
+  return { offer, share, units, cash, cost: interest(cash, offer.rate_bps, offer.term_secs) };
+}
+
+function OnOffer() {
+  const { data, error } = useLoad(readOnOffer, []);
+  if (!data && !error) return null;
+  return (
+    <section className="panel" aria-labelledby="offer-h">
+      <h2 id="offer-h">What the cash costs, from a live offer</h2>
+      <Failure error={error} />
+      {data && (
+        <p>
+          Offer #{String(data.offer.id)}: sell {fmt(data.units, data.share.decimals)} {data.share.code} (test share) for{' '}
+          <strong>{fmt(data.cash)} USDC</strong> now. Buy the same shares back after {duration(Number(data.offer.term_secs)).replace(' 0h', '')} for{' '}
+          <strong>{fmt(data.cash + data.cost)} USDC</strong>. That is {pct(data.offer.rate_bps)} a year, and less if you buy
+          back sooner. If the lender fails, the bond is {fmt(bondFor(data.cash, data.offer.bond_bps))} USDC.{' '}
+          <a href="#/desk">See it on the desk</a>.
+        </p>
+      )}
+    </section>
+  );
+}
+
 const mainnet = { server: new rpc.Server(MAINNET_RPC), passphrase: Networks.PUBLIC as string };
 
 /** Token supply, decimals and symbol, straight from each token on Stellar mainnet. */
@@ -212,10 +246,10 @@ function Shares() {
 
 /** Counts from evidence/holders.md, which holds the method. They need an event archive, so the browser cannot read them again. */
 const HOLDERS = [
-  { what: 'USTBL holders', n: '453', when: '28 Dec 2026' },
   { what: 'SAFO holders', n: '1,250', when: '28 Dec 2026' },
-  { what: 'USTBL transfers between holders', n: '198', when: 'to 28 Dec 2026' },
-  { what: 'SAFO transfers between holders', n: '123', when: '21 to 28 Dec 2026' },
+  { what: 'USTBL holders', n: '453', when: '28 Dec 2026' },
+  { what: 'SAFO transfers between holders', n: '123', when: '7 days, 21 to 28 Dec 2026' },
+  { what: 'USTBL transfers between holders', n: '3', when: '7 days, 21 to 28 Dec 2026' },
 ];
 
 function Need() {
@@ -318,6 +352,13 @@ export function Home() {
           For treasury and fund desks that hold permissioned shares and need cash outside the redemption window, and for
           approved holders who want a short, secured return on idle USDC.
         </p>
+        <p>
+          <a href="https://ascend.gl/blog/first-institutional-repo-on-stellar" target="_blank" rel="noreferrer">
+            Ascend’s repo on Stellar
+          </a>{' '}
+          keeps the collateral in a smart contract opened for its client. Here the shares never enter a contract. They only
+          move between holders the issuer has already approved.
+        </p>
         <p className="actions">
           <a className="btn primary" href="#/try">
             Try it on testnet, no wallet needed
@@ -328,6 +369,7 @@ export function Home() {
         </p>
       </div>
       <Finished />
+      <OnOffer />
       <Need />
       <FailedLender />
       <SealedCash />

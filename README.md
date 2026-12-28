@@ -6,7 +6,9 @@
 
 Overnight is a repo desk for permissioned fund shares on Stellar. An outright sale gives you cash and ends your position. Overnight brings the position back: the same number of shares returns at a price fixed on day one. If the lender cannot return them, you keep the cash and take the lender's bond.
 
-Shares go straight from one approved holder's wallet to another. The contract holds only cash, so the fund issuer never has to approve a contract.
+Repo already exists on Stellar: [Ascend](https://ascend.gl/blog/first-institutional-repo-on-stellar) completed an institutional one, with the collateral in a smart contract opened for that client. In Overnight the shares never enter a contract. They go straight from one approved holder's wallet to another, and the contract holds only cash, so the fund issuer never has to approve a contract.
+
+**What a week of cash costs**, at the terms of a standing offer on the desk: sell 100 shares for 98.00 USDC, buy the same 100 back seven days later for 98.1143334 USDC. That is 0.11 USDC of interest, 6% a year on the cash. The lender's bond is 2.94 USDC.
 
 ![A finished repo on testnet: nine confirmed steps, the seller has all 1,000 shares back, the desk contract holds zero](web/shots/spiko-done-1200.png)
 
@@ -18,7 +20,7 @@ Shares go straight from one approved holder's wallet to another. The contract ho
 bench/judge.sh
 ```
 
-One command, from a clone, with Node 22 and nothing else. It creates new testnet accounts, plays four repos and prints every contract ID and transaction hash:
+One command, from a clone, with Node 22 or newer and nothing else. It creates new testnet accounts, plays four repos and prints every contract ID and transaction hash:
 
 1. A finished one, on Spiko's token: sale, return request, delivery, payment. The shares come back.
 2. A failed one, on our test share: the issuer freezes the lender, so the seller keeps the cash and takes the bond.
@@ -74,8 +76,6 @@ Spiko's own instant withdrawal is [for euros only, up to €500,000 a day, to a 
 An approved share can only sit in an approved wallet. A lending pool that takes shares as collateral needs the issuer to approve its contract. Without that the transfer fails with `Error(Contract, #11): balance is deauthorized`. On testnet, the same deposit [succeeds while the issuer approves the contract](https://stellar.expert/explorer/testnet/tx/30b89a06ca14a964616b6ec0ac3123d2b4dd2ae6f152ae9908d2f09eb7285f01) and [fails once approval is withdrawn](https://stellar.expert/explorer/testnet/tx/37b2cb825bc49c4e49aa6a03215e11c168e15d361cd0aeebb61b8dbe6a7b9339). `node bench/refusal.mjs` repeats it with new accounts.
 
 A repo needs no pool. Title passes to the lender, and a fixed price brings it back.
-
-Repo already exists on Stellar: [Ascend](https://ascend.gl/blog/first-institutional-repo-on-stellar) completed an institutional one, with the collateral in a smart contract opened for that client. In Overnight the shares never enter a contract. They move between two holders the issuer has already approved.
 
 ## How it works
 

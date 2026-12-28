@@ -1,7 +1,7 @@
 export const UNIT = 10_000_000n;
 const YEAR_DENOM = 10_000n * 360n * 86_400n;
 
-const scale = (decimals: number) => 10n ** BigInt(decimals);
+export const scale = (decimals: number) => 10n ** BigInt(decimals);
 
 /** Raw chain amount to text, keeping at least 2 decimals. USDC has 7; shares are read from their token. */
 export function fmt(v: bigint, decimals = 7): string {

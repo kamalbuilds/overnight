@@ -796,7 +796,7 @@ function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void 
                 <h2>
                   <span className="n">{i + 1}</span>
                   {step.title}
-                  {done && <span className="chip ok">Confirmed</span>}
+                  {done && <span className="chip ok">{done.hashes.length ? 'Confirmed' : 'Done'}</span>}
                 </h2>
                 {done && (
                   <p>

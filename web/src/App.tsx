@@ -26,7 +26,7 @@ export function App() {
   }, []);
   useEffect(() => {
     const label = ROUTES.find((r) => r[0] === route)?.[1];
-    document.title = route && label ? `${label} · Overnight` : 'Overnight: borrow USDC against permissioned fund shares';
+    document.title = route && label ? `${label} · Overnight` : 'Overnight: sell fund shares for USDC, buy them back at a fixed price';
   }, [route]);
 
   return (
