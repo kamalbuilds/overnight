@@ -30,10 +30,7 @@ export type SealedTerms = {
 export type SealedRepo = {
   terms: SealedTerms;
   status: number;
-  bond?: Note;
-  price?: Note;
-  repay?: Note;
-  refund?: Note;
+  notes: { bond?: Note; price?: Note; repay?: Note; refund?: Note };
   matures_at: bigint;
   grace_ends_at: bigint;
   deliver_by: bigint;
@@ -191,11 +188,11 @@ export async function sellerReads(s: Sealed, seller: Party, id: string, price: N
   const keys = repoKeys(s, seller.keys, lender.viewing_public_key, id);
   if (!samePoint(encodePoint(keys.y), account.spending_public_key))
     throw new UserError('The account of this repo does not use the key you share with the lender. Do not sign.');
-  if (!repo.bond || !samePoint(repo.bond.commitment, account.receiving_commitment))
+  if (!repo.notes.bond || !samePoint(repo.notes.bond.commitment, account.receiving_commitment))
     throw new UserError('The bond is not in this repo. Do not sign.');
   return {
     price: openNote(seller.keys.vk, price).v,
-    bond: openNote(keys.vk, repo.bond).v,
+    bond: openNote(keys.vk, repo.notes.bond).v,
     buyBack: openNote(keys.vk, later.repay).v,
     refund: openNote(seller.keys.vk, later.refund).v,
   };
@@ -223,7 +220,7 @@ const need = (note: Note | undefined): Note => {
 };
 
 export async function requestSealedReturn(s: Sealed, seller: Party, id: string, progress?: Progress): Promise<Sent> {
-  const repay = need((await getSealed(id)).repay);
+  const repay = need((await getSealed(id)).notes.repay);
   const account = await cashAccount(s, id);
   const sigma = fromBytes(repay.sigma);
   const amount = await sealedBuyBack(s, seller.keys, id);
@@ -251,18 +248,18 @@ async function shared(s: Sealed, mine: Keys, id: string) {
 
 export async function sealedBuyBack(s: Sealed, mine: Keys, id: string): Promise<bigint> {
   const { repo, keys } = await shared(s, mine, id);
-  return openNote(keys.vk, need(repo.repay)).v;
+  return openNote(keys.vk, need(repo.notes.repay)).v;
 }
 
 /** What the repo's account holds, rebuilt from the notes in the contract. */
 export async function sealedBalance(s: Sealed, mine: Keys, id: string) {
   const { repo, keys } = await shared(s, mine, id);
   const status = SEALED_STATUS[repo.status];
-  const bond = openNote(keys.vk, need(repo.bond));
+  const bond = openNote(keys.vk, need(repo.notes.bond));
   if (status === 'Cancelled' || status === 'Defaulted') return { keys, spend: bond };
-  const all = fold(bond, openNote(keys.vk, need(repo.repay)));
+  const all = fold(bond, openNote(keys.vk, need(repo.notes.repay)));
   if (status !== 'Unwound') return { keys, spend: all };
-  return { keys, spend: { v: bond.v, r: spentBlind(keys.vk, fromBytes(need(repo.refund).sigma)) } };
+  return { keys, spend: { v: bond.v, r: spentBlind(keys.vk, fromBytes(need(repo.notes.refund).sigma)) } };
 }
 
 export const deliverSealed = (lender: Signer, id: string, progress?: Progress) => invoke(lender, id, 'deliver', [], progress);
@@ -283,8 +280,8 @@ export async function unwindSealed(s: Sealed, either: Party, id: string, progres
   const { repo, keys } = await shared(s, either.keys, id);
   const { spend } = await sealedBalance(s, either.keys, id);
   const seller = await cashAccount(s, repo.terms.seller);
-  const sigma = fromBytes(need(repo.refund).sigma);
-  const paid = await payment(s, keys, spend, seller.viewing_public_key, openNote(keys.vk, need(repo.repay)).v, sigma);
+  const sigma = fromBytes(need(repo.notes.refund).sigma);
+  const paid = await payment(s, keys, spend, seller.viewing_public_key, openNote(keys.vk, need(repo.notes.repay)).v, sigma);
   return invoke(either.signer, id, 'unwind', [paid.data], progress);
 }
 

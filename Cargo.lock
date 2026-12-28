@@ -187,6 +187,7 @@ version = "0.1.0"
 dependencies = [
  "soroban-sdk",
  "stellar-confidential",
+ "stellar-contract-utils",
 ]
 
 [[package]]
@@ -1703,8 +1704,10 @@ dependencies = [
 name = "sealed_repo"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "soroban-sdk",
  "stellar-confidential",
+ "stellar-contract-utils",
 ]
 
 [[package]]

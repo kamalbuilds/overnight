@@ -6,6 +6,7 @@ members = ["contracts/desk", "contracts/test_fund", "contracts/spiko_faucet", "c
 soroban-sdk = "=30.0.0"
 # OpenZeppelin confidential token, pinned: the crates.io release is on soroban-sdk 28
 stellar-confidential = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "bb10b0a51dd331e6cacb6adf7bf87b706e413a12" }
+stellar-contract-utils = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "bb10b0a51dd331e6cacb6adf7bf87b706e413a12" }
 
 # release wasm for the desk, the fund and the faucet
 [profile.release]

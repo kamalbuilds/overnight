@@ -20,14 +20,23 @@ fn asked_for(to: &Address) {
     }
 }
 
+const DAY: u32 = 17_280;
+
+fn keep_alive(env: &Env) {
+    env.storage().instance().extend_ttl(45 * DAY, 120 * DAY);
+}
+
 impl Hooks for AskedFor {
-    fn on_register(_: &Env, _: &Address, _: u32, _: &RegisterPayload) {}
+    fn on_register(env: &Env, _: &Address, _: u32, _: &RegisterPayload) {
+        keep_alive(env);
+    }
     fn on_deposit(_: &Env, _: &Address, to: &Address, _: i128) {
         asked_for(to);
     }
     fn on_merge(_: &Env, _: &Address) {}
     fn on_withdraw(_: &Env, _: &Address, _: &Address, _: i128, _: &WithdrawPayload) {}
-    fn on_transfer(_: &Env, _: &Address, to: &Address, _: &TransferPayload) {
+    fn on_transfer(env: &Env, _: &Address, to: &Address, _: &TransferPayload) {
+        keep_alive(env);
         asked_for(to);
     }
     fn on_spender_transfer(_: &Env, _: &Address, _: &Address, to: &Address, _: &SpenderTransferPayload) {

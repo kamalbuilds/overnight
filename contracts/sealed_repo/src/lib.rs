@@ -16,8 +16,8 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token::TokenClient,
-    xdr::FromXdr, Address, Bytes, BytesN, Env, Executable, Symbol,
+    contract, contracterror, contractevent, contractimpl, contracttype, symbol_short,
+    token::TokenClient, xdr::FromXdr, Address, Bytes, BytesN, Env, Executable, Map, Symbol,
 };
 use stellar_confidential::{ConfidentialTokenClient, TransferData, TransferPayload};
 
@@ -32,7 +32,16 @@ pub const CLAIM_SECS: u64 = 7 * 86_400;
 const DAY: u32 = 17_280;
 const TTL_LOW: u32 = 45 * DAY;
 const TTL_HIGH: u32 = 120 * DAY;
-const REPO: Symbol = soroban_sdk::symbol_short!("repo");
+const REPO: Symbol = symbol_short!("repo");
+
+/// Names in `Repo::notes`. Lender to repo, set by `fund`.
+const BOND: Symbol = symbol_short!("bond");
+/// Lender to seller, set by `open` with the two below.
+const PRICE: Symbol = symbol_short!("price");
+/// Seller to repo: the only payment that starts a return.
+const REPAY: Symbol = symbol_short!("repay");
+/// Repo to seller: the only payment that unwinds a return.
+const REFUND: Symbol = symbol_short!("refund");
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -102,14 +111,7 @@ pub struct Note {
 pub struct Repo {
     pub terms: Terms,
     pub status: Status,
-    /// Lender to repo.
-    pub bond: Option<Note>,
-    /// Lender to seller.
-    pub price: Option<Note>,
-    /// Seller to repo: the only payment that starts a return.
-    pub repay: Option<Note>,
-    /// Repo to seller: the only payment that unwinds a return.
-    pub refund: Option<Note>,
+    pub notes: Map<Symbol, Note>,
     pub matures_at: u64,
     pub grace_ends_at: u64,
     pub deliver_by: u64,
@@ -192,10 +194,7 @@ impl SealedRepo {
             &Repo {
                 terms,
                 status: Status::Created,
-                bond: None,
-                price: None,
-                repay: None,
-                refund: None,
+                notes: Map::new(&env),
                 matures_at: 0,
                 grace_ends_at: 0,
                 deliver_by: 0,
@@ -216,7 +215,7 @@ impl SealedRepo {
     pub fn fund(env: Env, data: Bytes) -> Result<(), Error> {
         let mut repo = load(&env, Status::Created)?;
         repo.terms.lender.require_auth();
-        repo.bond = Some(note(payload(&env, &data)?));
+        repo.notes.set(BOND, note(payload(&env, &data)?));
         cash(&env, &repo).confidential_transfer(
             &repo.terms.lender,
             &env.current_contract_address(),
@@ -246,9 +245,9 @@ impl SealedRepo {
         if now > terms.open_by {
             return Err(Error::OfferExpired);
         }
-        repo.price = Some(note(payload(&env, &data)?));
-        repo.repay = Some(repay);
-        repo.refund = Some(refund);
+        repo.notes.set(PRICE, note(payload(&env, &data)?));
+        repo.notes.set(REPAY, repay);
+        repo.notes.set(REFUND, refund);
         repo.status = Status::Open;
         repo.matures_at = now + terms.term_secs;
         repo.grace_ends_at = repo.matures_at + terms.grace_secs;
@@ -281,7 +280,7 @@ impl SealedRepo {
         if now > repo.grace_ends_at {
             return Err(Error::GraceExpired);
         }
-        must_carry(&env, &data, &repo.repay)?;
+        must_carry(&env, &data, repo.notes.get(REPAY))?;
         repo.status = Status::Returning;
         repo.deliver_by = now.max(repo.matures_at) + repo.terms.delivery_secs;
         save(&env, &repo);
@@ -347,7 +346,7 @@ impl SealedRepo {
         if env.ledger().timestamp() <= repo.deliver_by + CLAIM_SECS {
             return Err(Error::DeliveryPending);
         }
-        must_carry(&env, &data, &repo.refund)?;
+        must_carry(&env, &data, repo.notes.get(REFUND))?;
         cash(&env, &repo).confidential_transfer(
             &env.current_contract_address(),
             &repo.terms.seller,
@@ -419,7 +418,7 @@ fn note(p: TransferPayload) -> Note {
 
 /// The cash token proves that a payment carries the commitment in its payload.
 /// Comparing that commitment is comparing the amount.
-fn must_carry(env: &Env, data: &Bytes, agreed: &Option<Note>) -> Result<(), Error> {
+fn must_carry(env: &Env, data: &Bytes, agreed: Option<Note>) -> Result<(), Error> {
     let paid = payload(env, data)?.c_transfer;
     match agreed {
         Some(n) if n.commitment == paid => Ok(()),

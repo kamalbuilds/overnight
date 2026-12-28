@@ -11,8 +11,8 @@ cp -R Cargo.toml Cargo.lock rust-toolchain.toml contracts "$work"/
 mkdir "$work/target"
 cp -R target/spiko "$work/target/"
 survived=0
-use() { # contract crate: the next mutations edit and test it
-  pkg=$1 src="$work/contracts/$1/src/lib.rs" orig="$work/$1.orig"
+use() { # contract crate to edit, crate whose tests cover it (default: the same)
+  pkg=${2:-$1} src="$work/contracts/$1/src/lib.rs" orig="$work/$1.orig"
   cp "$src" "$orig"
 }
 
@@ -82,7 +82,7 @@ nick "M7 claim_failed proves the seller can receive (Signed)" \
 
 green() { # restores the crate under test and expects its tests to pass
   cp "$orig" "$src"
-  if out=$(exercise); then echo "GREEN  $pkg: all guards restored"; grep -E '^test result' <<<"$out" | head -1 | sed 's/^/         /'
+  if out=$(exercise); then echo "GREEN  $(basename "$orig" .orig): all guards restored"; grep -E '^test result' <<<"$out" | head -1 | sed 's/^/         /'
   else echo "$out" | tail -30; exit 1; fi
 }
 green
@@ -99,5 +99,85 @@ nick "F2 one claim per address" \
 nick "F3 only the address itself can claim" \
   'who.require_auth();' \
   ''
+green
+
+use sealed_repo
+nick "S1 only the agreed buy back price starts a return" \
+  'must_carry(&env, &data, repo.notes.get(REPAY))?;' \
+  ''
+
+nick "S2 an unwind pays the seller exactly its payment" \
+  'must_carry(&env, &data, repo.notes.get(REFUND))?;' \
+  ''
+
+nick "S3 the seller signs the opening itself" \
+  'terms.seller.require_auth();
+        terms.lender.require_auth();
+        let now' \
+  'terms.lender.require_auth();
+        let now'
+
+nick "S4 the lender signs the opening itself" \
+  'terms.lender.require_auth();
+        let now' \
+  'let now'
+
+nick "S5 each call belongs to one status" \
+  'if repo.status == status {' \
+  'if repo.status == status || true {'
+
+nick "S6 a claim waits out the delivery window" \
+  'if env.ledger().timestamp() <= repo.deliver_by {' \
+  'if false {'
+
+nick "S7 a claim proves the seller can receive" \
+  'TokenClient::new(&env, &terms.shares).transfer(&terms.seller, &terms.seller, &1);' \
+  ''
+
+nick "S8 a default waits for grace to end" \
+  'if env.ledger().timestamp() <= repo.grace_ends_at {' \
+  'if env.ledger().timestamp() <= repo.matures_at {'
+
+nick "S9 an unwind leaves the seller a week to claim" \
+  'repo.deliver_by + CLAIM_SECS' \
+  'repo.deliver_by'
+
+nick "S10 a failed delivery pays the seller" \
+  'Status::FailedDelivery => Some(repo.terms.seller.clone()),' \
+  'Status::FailedDelivery => Some(repo.terms.lender.clone()),'
+
+nick "S11 only the owner of the balance collects it" \
+  'paid.require_auth();' \
+  ''
+
+nick "S12 the seller keeps one raw unit to claim with" \
+  'if shares.balance(&terms.seller) < 1 {' \
+  'if false {'
+
+nick "S13 shares with a trustline are refused" \
+  '|| !matches!(terms.shares.executable(), Some(Executable::Wasm(_)))' \
+  ''
+
+nick "S14 an early request does not shorten the term" \
+  'now.max(repo.matures_at) + repo.terms.delivery_secs' \
+  'now + repo.terms.delivery_secs'
+green
+
+use sealed_cash sealed_repo
+nick "C1 a repo receives only what it asked for" \
+  'to.require_auth();' \
+  ''
+green
+
+use proof_keys
+nick "P1 a proof is checked against its inputs" \
+  'storage::verify_proof(&env, circuit_type, &public_inputs, &proof)' \
+  '{ let _ = (circuit_type, public_inputs, proof); true }'
+green
+
+use auditor_keys
+nick "A1 an auditor id is given once" \
+  '&(id + 1)' \
+  '&id'
 green
 exit $survived

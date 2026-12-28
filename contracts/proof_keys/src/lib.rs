@@ -7,6 +7,8 @@
 use soroban_sdk::{contract, contractimpl, Bytes, Env, Vec};
 use stellar_confidential::verifier::{storage, CircuitType};
 
+const DAY: u32 = 17_280;
+
 const CIRCUITS: [CircuitType; 5] = [
     CircuitType::Register,
     CircuitType::Withdraw,
@@ -29,6 +31,7 @@ impl ProofKeys {
     }
 
     pub fn verify_proof(env: Env, circuit_type: CircuitType, public_inputs: Bytes, proof: Bytes) -> bool {
+        env.storage().instance().extend_ttl(45 * DAY, 120 * DAY);
         storage::verify_proof(&env, circuit_type, &public_inputs, &proof)
     }
 
@@ -36,3 +39,6 @@ impl ProofKeys {
         storage::get_verification_key(&env, circuit_type)
     }
 }
+
+#[cfg(test)]
+mod test;
