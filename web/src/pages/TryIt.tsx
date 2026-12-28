@@ -5,6 +5,7 @@ import { addr, balance, friendbot, keypairSigner, trust, view, type Signer } fro
 import * as desk from '../lib/desk.ts';
 import { UserError, explain } from '../lib/errors.ts';
 import { UNIT, bondFor, cashFor, contractPrice, fmt, pct } from '../lib/format.ts';
+import { Link } from '../router.tsx';
 import { Account, Failure, Moves, TxLink, toError, useLoad } from '../ui.tsx';
 import { ROLL_ROLES, ROLL_STEPS, rollContracts } from './roll.tsx';
 import { NAMES, dexMove, shares, topUp, usdc, type Ctx, type Role, type Step } from './run.ts';
@@ -19,13 +20,6 @@ const PRICE_PER_SHARE = UNIT;
 const priceOf = (share: desk.Share) => contractPrice(PRICE_PER_SHARE, share.decimals);
 const RATE = 500;
 const BOND = 500;
-const PICKED = 'overnight.try.run';
-const PLAY = 'overnight.try.play';
-/** For a link to #/try: opens the Spiko run and plays it without another click. */
-export function playOnOpen() {
-  sessionStorage.setItem(PICKED, 'spiko');
-  sessionStorage.setItem(PLAY, '1');
-}
 
 function fresh(roles: readonly Role[]): Saved {
   const keys = Object.fromEntries(roles.map((r) => [r, Keypair.random().secret()])) as Record<Role, string>;
@@ -499,6 +493,7 @@ const SPIKO_STEPS: Step[] = [
 type Kind = 'spiko' | 'roll' | 'sealed' | 'treasury' | 'classic';
 type RunSpec = {
   label: string;
+  blurb: string;
   store: string;
   roles: readonly Role[];
   steps: Step[];
@@ -521,7 +516,8 @@ const lotOf = (whole: bigint) => (s: desk.Share) => {
 
 const RUNS: Record<Kind, RunSpec> = {
   spiko: {
-    label: 'Spiko fund token',
+    label: 'A fund token, start to finish',
+    blurb: 'Sell a permissioned fund token for USDC, then get the same shares back.',
     store: 'overnight.spiko.v1',
     roles: SPIKO_ROLES,
     steps: SPIKO_STEPS,
@@ -532,6 +528,7 @@ const RUNS: Record<Kind, RunSpec> = {
   },
   roll: {
     label: 'Buy back part, roll the rest',
+    blurb: 'Pay off part of the loan and move the rest to a second lender, in one transaction.',
     store: 'overnight.roll.v1',
     roles: ROLL_ROLES,
     steps: ROLL_STEPS,
@@ -541,7 +538,8 @@ const RUNS: Record<Kind, RunSpec> = {
     contracts: rollContracts,
   },
   sealed: {
-    label: 'Spiko fund token, sealed cash',
+    label: 'Sealed cash',
+    blurb: 'The price, the buy back price and the bond move as encrypted amounts. A named auditor can read them.',
     store: 'overnight.sealed.v1',
     roles: SEALED_ROLES,
     steps: sealedSteps(SPIKO_STEPS.slice(0, 2)),
@@ -551,7 +549,8 @@ const RUNS: Record<Kind, RunSpec> = {
     contracts: (ids) => (ids.repo ? [{ name: 'Repo contract', id: ids.repo }] : []),
   },
   treasury: {
-    label: 'Treasury with a limited key',
+    label: 'A treasury with a limited key',
+    blurb: 'A lender whose daily key can post offers inside limits its owner set, and nothing else.',
     store: 'overnight.treasury.v1',
     roles: TREASURY_ROLES,
     steps: treasurySteps(spikoSell(TREASURY_NAME), spikoAsk),
@@ -561,7 +560,8 @@ const RUNS: Record<Kind, RunSpec> = {
     contracts: (ids) => [...(ids.treasury ? [{ name: TREASURY_NAME, id: ids.treasury }] : []), ...theDesk()],
   },
   classic: {
-    label: 'Classic asset with freeze',
+    label: 'A lender who fails',
+    blurb: 'A Stellar asset with issuer approval. The second lender never returns the shares, and you collect the bond.',
     store: 'overnight.try.v1',
     roles: CLASSIC_ROLES,
     steps: CLASSIC_STEPS,
@@ -662,32 +662,43 @@ function Preview({ step, ctx, attempt }: { step: Step; ctx: Ctx; attempt: number
   );
 }
 
-export function TryIt() {
-  const [kind, setKind] = useState<Kind>(() => {
-    const picked = sessionStorage.getItem(PICKED);
-    return picked && picked in RUNS && offered(picked as Kind) ? (picked as Kind) : 'spiko';
-  });
-  const [busy, setBusy] = useState(false);
-  useEffect(() => sessionStorage.setItem(PICKED, kind), [kind]);
-
+export function TryIt({ run }: { run?: string }) {
   if (!DEPLOYMENT)
     return (
       <p className="panel failure" role="alert">
         {LOAD_ERROR}
       </p>
     );
+  const kind = run as Kind;
+  if (!(kind in RUNS) || !offered(kind))
+    return (
+      <>
+        <div className="title">
+          <h1>Play a whole repo on testnet</h1>
+          <p>You play every party with throwaway keys. No wallet needed, test assets only. Each run sends real testnet transactions.</p>
+        </div>
+        <ul className="run-list">
+          {(Object.keys(RUNS) as Kind[]).filter(offered).map((k) => (
+            <li key={k}>
+              <Link to={`/try/${k}`}>
+                <b>{RUNS[k].label}</b>
+                <span>
+                  {RUNS[k].blurb} {RUNS[k].steps.length} steps.
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </>
+    );
   return (
     <>
       <div className="title">
-        <h1>One repo, start to finish, on testnet</h1>
-        <p>No wallet needed. You play every party with throwaway keys. Test assets only.</p>
-        <p className="actions" role="group" aria-label="Choose a run">
-          {(Object.keys(RUNS) as Kind[]).filter(offered).map((k) => (
-            <button key={k} className={k === kind ? 'btn primary' : 'btn'} aria-pressed={k === kind} onClick={() => setKind(k)} disabled={busy}>
-              {RUNS[k].label}
-            </button>
-          ))}
+        <p>
+          <Link to="/try">All runs</Link>
         </p>
+        <h1>{RUNS[kind].label}</h1>
+        <p>{RUNS[kind].blurb}</p>
         {kind !== 'classic' && (
           <p>
             This token is our own testnet deployment of{' '}
@@ -718,19 +729,14 @@ export function TryIt() {
           </p>
         )}
       </div>
-      <Runner key={kind} spec={RUNS[kind]} onBusy={setBusy} />
+      <Runner key={kind} spec={RUNS[kind]} />
     </>
   );
 }
 
-function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void }) {
+function Runner({ spec }: { spec: RunSpec }) {
   const { steps: STEPS, roles, store } = spec;
-  // set by playOnOpen; a finished run gives way to a new one
-  const [autoplay] = useState(() => sessionStorage.getItem(PLAY) === '1');
-  const [run, setRun] = useState(() => {
-    const saved = restore(store, roles);
-    return autoplay && saved.done.length === STEPS.length ? fresh(roles) : saved;
-  });
+  const [run, setRun] = useState(() => restore(store, roles));
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState<{ message: string; hash?: string } | null>(null);
@@ -751,13 +757,6 @@ function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void 
       left.current = true;
     };
   }, []);
-  useEffect(() => onBusy(!!busy || playing), [busy, playing, onBusy]);
-  useEffect(() => {
-    if (!share.data || sessionStorage.getItem(PLAY) !== '1') return;
-    sessionStorage.removeItem(PLAY);
-    void play();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [share.data]);
 
   const who = Object.fromEntries(roles.map((r) => [r, keypairSigner(run.keys[r], NAMES[r])])) as Record<Role, Signer>;
   const at = run.done.length;
@@ -906,9 +905,9 @@ function Runner({ spec, onBusy }: { spec: RunSpec; onBusy: (b: boolean) => void 
                     {spec === RUNS.roll ? 'See these trades on the explorer' : 'Open the repo contract'}
                   </a>
                 ) : (
-                  <a className="btn primary" href="#/desk">
+                  <Link className="btn primary" to="/desk/repos">
                     See these trades on the desk
-                  </a>
+                  </Link>
                 )}
                 <button className="btn" onClick={startOver}>
                   Run it again

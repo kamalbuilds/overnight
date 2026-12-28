@@ -53,7 +53,7 @@ def shot(name):
 
 
 def go(path):
-    js(f"location.hash = '#/{path}'")
+    js(f"history.pushState(null, '', '/{path}'); dispatchEvent(new PopStateEvent('popstate'))")
     time.sleep(1)
 
 
@@ -87,24 +87,11 @@ if MODE == "pages":
     shot("desk")
 else:
     run = os.environ.get("E2E_RUN", "spiko")
-    label, store = {
-        "spiko": ("Spiko fund token", "overnight.spiko.v1"),
-        "roll": ("Buy back part, roll the rest", "overnight.roll.v1"),
-        "sealed": ("Spiko fund token, sealed cash", "overnight.sealed.v1"),
-        "treasury": ("Treasury with a limited key", "overnight.treasury.v1"),
-        "classic": ("Classic asset with freeze", "overnight.try.v1"),
-    }[run]
-    if MODE == "play" and run == "spiko":
-        js("document.querySelector('.lead .btn.primary').click()")
-    else:
-        go("try")
+    store = "overnight.try.v1" if run == "classic" else f"overnight.{run}.v1"
+    go(f"try/{run}")
     wait("!!document.querySelector('.steps')")
-    if run != "spiko":
-        click(label)
-        wait("!!document.querySelector('.steps')")
     if MODE == "play":
-        if run != "spiko":
-            click("Play the whole repo")
+        click("Play the whole repo")
         started = time.time()
         total = js("document.querySelectorAll('.steps > li').length")
         cut = int(os.environ.get("E2E_BREAK", "0"))

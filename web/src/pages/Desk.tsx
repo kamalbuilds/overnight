@@ -4,6 +4,7 @@ import { addr, balance, friendbot, trust, u64, view, type Progress, type Signer 
 import * as desk from '../lib/desk.ts';
 import { bondFor, cashFor, contractPrice, duration, fmt, parseAmount, pct, perShare } from '../lib/format.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
+import { Link } from '../router.tsx';
 import { Account, Failure, Moves, TxLink, toError, useLoad, type Move } from '../ui.tsx';
 
 type Ask = { title: string; moves: Move[]; run: (p: Progress) => Promise<{ hash: string }> };
@@ -198,7 +199,13 @@ function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: 
   );
 }
 
-export function Desk() {
+const TITLES = {
+  offers: ['Offers', 'Cash that lenders have locked in the contract. Take one with your shares.'],
+  lend: ['Lend', 'Lock USDC and a bond, name the price, the rate and the term. A seller takes it when it suits them.'],
+  repos: ['Repos', 'Trades that are open or finished. Buy back, roll, deliver or claim a bond here.'],
+};
+
+export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   const [me, setMe] = useState<Signer | null>(null);
   const [asking, setAsking] = useState<Ask | null>(null);
   const [error, setError] = useState<Fail>(null);
@@ -404,9 +411,20 @@ export function Desk() {
   return (
     <>
       <div className="title">
-        <h1>Desk</h1>
-        <p>Offers and repos read from the contract on testnet. {s && `${s.code} is a test share.`}</p>
+        <h1>{TITLES[tab][0]}</h1>
+        <p>{TITLES[tab][1]}</p>
       </div>
+      <nav className="subnav" aria-label="Desk">
+        <Link to="/desk" aria-current={tab === 'offers' ? 'page' : undefined}>
+          Offers{book.data && ` ${book.data.offers.length}`}
+        </Link>
+        <Link to="/desk/lend" aria-current={tab === 'lend' ? 'page' : undefined}>
+          Lend
+        </Link>
+        <Link to="/desk/repos" aria-current={tab === 'repos' ? 'page' : undefined}>
+          Repos{book.data && ` ${book.data.repos.length}`}
+        </Link>
+      </nav>
 
       <section className="panel account" aria-label="Your account">
         {me ? (
@@ -475,7 +493,7 @@ export function Desk() {
               Connect wallet
             </button>
             <span className="muted">
-              Testnet. Or <a href="#/try">try it with no wallet</a>.
+              Testnet. Or <Link to="/try">try it with no wallet</Link>.
             </span>
           </p>
         )}
@@ -485,12 +503,12 @@ export function Desk() {
         <Failure error={error ?? mine.error} />
       </section>
 
-      <section className="panel" aria-labelledby="offers-h" aria-busy={book.loading}>
-        <h2 id="offers-h">Offers</h2>
+      <section className="panel" aria-labelledby="offers-h" aria-busy={book.loading} hidden={tab !== 'offers'}>
+        <h2 id="offers-h" className="sr">Open offers</h2>
         <Failure error={book.error ?? share.error} />
         {!book.data && !book.error && <p className="muted">Reading the contract.</p>}
         {book.data && book.data.offers.length === 0 && (
-          <p className="muted">No offer is open. A lender can post one below, or the Try it walkthrough creates some.</p>
+          <p className="muted">No offer is open. <Link to="/desk/lend">Post one</Link>, or run <Link to="/try">a guided repo</Link>, which creates some.</p>
         )}
         <div className="rows">
           {book.data?.offers.map((o) => {
@@ -519,7 +537,7 @@ export function Desk() {
                 </p>
                 {o.lender === DEPLOYMENT!.maker && o.delivery === desk.SIGNED && (
                   <p className="outcome">
-                    The lender signs the return by hand. To see a return now, use <a href="#/try">Try it</a>.
+                    The lender signs the return by hand. To see a return now, use <Link to="/try">Try it</Link>.
                   </p>
                 )}
                 {me && (
@@ -554,8 +572,8 @@ export function Desk() {
         </div>
       </section>
 
-      <section className="panel" aria-labelledby="repos-h">
-        <h2 id="repos-h">Repos</h2>
+      <section className="panel" aria-labelledby="repos-h" hidden={tab !== 'repos'}>
+        <h2 id="repos-h" className="sr">All repos</h2>
         {book.data && book.data.repos.length === 0 && <p className="muted">No repo has been opened yet.</p>}
         <div className="rows">
           {book.data?.repos.map((r) => {
@@ -603,7 +621,34 @@ export function Desk() {
         </div>
       </section>
 
-      {me && s && <PostForm me={me} share={s} ask={setAsking} />}
+      <div hidden={tab !== 'lend'}>
+        <section className="panel" aria-labelledby="terms-h">
+          <h2 id="terms-h">What you take on</h2>
+          <dl className="rules">
+            <div>
+              <dt>You earn the rate</dt>
+              <dd>The seller pays your price plus interest for the time used, one day at least, and gets the shares back.</dd>
+            </div>
+            <div>
+              <dt>You hold the shares meanwhile</dt>
+              <dd>They sit in your own approved account. The contract never holds them.</dd>
+            </div>
+            <div>
+              <dt>The seller may walk away</dt>
+              <dd>Then you keep the shares and your bond comes back. If the fund is worth less than your price, that loss is yours.</dd>
+            </div>
+            <div>
+              <dt>If you do not return the shares</dt>
+              <dd>The seller collects your bond and keeps your cash.</dd>
+            </div>
+          </dl>
+        </section>
+        {me && s ? (
+          <PostForm me={me} share={s} ask={setAsking} />
+        ) : (
+          <p className="muted">Connect a wallet above to post an offer.</p>
+        )}
+      </div>
 
       {asking && (
         <Confirm

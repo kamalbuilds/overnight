@@ -11,17 +11,9 @@ CHECK = """(() => [...document.querySelectorAll('main section, main aside, main 
   return (s.querySelector('h1,h2')?.textContent || s.className).slice(0, 48) + ' | items ' + els.length + ' | hidden ' + hidden.length
     + ' | height ' + Math.round(s.getBoundingClientRect().height) + (hidden.length ? ' | ' + hidden.slice(0, 3).map(e => e.tagName + ':' + e.textContent.slice(0, 30)).join('; ') : '');
 }).join('\\n'))()"""
-for route in ["", "try", "desk"]:
-    cdp("Page.navigate", url=URL + "/#/" + route)
-    time.sleep(2)
-    js("location.reload()")
-    time.sleep(12 if route == "desk" else 6)
+for route in ["", "how-it-works", "why", "safety", "proof", "desk", "desk/lend", "desk/repos", "try", "try/spiko", "try/classic"]:
+    cdp("Page.navigate", url=URL + "/" + route)
+    time.sleep(12 if route.startswith("desk") else 6)
     print("== /" + route)
     print(js(CHECK))
-    if route == "try":
-        js("[...document.querySelectorAll('main button')].find(b => b.textContent.trim() === 'Classic asset with freeze').click()")
-        time.sleep(6)
-        print("== /try classic")
-        print(js(CHECK))
-        js("sessionStorage.clear()")
 cdp("Emulation.clearDeviceMetricsOverride")
