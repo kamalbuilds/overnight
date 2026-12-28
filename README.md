@@ -15,7 +15,9 @@ Shares go straight from one approved holder's wallet to another. The contract ho
 - **The seller:** a treasury or fund desk that holds tokenized fund shares and needs USDC before the fund pays out a redemption.
 - **The lender:** another approved holder with idle USDC that wants a short, secured return.
 
-The first target is Spiko's money market funds. On Stellar mainnet USTBL has 453 holders, SAFO 1,250 and EUTBL 1,751, and every holder account can sign with its own key. USTBL shares have moved between holders 198 times ([counts, method and two transfers to open](evidence/holders.md), read 2026-12-28).
+The first target is Spiko's dollar funds. On Stellar mainnet USTBL has 453 holders and SAFO 1,250, and every holder account can sign with its own key. USTBL shares have moved between holders 198 times ([counts, method and two transfers to open](evidence/holders.md), read 2026-12-28).
+
+Spiko already offers instant withdrawal, but [for euros only](https://docs.spiko.io/documentation/account_management/deposits_withdrawals): up to €500,000 a day to a bank account. Overnight serves the holder who needs dollars, on chain, and wants the position back.
 
 ## The problem
 

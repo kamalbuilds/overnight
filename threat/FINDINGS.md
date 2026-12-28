@@ -179,6 +179,6 @@ Run by a test in `signed.rs`:
 - A hostile token inside deliver and claim_failed cannot re-enter the desk, spend another lender's cash, or get the desk approved. Control: with every signature granted the same attack does move the cash.
 
 ## Not checked
-- Signed mode was not run against Spiko's own Wasm here, only against a contract token written for this audit. The seller to seller transfer of one unit must be shown to work on Spiko's token, since a claim depends on it.
+- This crate runs Signed mode only against a contract token written for the audit. Spiko's own Wasm is covered elsewhere: `contracts/desk/src/test/signed.rs` runs against it, and on testnet the seller to seller transfer (`09628a8f5dabf8c7ce6eff9c2c1e90d39c76c3e16a18f5687e68415fdba8c28c`) and a paid claim (`f4b114f316b018198938742448e4a93e0445751b4995d07b52fd6f8291883449`) both succeeded.
 - The web app and the scripts were not audited.
 - F-04 on the network, see above.
