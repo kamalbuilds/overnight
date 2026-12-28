@@ -28,7 +28,7 @@ export const Figure = ({ label, children, note }: { label: string; children: Rea
 
 /** A section head in two columns: the title left, the sentence that explains it right. */
 export const SectionHead = ({ title, id, children }: { title: ReactNode; id?: string; children?: ReactNode }) => (
-  <div className="mb-9 grid items-end gap-x-12 gap-y-3 md:grid-cols-2">
+  <div className="mb-9 grid items-start gap-x-12 gap-y-3 md:grid-cols-2">
     <h2 id={id} className="text-[28px] leading-[1.15] font-semibold tracking-[-0.02em] sm:text-[34px]">
       {title}
     </h2>

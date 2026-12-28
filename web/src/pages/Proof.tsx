@@ -5,7 +5,7 @@ import { fmt, pct, repoHashes } from '../lib/format.ts';
 import { Button } from '@/components/ui/button';
 import { Figure, PageHead, SectionHead, StepItem, prose } from '../components/site.tsx';
 import { Link, href } from '../router.tsx';
-import { Account, Failure, TxLink, useLoad } from '../ui.tsx';
+import { Account, Failure, TxLink, cents, useLoad } from '../ui.tsx';
 
 const RECORD = DEPLOYMENT?.home;
 
@@ -77,8 +77,8 @@ function Finished() {
             <Figure label="Shares sold and returned">{units}</Figure>
             <Figure label="Price paid">{fmt(done.repo.cash)} USDC</Figure>
             <Figure label="Lender’s bond">{fmt(done.repo.bond)} USDC</Figure>
-            <Figure label={`Desk holds now, ${done.share.code}`}>{fmt(done.deskShares, done.share.decimals)}</Figure>
-            <Figure label="Desk holds now, USDC">{fmt(done.deskCash)}</Figure>
+            <Figure label={`Desk holds now, ${done.share.code}`}>{cents(done.deskShares, done.share.decimals)}</Figure>
+            <Figure label="Desk holds now, USDC">{cents(done.deskCash)}</Figure>
           </dl>
         )}
         <ol className="rounded-xl border bg-card p-6" aria-label="The three steps of the repo">

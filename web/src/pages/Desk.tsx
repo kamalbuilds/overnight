@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Cell, Chip, Field, Figure, Note, PageHead, Rec, Records, Row, Status, Ticket, control } from '../components/site.tsx';
 import { TokenMark } from '../components/Token.tsx';
@@ -11,6 +12,12 @@ import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, 
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
 import { Link } from '../router.tsx';
 import { Account, Failure, Moves, TxLink, toError, useLoad, type Move } from '../ui.tsx';
+
+/** A whole number of days or hours in words; anything else falls back to the countdown form. */
+const plain = (secs: number) => {
+  const [n, unit] = secs % 86_400 === 0 ? [secs / 86_400, 'day'] : secs % 3_600 === 0 ? [secs / 3_600, 'hour'] : [0, ''];
+  return n ? `${n} ${unit}${n === 1 ? '' : 's'}` : duration(secs);
+};
 
 type Ask = { title: string; moves: Move[]; run: (p: Progress) => Promise<{ hash: string }> };
 type Fail = { message: string; hash?: string } | null;
@@ -109,7 +116,7 @@ const FIELDS = [
   ['life', 'Offer valid, hours (up to 168)', '24'],
 ] as const;
 
-function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: Ask) => void }) {
+function PostForm({ me, share, ask, connect, busy }: { me: Signer | null; share: desk.Share; ask: (a: Ask) => void; connect: () => void; busy: string }) {
   const [v, setV] = useState<Record<string, string>>(Object.fromEntries(FIELDS.map((f) => [f[0], f[2]])));
   const [error, setError] = useState<Fail>(null);
   const [signed, setSigned] = useState(false);
@@ -118,6 +125,7 @@ function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: 
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!me) return;
     setError(null);
     try {
       const num = (k: string, lo: number, hi: number, label: string) => {
@@ -180,6 +188,7 @@ function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: 
   return (
     <Ticket title="Lend: post an offer">
       <form className="grid gap-5" onSubmit={submit} aria-label="Post an offer">
+        <fieldset disabled={!me} className="grid min-w-0 gap-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="How shares come back" className="sm:col-span-2">
             <select className={control} value={signed ? 'signed' : 'allowance'} onChange={(e) => setSigned(e.target.value === 'signed')}>
@@ -224,10 +233,17 @@ function PostForm({ me, share, ask }: { me: Signer; share: desk.Share; ask: (a: 
             </Row>
           </dl>
         )}
+        </fieldset>
         <Failure error={error} />
-        <Button size="lg" className="w-full">
-          Review offer
-        </Button>
+        {me ? (
+          <Button size="lg" className="w-full">
+            Review offer
+          </Button>
+        ) : (
+          <Button type="button" size="lg" className="w-full" onClick={connect} disabled={!!busy}>
+            Connect wallet
+          </Button>
+        )}
       </form>
     </Ticket>
   );
@@ -244,6 +260,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   const [asking, setAsking] = useState<Ask | null>(null);
   const [error, setError] = useState<Fail>(null);
   const [busy, setBusy] = useState('');
+  const [repoLimit, setRepoLimit] = useState(10);
   const [now, setNow] = useState(() => Date.now() / 1000);
   const share = useLoad(() => desk.getShare(), []);
   const book = useLoad(loadBook, []);
@@ -322,7 +339,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
         moves: [
           { kind: 'share', what: `${show(units)} ${a.code}`, from: 'your wallet', to: 'the lender' },
           { kind: 'cash', what: `${fmt(cash)} test USDC`, from: 'contract', to: 'your wallet' },
-          { kind: 'flag', what: `Buy back within ${duration(Number(o.term_secs))} at ${pct(o.rate_bps)} a year` },
+          { kind: 'flag', what: `Buy back within ${plain(Number(o.term_secs))} at ${pct(o.rate_bps)} a year` },
           {
             kind: 'flag',
             what: `If the lender does not return your shares you end with ${fmt(desk.failedValue(perShare(o.price, a.decimals), o.bond_bps))} USDC per share`,
@@ -448,9 +465,13 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   };
 
   const offers = book.data?.offers ?? [];
+  const anyOpen = !!book.data?.repos.some((r) => r.status === 0 || r.status === desk.RETURNING);
   const openRepos = book.data?.repos.filter((r) => r.status === 0 || r.status === desk.RETURNING).length;
+  const signedOffers = offers.filter((o) => o.delivery === desk.SIGNED);
+  const oneWindow = signedOffers.length > 0 && signedOffers.every((o) => o.delivery_secs === signedOffers[0].delivery_secs);
   const onOffer = offers.reduce((sum, o) => sum + o.cash_left, 0n);
   const sub = 'text-[13px] text-muted-foreground';
+  const shownRepos = book.data?.repos.slice(0, repoLimit) ?? [];
   const tabCls = 'h-11 flex-none px-1 text-[15px] after:bottom-[-1px]! data-[state=active]:text-foreground';
 
   return (
@@ -460,7 +481,13 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
         figures={
           <>
             <Figure label="USDC on offer">{book.data ? fmt(onOffer) : '…'}</Figure>
-            <Figure label="Repos open">{openRepos ?? '…'}</Figure>
+            {openRepos ? (
+              <Figure label="Repos open">{openRepos}</Figure>
+            ) : (
+              <Figure label="Repos settled" note="on testnet">
+                {book.data ? book.data.repos.length - (openRepos ?? 0) : '…'}
+              </Figure>
+            )}
           </>
         }
       >
@@ -568,6 +595,13 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                 <Link to="/try" className="underline underline-offset-4">a guided repo</Link>, which creates some.
               </p>
             )}
+            {signedOffers.length > 0 && (
+              <p className="text-[15px] leading-6 text-muted-foreground">
+                Where the lender signs the return by hand
+                {oneWindow ? `, the lender has ${plain(Number(signedOffers[0].delivery_secs))} after your request to hand the shares back` : ', each offer below shows its window'}. To see a
+                return now, use <Link to="/try" className="underline underline-offset-4">Try it</Link>.
+              </p>
+            )}
             {offers.length > 0 && (
               <Records
                 label="Open offers"
@@ -579,7 +613,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                   { name: 'Term', right: true },
                   { name: 'Bond', right: true },
                   { name: 'Status' },
-                  { name: 'Action', right: true },
+                  ...(me ? [{ name: 'Action', right: true }] : []),
                 ]}
               >
                 {offers.map((o) => {
@@ -612,23 +646,23 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                         {pct(o.rate_bps)}
                       </Cell>
                       <Cell label="Term" right>
-                        <div className="md:text-right">
-                          {duration(Number(o.term_secs))}
-                          <div className={sub}>+ {duration(Number(o.grace_secs))} grace</div>
+                        <div className="text-right">
+                          {plain(Number(o.term_secs))}
+                          <div className={sub}>+ {plain(Number(o.grace_secs))} grace</div>
                         </div>
                       </Cell>
                       <Cell label="Bond" right>
                         {pct(o.bond_bps)}
                       </Cell>
                       <Cell label="Status">
-                        <div className="md:text-left">
+                        <div className="max-md:text-right">
                           <Status tone={left > 0 ? 'good' : 'bad'}>{left > 0 ? 'Open' : 'Expired'}</Status>
                           <div className={sub}>Expires in {left > 0 ? duration(left) : 'expired'}</div>
                         </div>
                       </Cell>
+                      {me && (
                       <Cell right className="max-md:justify-end max-md:pt-3">
-                        {me &&
-                          (o.lender === me.address ? (
+                        {o.lender === me.address ? (
                             <Button
                               variant="outline"
                               className="max-md:h-11 max-md:w-full"
@@ -649,23 +683,17 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                                 Sell into this offer
                               </Button>
                             )
-                          ))}
+                          )}
                       </Cell>
+                      )}
                     </Rec>,
                     <TableRow key={`${o.id}-note`} className="hover:bg-transparent max-md:block max-md:px-5 max-md:pb-4">
-                      <TableCell colSpan={8} className="px-6 pt-0 pb-4 text-[13px] leading-5 whitespace-normal text-muted-foreground max-md:block max-md:p-0">
+                      <TableCell colSpan={me ? 8 : 7} className="px-6 pt-0 pb-4 text-[13px] leading-5 whitespace-normal text-muted-foreground max-md:block max-md:p-0">
                         If the lender does not return your shares you end with{' '}
                         <strong className="font-semibold text-foreground">
                           {fmt(desk.failedValue(perShare(o.price, a.decimals), o.bond_bps))} USDC per share
                         </strong>
-                        .{o.delivery === desk.SIGNED && <> Lender signs return within {duration(Number(o.delivery_secs))}.</>}
-                        {maker && o.delivery === desk.SIGNED && (
-                          <>
-                            {' '}
-                            The lender signs the return by hand. To see a return now, use{' '}
-                            <Link to="/try" className="underline underline-offset-4">Try it</Link>.
-                          </>
-                        )}
+                        .{o.delivery === desk.SIGNED && !oneWindow && <> Lender signs return within {plain(Number(o.delivery_secs))}.</>}
                       </TableCell>
                     </TableRow>,
                   ];
@@ -687,13 +715,12 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                   { name: 'Shares', right: true },
                   { name: 'Cash', right: true },
                   { name: 'Bond', right: true },
-                  { name: 'Owed', right: true },
-                  { name: 'Clock', right: true },
+                  ...(anyOpen ? [{ name: 'Owed', right: true }, { name: 'Clock', right: true }] : []),
                   { name: 'Status' },
-                  { name: 'Action', right: true },
+                  ...(me ? [{ name: 'Action', right: true }] : []),
                 ]}
               >
-                {book.data.repos.map((r) => {
+                {shownRepos.map((r) => {
                   const open = r.status === 0;
                   const toMaturity = Number(r.matures_at) - now;
                   const toGrace = Number(r.grace_ends_at) - now;
@@ -718,7 +745,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                         {qty(r.units, r.asset)}
                       </Cell>
                       <Cell label="Cash" right>
-                        <div className="md:text-right">
+                        <div className="text-right">
                           {fmt(r.cash)}
                           <div className={sub}>{pct(r.rate_bps)} a year</div>
                         </div>
@@ -726,6 +753,8 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                       <Cell label="Bond" right>
                         {fmt(r.bond)}
                       </Cell>
+                      {anyOpen && (
+                        <>
                       <Cell label={open ? 'Owed now' : 'Owed, held'} right>
                         {open || r.status === desk.RETURNING ? (owed === undefined ? '…' : fmt(owed)) : '-'}
                       </Cell>
@@ -740,16 +769,30 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                               : 'can be closed'
                             : '-'}
                       </Cell>
+                        </>
+                      )}
                       <Cell label="Status">
                         <Status tone={tone}>{r.status === 2 ? 'Lender failed to deliver' : desk.STATUS[r.status]}</Status>
                       </Cell>
-                      <Cell right className="max-md:justify-end">
-                        {me && <div className="flex flex-wrap justify-end gap-2 max-md:w-full [&>button]:max-md:flex-1">{actions}</div>}
-                      </Cell>
+                      {me && (
+                        <Cell right className="max-md:justify-end">
+                          <div className="flex flex-wrap justify-end gap-2 max-md:w-full [&>button]:max-md:flex-1">{actions}</div>
+                        </Cell>
+                      )}
                     </Rec>
                   );
                 })}
               </Records>
+            )}
+            {book.data && book.data.repos.length > repoLimit && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">
+                  Showing {shownRepos.length} of {book.data.repos.length}, newest first.
+                </p>
+                <Button variant="outline" className="h-11" onClick={() => setRepoLimit(repoLimit + 10)}>
+                  Show 10 more
+                </Button>
+              </div>
             )}
           </div>
         </TabsContent>
@@ -804,11 +847,11 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                 </dl>
               </section>
             </div>
-            <div className="lg:sticky lg:top-24">
-              {me && s ? (
-                <PostForm me={me} share={s} ask={setAsking} />
+            <div className={cn('lg:sticky lg:top-24', !me && 'max-lg:order-first')}>
+              {s ? (
+                <PostForm me={me} share={s} ask={setAsking} connect={() => void connect()} busy={busy} />
               ) : (
-                <p className="rounded-xl border bg-card px-6 py-5 text-[15px] text-muted-foreground">Connect a wallet above to post an offer.</p>
+                <p className="rounded-xl border bg-card px-6 py-5 text-[15px] text-muted-foreground">Reading the test share.</p>
               )}
             </div>
           </div>

@@ -96,7 +96,7 @@ else:
     go(f"try/{run}")
     wait("!!document.querySelector('[data-steps]')")
     if MODE == "play":
-        click("Play the whole repo")
+        click("Play every step")
         started = time.time()
         total = js("document.querySelectorAll('[data-steps] > li').length")
         cut = int(os.environ.get("E2E_BREAK", "0"))

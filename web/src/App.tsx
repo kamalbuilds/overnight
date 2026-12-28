@@ -141,8 +141,10 @@ export function App() {
             )}
           </nav>
         </Wrap>
-        <Wrap className="border-t py-6 text-sm text-muted-foreground">
-          Runs on Stellar testnet with test assets. The share is a test share. USDC is Circle’s testnet USDC.
+        <Wrap>
+          <p className="max-w-none border-t py-6 text-sm text-muted-foreground">
+            Runs on Stellar testnet with test assets. The share is a test share. USDC is Circle’s testnet USDC.
+          </p>
         </Wrap>
       </footer>
     </>

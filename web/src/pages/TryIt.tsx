@@ -9,7 +9,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Cell, Chip, Note, Out, PageHead, Rec, Records, Row, SectionHead, StepItem, Ticket } from '../components/site.tsx';
 import { Link } from '../router.tsx';
-import { Account, Failure, Moves, TxLink, toError, useLoad } from '../ui.tsx';
+import { Account, Failure, Moves, TxLink, cents, toError, useLoad } from '../ui.tsx';
 import { ROLL_ROLES, ROLL_STEPS, rollContracts } from './roll.tsx';
 import { NAMES, dexMove, shares, topUp, usdc, type Ctx, type Role, type Step } from './run.ts';
 import { Readers, SEALED_ROLES, sealedSteps } from './sealed.tsx';
@@ -119,14 +119,14 @@ const CLASSIC_STEPS: Step[] = [
     signer: 'no signature',
     action: 'Create and fund',
     preview: async () =>
-      CLASSIC_ROLES.map((r) => ({ kind: 'xlm' as const, what: '10,000 test XLM', from: 'friendbot faucet', to: NAMES[r] })),
+      CLASSIC_ROLES.map((r) => ({ kind: 'xlm' as const, what: '10,000 test XLM', from: 'Testnet faucet', to: NAMES[r] })),
     run: async (c, _p, sent) => {
       for (const r of CLASSIC_ROLES) sent(await friendbot(c.who[r].address));
       return 'Four accounts funded.';
     },
   },
   {
-    title: 'Open trustlines and get approved by the test fund',
+    title: 'Let the accounts hold the test share',
     why: 'A fund share can only be held by an account the issuer approved. The test fund plays the issuer. It never approves the contract.',
     signer: 'all four accounts',
     action: 'Sign the setup transactions',
@@ -356,7 +356,7 @@ const SPIKO_STEPS: Step[] = [
     signer: 'no signature',
     action: 'Create and fund',
     preview: async () =>
-      SPIKO_ROLES.map((r) => ({ kind: 'xlm' as const, what: '10,000 test XLM', from: 'friendbot faucet', to: NAMES[r] })),
+      SPIKO_ROLES.map((r) => ({ kind: 'xlm' as const, what: '10,000 test XLM', from: 'Testnet faucet', to: NAMES[r] })),
     run: async (c, _p, sent) => {
       for (const r of SPIKO_ROLES) sent(await friendbot(c.who[r].address));
       return 'Two accounts funded.';
@@ -623,7 +623,7 @@ function Ledger({ spec, who, share, ids, version }: { spec: RunSpec; who: Record
                 </span>
                 <Account id={r.id} />
                 {r.approved !== null && (
-                  <span className="text-[13px] text-muted-foreground">{r.approved ? 'On the issuer’s allowlist' : 'Never approved by the issuer'}</span>
+                  <span className="text-[13px] text-muted-foreground">{r.approved ? 'On the issuer’s allowlist' : r.id.startsWith('C') ? 'Holds no shares, by design' : 'Not approved yet'}</span>
                 )}
                 {r.sealed && BigInt(r.sealed) > 0n && (
                   <span className="text-[13px] text-muted-foreground">Sealed: {fmt(BigInt(r.sealed))} USDC, readable with this account’s key</span>
@@ -631,10 +631,10 @@ function Ledger({ spec, who, share, ids, version }: { spec: RunSpec; who: Record
               </div>
             </Cell>
             <Cell label="USDC" right>
-              {r.cash === null ? none : fmt(r.cash)}
+              {r.cash === null ? none : cents(r.cash)}
             </Cell>
             <Cell label={share.code} right>
-              {r.units === null ? none : fmt(r.units, share.decimals)}
+              {r.units === null ? none : cents(r.units, share.decimals)}
             </Cell>
           </Rec>
         ))}
@@ -695,7 +695,7 @@ export function TryIt({ run }: { run?: string }) {
   if (!(kind in RUNS) || !offered(kind))
     return (
       <>
-        <PageHead title="Play a whole repo on testnet">
+        <PageHead title="Play a whole sale and buy back on testnet">
           You play every party with throwaway keys. No wallet needed, test assets only. Each run sends real testnet transactions.
         </PageHead>
         <div className="mt-10">
@@ -703,7 +703,7 @@ export function TryIt({ run }: { run?: string }) {
             {(Object.keys(RUNS) as Kind[]).filter(offered).map((k) => (
               <Rec key={k} className="md:h-[88px]">
                 <Cell>
-                  <div className="grid max-w-[56ch] gap-1">
+                  <div className="grid max-w-[72ch] gap-1">
                     <span className="flex flex-wrap items-center gap-2 text-base font-semibold">
                       {RUNS[k].label} {k === 'spiko' && <Chip tone="good">Start here</Chip>}
                     </span>
@@ -711,7 +711,7 @@ export function TryIt({ run }: { run?: string }) {
                   </div>
                 </Cell>
                 <Cell label="Steps" right>
-                  {RUNS[k].steps.length} steps
+                  {RUNS[k].steps.length}
                 </Cell>
                 <Cell className="md:w-32 md:text-right max-md:pt-3">
                   <Button asChild variant="outline" className="h-11 max-md:w-full md:ml-auto">
@@ -735,13 +735,12 @@ export function TryIt({ run }: { run?: string }) {
         </Link>
       </div>
       <PageHead title={RUNS[kind].label}>{RUNS[kind].blurb}</PageHead>
+      {kind !== 'classic' && (
       <div className="grid gap-3 border-b py-8">
-        {kind !== 'classic' && (
           <p className={small}>
             This token is our own testnet deployment of <Out href="https://github.com/spiko-tech/stellar-contracts">Spiko's public source</Out>, unmodified. It has no value. Spiko has not reviewed or endorsed this app.{' '}
             <Account id={DEPLOYMENT.spikoToken} />
           </p>
-        )}
         {kind === 'sealed' && (
           <p className={small}>
             Here the cash moves on{' '}
@@ -755,6 +754,7 @@ export function TryIt({ run }: { run?: string }) {
           </p>
         )}
       </div>
+      )}
       <Runner key={kind} spec={RUNS[kind]} />
     </>
   );
@@ -863,7 +863,7 @@ function Runner({ spec }: { spec: RunSpec }) {
         {at < STEPS.length && (
           <>
             <Button size="lg" className="max-sm:w-full" onClick={() => void play()} disabled={locked}>
-              {playing ? 'Playing step ' + (at + 1) + ' of ' + STEPS.length + '…' : at ? 'Play the rest' : 'Play the whole repo'}
+              {playing ? 'Playing step ' + (at + 1) + ' of ' + STEPS.length + '…' : at ? 'Play the rest' : 'Play every step'}
             </Button>
             <p role="status" className="max-w-[56ch] text-sm leading-6 text-muted-foreground">
               {playing

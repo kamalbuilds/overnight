@@ -91,8 +91,8 @@ function Shares() {
 const HOLDERS = [
   { what: 'SAFO holders', n: '1,250', when: '28 Dec 2026' },
   { what: 'USTBL holders', n: '453', when: '28 Dec 2026' },
-  { what: 'SAFO transfers between holders', n: '123', when: '7 days, 21 to 28 Dec 2026' },
-  { what: 'USTBL transfers between holders', n: '3', when: '7 days, 21 to 28 Dec 2026' },
+  { what: 'SAFO transfers', n: '123', when: '7 days, 21 to 28 Dec 2026' },
+  { what: 'USTBL transfers', n: '3', when: '7 days, 21 to 28 Dec 2026' },
 ];
 
 function Need() {
@@ -111,21 +111,32 @@ function Need() {
           <dd className="mt-0.5 text-[13px] text-muted-foreground">a day, euros only</dd>
         </div>
       </dl>
-      <div className={`${prose} mt-8 grid gap-4`}>
+      <div className="mt-8 grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,68ch)_1fr]">
+        <div className={`${prose} grid gap-4`}>
         <p>
           Spiko pays out{' '}
           <Out href="https://docs.spiko.io/documentation/account_management/deposits_withdrawals">instantly in euros only, up to €500,000 a day</Out>
           . A dollar withdrawal follows the fund’s daily schedule, on business days. Holders do move shares outside it: on
-          Sunday 27 December two USTBL transfers between wallets carried{' '}
-          <Out href="https://stellar.expert/explorer/public/tx/372e768fb7ff4b5bfb5e02ba9de86febda03ad2aab35d9f9090a72aea0b018d2">753,708</Out>{' '}
-          and{' '}
-          <Out href="https://stellar.expert/explorer/public/tx/cf186700ffd4a2532c64b9f25aa71ba2cdc82af6fafe4f230415ba35cbb00b99">76,755</Out>{' '}
-          shares. The one contract we found on Spiko’s mainnet allowlist is Spiko’s own redemption contract. We found no pool
+          Sunday 27 December two USTBL transfers between wallets carried 753,708 and 76,755 shares. The one contract we found on Spiko’s mainnet allowlist is Spiko’s own redemption contract. We found no pool
           that can take these shares.
         </p>
         <p className="text-sm text-muted-foreground">
           Stellar mainnet, read 28 Dec 2026. <Out href={`${REPO_URL}/blob/main/evidence/holders.md`}>Sources, method and transfers to open</Out>
         </p>
+        </div>
+        <Records label="USTBL transfers on Sunday 27 Dec 2026" columns={[{ name: 'USTBL, wallet to wallet' }, { name: 'Shares', right: true }]}>
+          {[
+            ['First transfer', '753,708', 'https://stellar.expert/explorer/public/tx/372e768fb7ff4b5bfb5e02ba9de86febda03ad2aab35d9f9090a72aea0b018d2'],
+            ['Second transfer', '76,755', 'https://stellar.expert/explorer/public/tx/cf186700ffd4a2532c64b9f25aa71ba2cdc82af6fafe4f230415ba35cbb00b99'],
+          ].map(([what, n, tx]) => (
+            <Rec key={tx}>
+              <Cell>{what}</Cell>
+              <Cell label="Shares" right>
+                <Out href={tx}>{n}</Out>
+              </Cell>
+            </Rec>
+          ))}
+        </Records>
       </div>
     </section>
   );

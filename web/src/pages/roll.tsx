@@ -59,7 +59,7 @@ export const ROLL_STEPS: Step[] = [
     signer: 'no signature',
     action: 'Create and fund',
     preview: async () =>
-      ROLL_ROLES.map((r) => ({ kind: 'xlm' as const, what: '10,000 test XLM', from: 'friendbot faucet', to: NAMES[r] })),
+      ROLL_ROLES.map((r) => ({ kind: 'xlm' as const, what: '10,000 test XLM', from: 'Testnet faucet', to: NAMES[r] })),
     run: async (c, _p, sent) => {
       for (const r of ROLL_ROLES) sent(await friendbot(c.who[r].address));
       return 'Three accounts funded.';

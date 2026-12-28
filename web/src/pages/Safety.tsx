@@ -1,4 +1,4 @@
-import { Note, PageHead, SectionHead } from '../components/site.tsx';
+import { Figure, Note, PageHead, SectionHead } from '../components/site.tsx';
 import { DEPLOYMENT } from '../config.ts';
 import { getAsset, getRepo } from '../lib/desk.ts';
 import { fmt } from '../lib/format.ts';
@@ -27,8 +27,18 @@ function FailedLender() {
         id="failed-h"
         title={data ? `This seller ended with ${fmt(data.repo.cash + data.repo.bond)} USDC instead of the shares` : 'A lender who never gave the shares back'}
       />
-      <div className="grid max-w-[68ch] gap-4 text-[17px] leading-7">
+      <div className="grid gap-6">
         <Failure error={error} />
+        {data && (
+          <dl className="grid gap-x-10 gap-y-6 rounded-xl border bg-card p-6 sm:grid-cols-3">
+            <Figure label="The seller sold for">{fmt(data.repo.cash)} USDC</Figure>
+            <Figure label="The lender’s bond">{fmt(data.repo.bond)} USDC</Figure>
+            <Figure label="The seller kept" note="the cash plus the bond">
+              {fmt(data.repo.cash + data.repo.bond)} USDC
+            </Figure>
+          </dl>
+        )}
+        <div className="grid max-w-[68ch] gap-4 text-[17px] leading-7">
         {data && (
           <p>
             Repo #{String(data.repo.id)}: the seller sold {fmt(data.repo.units, data.share.decimals)} {data.share.code} for{' '}
@@ -43,6 +53,7 @@ function FailedLender() {
           You see the bond amount before you sign. If the shares are worth more than cash and bond together, the bond does not
           cover the difference.
         </Note>
+        </div>
       </div>
     </section>
   );

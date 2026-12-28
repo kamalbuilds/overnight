@@ -42,7 +42,7 @@ export const treasurySteps = (sell: Step, ask: Step): Step[] => [
     signer: 'no signature',
     action: 'Create and fund',
     preview: async () =>
-      TREASURY_ROLES.map((r) => ({ kind: 'xlm' as const, what: '10,000 test XLM', from: 'friendbot faucet', to: NAMES[r] })),
+      TREASURY_ROLES.map((r) => ({ kind: 'xlm' as const, what: '10,000 test XLM', from: 'Testnet faucet', to: NAMES[r] })),
     run: async (c, _p, sent) => {
       for (const r of TREASURY_ROLES) sent(await friendbot(c.who[r].address));
       return 'Three accounts funded.';

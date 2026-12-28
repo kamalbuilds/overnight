@@ -1,5 +1,6 @@
-import { ArrowRight, Check, KeyRound, Landmark, Lock, Repeat2, ShieldCheck, Wallet } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, KeyRound, Landmark, Lock, Repeat2, ShieldCheck, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { Gap } from '../components/Gap.tsx';
 import { Quote } from '../components/Quote.tsx';
 import { Row, SectionHead, Wrap } from '../components/site.tsx';
@@ -41,14 +42,17 @@ const Node = ({ icon: Icon, name, says }: { icon: typeof Wallet; name: string; s
   </div>
 );
 
-const Lane = ({ children, code }: { children: string; code: string }) => (
-  <div className="flex items-center gap-3 text-sm font-medium">
-    <TokenMark code={code} className="size-6" />
-    <span className="whitespace-nowrap">{children}</span>
-    <span aria-hidden="true" className="h-px flex-1 bg-border" />
-    <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" />
-  </div>
-);
+const Lane = ({ children, code, back }: { children: string; code: string; back?: boolean }) => {
+  const Arrow = back ? ArrowLeft : ArrowRight;
+  return (
+    <div className={cn('flex items-center gap-3 text-sm font-medium', back && 'flex-row-reverse')}>
+      <TokenMark code={code} className="size-6" />
+      <span className="whitespace-nowrap">{children}</span>
+      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+      <Arrow aria-hidden="true" className="size-4 text-muted-foreground" />
+    </div>
+  );
+};
 
 export function Home() {
   const { data, error } = useLoad(readWeekend, [], RECORD && { offer: recordedOffer(RECORD), state: 'reading' });
@@ -119,6 +123,9 @@ export function Home() {
             <Node icon={Wallet} name="You, the seller" says="Approved by the issuer" />
             <div className="grid gap-5 px-1 py-2">
               <Lane code={code}>Shares, straight to the lender</Lane>
+              <Lane code="USDC" back>
+                {`${fmt(cash)} USDC to you, at once`}
+              </Lane>
               <div className="rounded-xl border border-dashed bg-muted/70 px-5 py-4 text-center">
                 <h3 className="text-[15px] font-semibold">Desk contract</h3>
                 <p className="text-sm text-muted-foreground">USDC and the bond. Zero shares.</p>

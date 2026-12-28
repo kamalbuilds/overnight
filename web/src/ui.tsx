@@ -2,7 +2,13 @@ import { Coins, Fuel, Layers, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EXPLORER } from './config.ts';
 import { UserError, explain } from './lib/errors.ts';
-import { short } from './lib/format.ts';
+import { fmt, scale, short } from './lib/format.ts';
+
+/** A balance to the cent: the seven decimal form is for contracts, not for reading. */
+export const cents = (v: bigint, decimals = 7) => {
+  const [whole, frac] = fmt(v + scale(decimals) / 200n, decimals).split('.');
+  return `${whole}.${frac.slice(0, 2)}`;
+};
 
 const ink = 'font-mono text-[13px] underline decoration-border underline-offset-4 hover:decoration-current';
 
