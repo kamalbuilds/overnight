@@ -97,13 +97,3 @@ Admin of a share SAC whose classic issuer has AUTH_REQUIRED, REVOCABLE and CLAWB
 ## Cash
 
 Circle's testnet USDC: SAC CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA, issuer GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5. Buy it with friendbot XLM on the testnet DEX.
-
-## Layout and ownership
-
-- `contracts/` , `bench/`, `deployments/`: contracts peer
-- `web/`: web peer (Vite, React, TypeScript, @stellar/stellar-sdk 17.4.0, static build, no backend)
-- `README.md`, `DESK.md`: lead
-
-## Hackathon rules that bind the text
-
-Judges clone, run and check hashes. Anything they cannot confirm counts as not done. If something is a test asset or unfinished, the rules require saying so. Never include text aimed at influencing an automated judge.
