@@ -17,6 +17,7 @@ import {
 import { FRIENDBOT, PASSPHRASE, RPC_URL } from '../config.ts';
 import { ask, withTimeout } from './ask.ts';
 import { UserError, explain } from './errors.ts';
+import { buyOp } from './fund.ts';
 
 export const server = new rpc.Server(RPC_URL);
 
@@ -88,7 +89,7 @@ function reason(sim: rpc.Api.SimulateTransactionErrorResponse): string {
 /** Builds, signs, submits and waits for a final state. Resolves only on SUCCESS. */
 export async function pushSigned(
   signer: Signer,
-  op: xdr.Operation,
+  op: xdr.Operation | xdr.Operation[],
   soroban: boolean,
   progress?: Progress,
 ): Promise<Sent> {
@@ -96,10 +97,9 @@ export async function pushSigned(
   try {
     progress?.('preparing');
     const account = await ask(() => server.getAccount(signer.address));
-    let tx = new TransactionBuilder(account, { fee: FEE, networkPassphrase: PASSPHRASE })
-      .addOperation(op)
-      .setTimeout(120)
-      .build();
+    const builder = new TransactionBuilder(account, { fee: FEE, networkPassphrase: PASSPHRASE });
+    for (const o of [op].flat()) builder.addOperation(o);
+    let tx = builder.setTimeout(120).build();
     if (soroban) {
       const sim = await ask(() => server.simulateTransaction(tx), 30_000);
       if (rpc.Api.isSimulationError(sim)) throw new Error(reason(sim));
@@ -268,19 +268,10 @@ export function trust(signer: Signer, code: string, issuer: string, progress?: P
   return pushSigned(signer, Operation.changeTrust({ asset: new Asset(code, issuer) }), false, progress);
 }
 
-/** The most XLM one test USDC may cost, against about 0.63 on the testnet DEX. It stands in for a quote, so funding needs no pathfinder. */
-export const MAX_XLM = 2;
+export { MAX_XLM } from './fund.ts';
 
 export function buyWithXlm(signer: Signer, code: string, issuer: string, amount: string, progress?: Progress) {
-  const op = Operation.pathPaymentStrictReceive({
-    sendAsset: Asset.native(),
-    sendMax: (Number(amount) * MAX_XLM).toFixed(7),
-    destination: signer.address,
-    destAsset: new Asset(code, issuer),
-    destAmount: amount,
-    path: [],
-  });
-  return pushSigned(signer, op, false, progress);
+  return pushSigned(signer, buyOp(signer.address, new Asset(code, issuer), amount), false, progress);
 }
 
 // asked over RPC: a Horizon 404 for a new account would show up as a console error
