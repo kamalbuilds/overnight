@@ -11,6 +11,7 @@ import { Asset } from '@stellar/stellar-sdk';
 import { addr, balance, friendbot, pushSigned, u64, view, type Progress, type Signer } from '../lib/chain.ts';
 import { walletOps } from '../lib/fund.ts';
 import * as desk from '../lib/desk.ts';
+import { reposOf, rollPayment, rollTargets } from '../lib/repos.ts';
 import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, scale, UNIT } from '../lib/format.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
 import { Link } from '../router.tsx';
@@ -28,6 +29,8 @@ type Ask = {
   run: (p: Progress) => Promise<{ hash: string }>;
   /** a sale: lets the seller weigh price plus bond against their own value of the lot */
   cover?: ComponentProps<typeof Cover>;
+  /** a roll: the offers it can go into, and the one this ask is for */
+  pick?: { value: string; options: { id: string; text: string }[]; change: (id: string) => void };
 };
 type Fail = { message: string; hash?: string } | null;
 
@@ -96,6 +99,25 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
         </h2>
       </div>
       <div className="grid gap-5 p-6">
+        {ask.pick && !hash && (
+          <Field label="Roll into offer">
+            <select
+              className={control}
+              value={ask.pick.value}
+              disabled={!!busy}
+              onChange={(e) => {
+                setError(null);
+                ask.pick!.change(e.target.value);
+              }}
+            >
+              {ask.pick.options.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.text}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <div className="grid gap-2">
           <p className="text-sm text-muted-foreground">What this moves</p>
           <Moves moves={ask.moves} />
@@ -278,6 +300,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   const [error, setError] = useState<Fail>(null);
   const [busy, setBusy] = useState('');
   const [repoLimit, setRepoLimit] = useState(10);
+  const [onlyMine, setOnlyMine] = useState(false);
   const [now, setNow] = useState(() => Date.now() / 1000);
   const share = useLoad(() => desk.getShare(), []);
   const book = useLoad(loadBook, []);
@@ -417,6 +440,42 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
       });
     });
 
+  const roll = (r: desk.Repo, targets: desk.Offer[], id: bigint) =>
+    guard('Reading', async () => {
+      const [o, owed, st, a] = await Promise.all([
+        desk.getOffer(id),
+        desk.getOwed(r.id),
+        view<{ lender_fault: boolean; seller_can_receive: boolean }>(DEPLOYMENT!.desk, 'delivery_status', [u64(r.id)]),
+        desk.getAsset(r.asset),
+      ]);
+      if (!st.seller_can_receive) throw new Error('Your account is frozen or cannot hold the share, so it cannot roll.');
+      if (st.lender_fault) throw new Error('The current lender cannot deliver. Use Buy back instead: you keep the cash and receive the bond.');
+      const cash = cashFor(r.units, o.price);
+      const { net, max } = rollPayment(owed, desk.maxPay(owed, r), cash);
+      const have = (await balance(USDC.sac, me!.address)) ?? 0n;
+      if (have < max) throw new Error(`Not enough USDC. This roll needs up to ${fmt(max)} and you hold ${fmt(have)}.`);
+      setAsking({
+        title: `Roll repo #${r.id}`,
+        pick: {
+          value: String(o.id),
+          options: targets.map((t) => ({
+            id: String(t.id),
+            text: `#${t.id}: ${pct(t.rate_bps)} at ${fmt(perShare(t.price, a.decimals))} USDC, ${plain(Number(t.term_secs))}`,
+          })),
+          change: (next) => void roll(r, targets, BigInt(next)),
+        },
+        moves: [
+          net > 0n
+            ? { kind: 'cash', what: `You pay ${fmt(net)} test USDC net now. You sign up to ${fmt(max)} and the unused part comes back`, from: 'your wallet', to: 'contract' }
+            : { kind: 'cash', what: `You receive ${fmt(-net)} test USDC net now${max > 0n ? `, after up to ${fmt(max)} goes in and comes back` : ''}`, from: 'contract', to: 'your wallet' },
+          { kind: 'share', what: qty(r.units, r.asset), from: 'the old lender', to: 'the new lender' },
+          { kind: 'flag', what: `Repo #${r.id} closes. The new one is ${fmt(cash)} USDC at ${pct(o.rate_bps)} a year, to buy back within ${plain(Number(o.term_secs))} plus ${plain(Number(o.grace_secs))} grace` },
+          { kind: 'flag', what: `If the new lender does not return your shares you end with ${fmt(desk.failedValue(perShare(o.price, a.decimals), o.bond_bps))} USDC per share` },
+        ],
+        run: (p) => desk.roll(me!, r.id, o.id, max, p),
+      });
+    });
+
   const repoActions = (r: desk.Repo) => {
     const toGrace = Number(r.grace_ends_at) - now;
     const toDeliver = Number(r.deliver_by) - now;
@@ -428,6 +487,8 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
     const out = [];
     if (r.status === 0 && r.seller === me!.address && toGrace > 0)
       out.push(r.delivery === desk.SIGNED ? button('Request return', () => void askReturn(r)) : button('Buy back', () => void buyBack(r)));
+    const targets = rollTargets(r, offers, me!.address, now);
+    if (targets.length) out.push(button('Roll', () => void roll(r, targets, targets[0].id)));
     if (r.status === 0 && toGrace <= 0)
       out.push(
         button('Close as defaulted', () =>
@@ -490,7 +551,9 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   const oneWindow = signedOffers.length > 0 && signedOffers.every((o) => o.delivery_secs === signedOffers[0].delivery_secs);
   const onOffer = offers.reduce((sum, o) => sum + o.cash_left, 0n);
   const sub = 'text-[13px] text-muted-foreground';
-  const shownRepos = book.data?.repos.slice(0, repoLimit) ?? [];
+  const mineOnly = onlyMine && !!me;
+  const listed = mineOnly ? reposOf(book.data?.repos ?? [], me.address, now) : (book.data?.repos ?? []);
+  const shownRepos = listed.slice(0, repoLimit);
   const tabCls = 'h-11 flex-none px-1 text-[15px] after:bottom-[-1px]! data-[state=active]:text-foreground';
 
   return (
@@ -556,7 +619,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                 </Button>
               )}
               {mine.data && (!mine.data.onboarded || (mine.data.cash ?? 0n) < TEST_USDC) && (
-                <Button variant="outline" size="lg" onClick={() => void setup()} disabled={!!busy || !s}>
+                <Button variant="outline" size="lg" className="h-auto min-h-12 max-w-full py-2 whitespace-normal" onClick={() => void setup()} disabled={!!busy || !s}>
                   {mine.data.onboarded ? 'Get test USDC, paid in test XLM (1 signature)' : 'Set up for test assets: test USDC paid in test XLM (2 signatures)'}
                 </Button>
               )}
@@ -726,7 +789,14 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
           <h2 className="sr-only">All repos</h2>
           <div className="grid gap-4">
             {book.data && book.data.repos.length === 0 && <p className="text-[15px] text-muted-foreground">No repo has been opened yet.</p>}
-            {book.data && book.data.repos.length > 0 && (
+            {me && (
+              <label className="flex min-h-11 items-center gap-3 justify-self-start text-[15px]">
+                <input type="checkbox" className="size-4 accent-brand" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
+                Only mine, soonest deadline first
+              </label>
+            )}
+            {book.data && mineOnly && listed.length === 0 && <p className="text-[15px] text-muted-foreground">No repo names this wallet.</p>}
+            {book.data && listed.length > 0 && (
               <Records
                 label="All repos"
                 columns={[
@@ -803,10 +873,10 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                 })}
               </Records>
             )}
-            {book.data && book.data.repos.length > repoLimit && (
+            {book.data && listed.length > repoLimit && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">
-                  Showing {shownRepos.length} of {book.data.repos.length}, newest first.
+                  Showing {shownRepos.length} of {listed.length}, {mineOnly ? 'soonest deadline first' : 'newest first'}.
                 </p>
                 <Button variant="outline" className="h-11" onClick={() => setRepoLimit(repoLimit + 10)}>
                   Show 10 more

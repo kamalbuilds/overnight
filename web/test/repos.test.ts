@@ -1,0 +1,42 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Offer, Repo } from '../src/lib/desk.ts';
+import { reposOf, rollPayment, rollTargets } from '../src/lib/repos.ts';
+
+const NOW = 1_000_000;
+const repo = (over: Partial<Repo> = {}) =>
+  ({ id: 1n, seller: 'me', lender: 'old', asset: 'A', units: 100_000_000n, status: 0, delivery: 0, matures_at: BigInt(NOW + 100), grace_ends_at: BigInt(NOW + 200), deliver_by: 0n, ...over }) as Repo;
+const offer = (over: Partial<Offer> = {}) =>
+  ({ id: 9n, lender: 'new', asset: 'A', price: 10_000_000n, rate_bps: 500, bond_bps: 200, min_units: 1n, units_left: 100_000_000n, expires_at: BigInt(NOW + 100), delivery: 0, ...over }) as Offer;
+
+test('a roll is offered only where the contract would take it', () => {
+  const ids = (r: Repo, ...o: Offer[]) => rollTargets(r, o, 'me', NOW).map((x) => x.id);
+  assert.deepEqual(ids(repo(), offer()), [9n]);
+  // signed, closed, past grace, or somebody else's
+  for (const r of [repo({ delivery: 1 }), repo({ status: 1 }), repo({ grace_ends_at: BigInt(NOW) }), repo({ seller: 'other' })])
+    assert.deepEqual(ids(r, offer()), []);
+  for (const o of [
+    offer({ delivery: 1 }), offer({ asset: 'B' }), offer({ lender: 'old' }), offer({ lender: 'me' }), offer({ expires_at: BigInt(NOW) }),
+    offer({ units_left: 99_999_999n }), offer({ min_units: 200_000_000n, units_left: 300_000_000n }), offer({ bond_bps: 0 }),
+  ])
+    assert.deepEqual(ids(repo(), o), []);
+  assert.deepEqual(ids(repo(), offer({ id: 2n, rate_bps: 600 }), offer({ id: 3n, rate_bps: 400 })), [3n, 2n]);
+});
+
+test('the net payment is what is owed less what the new offer pays', () => {
+  assert.deepEqual(rollPayment(1_010n, 1_015n, 900n), { net: 110n, max: 115n });
+  // the new offer pays more than is owed: the seller signs nothing and receives the difference
+  assert.deepEqual(rollPayment(1_010n, 1_015n, 1_100n), { net: -90n, max: 0n });
+});
+
+test('only mine keeps both sides, soonest deadline first and closed ones last', () => {
+  const at = (id: bigint, over: Partial<Repo>) => repo({ id, ...over });
+  const list = [
+    at(5n, { status: 1 }),
+    at(4n, { matures_at: BigInt(NOW + 500), grace_ends_at: BigInt(NOW + 900) }),
+    at(3n, { seller: 'x', lender: 'me', status: 5, deliver_by: BigInt(NOW + 50) }),
+    at(2n, { matures_at: BigInt(NOW - 500), grace_ends_at: BigInt(NOW - 100) }),
+    at(1n, { seller: 'x', lender: 'y' }),
+  ];
+  assert.deepEqual(reposOf(list, 'me', NOW).map((r) => r.id), [2n, 3n, 4n, 5n]);
+});
