@@ -48,7 +48,7 @@ export function Moves({ moves }: { moves: Move[] }) {
             <span className="min-w-0 flex-1">
               <span className="block font-medium">{m.what}</span>
               {m.from && (
-                <span className="block text-sm break-words text-muted-foreground">
+                <span className="block text-sm wrap-anywhere text-muted-foreground">
                   {m.from}
                   {m.to && (
                     <>

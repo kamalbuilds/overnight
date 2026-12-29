@@ -11,6 +11,7 @@ import { Asset } from '@stellar/stellar-sdk';
 import { addr, balance, friendbot, pushSigned, u64, view, type Progress, type Signer } from '../lib/chain.ts';
 import { walletOps } from '../lib/fund.ts';
 import * as desk from '../lib/desk.ts';
+import { checkPayee } from '../lib/payee.ts';
 import { reposOf, rollPayment, rollTargets } from '../lib/repos.ts';
 import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, scale, sellable, UNIT } from '../lib/format.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
@@ -26,7 +27,9 @@ const plain = (secs: number) => {
 type Ask = {
   title: string;
   moves: Move[];
-  run: (p: Progress) => Promise<{ hash: string }>;
+  run: (p: Progress, payTo: string) => Promise<{ hash: string }>;
+  /** a sale: the cash goes to the seller unless they name another account, and `moves` then says where */
+  payee?: { seller: string; moves: (to: string) => Move[] };
   /** a sale: lets the seller weigh price plus bond against their own value of the lot */
   cover?: ComponentProps<typeof Cover>;
   /** a roll: the offers it can go into, and the one this ask is for */
@@ -68,6 +71,23 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
   const [busy, setBusy] = useState('');
   const [hash, setHash] = useState('');
   const [error, setError] = useState<Fail>(null);
+  const seller = ask.payee?.seller ?? '';
+  const [payTo, setPayTo] = useState(seller);
+  const to = payTo.trim();
+  /** '' when `to` can be paid, else why not; null while the chain is asked */
+  const [refusal, setRefusal] = useState<string | null>('');
+  useEffect(() => {
+    let stale = false;
+    setRefusal(to === seller ? '' : null);
+    if (to !== seller)
+      checkPayee(to, seller, async (who) => (await balance(USDC.sac, who)) !== null && (await view<boolean>(USDC.sac, 'authorized', [addr(who)]))).then(
+        () => !stale && setRefusal(''),
+        (e) => !stale && setRefusal(toError(e).message),
+      );
+    return () => {
+      stale = true;
+    };
+  }, [to, seller]);
   useEffect(() => {
     ref.current?.showModal();
     // focus the first button, not the valuation input, so a phone does not open its keyboard over the sale
@@ -78,8 +98,9 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
     setError(null);
     setBusy('Preparing');
     try {
-      const r = await ask.run((stage) =>
-        setBusy(stage === 'pending' ? 'Waiting for the ledger' : stage === 'signing' ? 'Check your wallet' : 'Preparing'),
+      const r = await ask.run(
+        (stage) => setBusy(stage === 'pending' ? 'Waiting for the ledger' : stage === 'signing' ? 'Check your wallet' : 'Preparing'),
+        to,
       );
       setHash(r.hash);
     } catch (e) {
@@ -101,7 +122,7 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
           {ask.title}
         </h2>
       </div>
-      <div className="grid gap-5 p-6">
+      <div className="grid grid-cols-1 gap-5 p-6">
         {ask.pick && !hash && (
           <Field label="Roll into offer">
             <select
@@ -121,10 +142,47 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
             </select>
           </Field>
         )}
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <p className="text-sm text-muted-foreground">What this moves</p>
-          <Moves moves={ask.moves} />
+          <Moves moves={ask.payee && to !== seller && refusal === '' ? ask.payee.moves(to) : ask.moves} />
         </div>
+        {ask.payee && (
+          <div className="grid grid-cols-1 gap-2">
+            {!hash && (
+              <Field label="Send the cash to">
+                <input
+                  className={cn(control, 'font-mono text-[13px]!')}
+                  value={payTo}
+                  onChange={(e) => setPayTo(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={!!busy}
+                />
+              </Field>
+            )}
+            {refusal ? (
+              <Note tone="bad" role="alert">
+                {refusal}
+              </Note>
+            ) : (
+              <p className="text-[13px] leading-5 text-muted-foreground" role="status" data-payee>
+                {refusal === null ? (
+                  'Checking that account on testnet.'
+                ) : (
+                  <>
+                    {to === seller ? 'Your own wallet, ' : 'Another account, '}
+                    <span className="font-mono break-all">{to}</span>
+                  </>
+                )}
+              </p>
+            )}
+            {!hash && to !== seller && (
+              <Button variant="outline" className="h-11 justify-self-start" onClick={() => setPayTo(seller)} disabled={!!busy}>
+                Use my wallet
+              </Button>
+            )}
+          </div>
+        )}
         {ask.cover && !hash && <Cover {...ask.cover} />}
         <Failure error={error} />
         {hash && (
@@ -134,7 +192,7 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
         )}
         <div className="grid gap-3">
           {!hash && (
-            <Button size="lg" className="w-full" onClick={() => void sign()} disabled={!!busy}>
+            <Button size="lg" className="w-full" onClick={() => void sign()} disabled={!!busy || refusal !== ''}>
               {busy ? `${busy}…` : 'Sign in wallet'}
             </Button>
           )}
@@ -383,19 +441,21 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
         throw new Error('Keep at least one smallest share unit in your wallet on a signed-delivery offer.');
       if (units > have) throw new Error(`You hold ${show(have)} ${a.code}, not ${show(units)}.`);
       const cash = cashFor(units, o.price);
+      const moves = (to: string): Move[] => [
+        { kind: 'share', what: `${show(units)} ${a.code}`, from: 'your wallet', to: 'the lender' },
+        { kind: 'cash', what: `${fmt(cash)} test USDC`, from: 'contract', to },
+        { kind: 'flag', what: `Buy back within ${plain(Number(o.term_secs))} at ${pct(o.rate_bps)} a year` },
+        {
+          kind: 'flag',
+          what: `If the lender does not return your shares you end with ${fmt(desk.failedValue(perShare(o.price, a.decimals), o.bond_bps))} USDC per share`,
+        },
+      ];
       setAsking({
         title: `Sell into offer #${o.id}`,
         cover: { units, price: o.price, bondBps: o.bond_bps, decimals: a.decimals },
-        moves: [
-          { kind: 'share', what: `${show(units)} ${a.code}`, from: 'your wallet', to: 'the lender' },
-          { kind: 'cash', what: `${fmt(cash)} test USDC`, from: 'contract', to: 'your wallet' },
-          { kind: 'flag', what: `Buy back within ${plain(Number(o.term_secs))} at ${pct(o.rate_bps)} a year` },
-          {
-            kind: 'flag',
-            what: `If the lender does not return your shares you end with ${fmt(desk.failedValue(perShare(o.price, a.decimals), o.bond_bps))} USDC per share`,
-          },
-        ],
-        run: (p) => desk.sell(me!, o.id, units, me!.address, p),
+        moves: moves('your wallet'),
+        payee: { seller: me!.address, moves },
+        run: (p, payTo) => desk.sell(me!, o.id, units, payTo, p),
       });
     });
 
