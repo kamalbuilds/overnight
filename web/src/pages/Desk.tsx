@@ -384,6 +384,12 @@ function PostForm({ me, share, ask, connect, busy }: { me: Signer | null; share:
   );
 }
 
+const WORDS = [
+  ['tUSTBL', "A test share on Spiko's own token contract, standing in for its USTBL T-Bill fund."],
+  ['Bond', 'USDC the lender locks with the cash. The seller gets it if the shares are not returned.'],
+  ['Repo', 'A sale with the buy back price fixed the same day. The lender owns the shares until then.'],
+];
+
 const TITLES = {
   offers: ['Offers', 'Cash that lenders have locked in the contract. Take one with your shares.'],
   lend: ['Lend', 'Lock USDC and a bond, name the price, the rate and the term. A seller takes it when it suits them.'],
@@ -689,6 +695,15 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
       >
         {TITLES[tab][1]}
       </PageHead>
+
+      <dl className="mt-6 grid gap-x-10 gap-y-3 text-sm leading-6 md:grid-cols-3">
+        {WORDS.map(([word, says]) => (
+          <div key={word}>
+            <dt className="font-semibold">{word}</dt>
+            <dd className="text-muted-foreground">{says}</dd>
+          </div>
+        ))}
+      </dl>
 
       <section className="mt-8 rounded-xl border bg-card px-5 py-4 sm:px-6" aria-label="Your account">
         {me ? (

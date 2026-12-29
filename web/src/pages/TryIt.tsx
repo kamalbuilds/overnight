@@ -531,7 +531,7 @@ const RUNS: Record<Kind, RunSpec> = {
   },
   roll: {
     label: 'Repay part, move the rest',
-    blurb: 'Pay off part of the loan and move the rest to a second lender, in one transaction.',
+    blurb: 'Pay off part of the repo and move the rest to a second lender, in one transaction.',
     store: 'overnight.roll.v1',
     roles: ROLL_ROLES,
     steps: ROLL_STEPS,
