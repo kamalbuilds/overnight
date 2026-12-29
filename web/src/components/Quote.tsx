@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
+import { DEPLOYMENT } from '../config.ts';
 import type { Offer } from '../lib/desk.ts';
 import { bondFor, cashFor, fmt, interest, parseAmount, pct, scale } from '../lib/format.ts';
+import { quoteSheet, termSheet } from '../lib/terms.ts';
 import { Link } from '../router.tsx';
+import { save } from '../ui.tsx';
 import { Cover } from './Cover.tsx';
 import { Row, Status } from './site.tsx';
 import { TokenPill } from './Token.tsx';
@@ -89,6 +92,22 @@ export function Quote({ offer, state, code, decimals }: { offer: Offer; state: s
             Try this sale with test money <ArrowRight />
           </Link>
         </Button>
+        {DEPLOYMENT && units > 0n && !over && (
+          <Button
+            variant="outline"
+            size="lg"
+            className="mt-3 w-full"
+            onClick={() =>
+              save(
+                `overnight-testnet-offer-${offer.id}-terms.txt`,
+                termSheet(quoteSheet(offer, units, { code, decimals }, DEPLOYMENT!.desk), new Date()),
+                'text/plain',
+              )
+            }
+          >
+            Download these terms
+          </Button>
+        )}
       </div>
     </div>
   );

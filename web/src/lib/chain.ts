@@ -312,6 +312,31 @@ export async function eventsOf(hash: string): Promise<ContractEvent[]> {
   );
 }
 
+/** The transaction that opened a repo, by sale or by roll, while the RPC still keeps the event; undefined after that. */
+export async function openingTx(desk: string, repo: bigint, openedAt: bigint): Promise<string | undefined> {
+  const latest = (await ask(() => server.getLatestLedger())).sequence;
+  // ledgers close about every five seconds: counting them shorter starts the search a little early
+  const age = Math.max(0, Date.now() / 1000 - Number(openedAt));
+  const filters: rpc.Api.EventFilter[] = [{ type: 'contract', contractIds: [desk] }];
+  try {
+    let page = await ask(() => server.getEvents({ startLedger: latest - Math.ceil(age / 4.5) - 100, filters, limit: 200 }));
+    for (let pages = 0; pages < 20; pages++) {
+      for (const e of page.events) {
+        const [kind, id] = e.topic.map((t) => scValToNative(t));
+        if ((kind === 'sold' && id === repo) || (kind === 'rolled' && scValToNative(e.value).new_repo_id === repo)) return e.txHash;
+        if (Date.parse(e.ledgerClosedAt) / 1000 > Number(openedAt) + 60) return undefined;
+      }
+      const { cursor } = page;
+      // a cursor at the newest ledger has nothing after it
+      if (Number(BigInt(cursor.split('-')[0]) >> 32n) >= latest) return undefined;
+      page = await ask(() => server.getEvents({ cursor, filters, limit: 200 }));
+    }
+  } catch {
+    // older than the events the RPC keeps: the sheet then names no transaction
+  }
+  return undefined;
+}
+
 /** SAC balance, or null when the account has no trustline for the asset. */
 export async function balance(token: string, holder: string): Promise<bigint | null> {
   try {

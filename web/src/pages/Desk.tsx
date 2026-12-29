@@ -8,15 +8,16 @@ import { TokenMark } from '../components/Token.tsx';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { DEPLOYMENT, LOAD_ERROR, USDC } from '../config.ts';
 import { Asset } from '@stellar/stellar-sdk';
-import { addr, balance, friendbot, pushSigned, u64, view, type Progress, type Signer } from '../lib/chain.ts';
+import { addr, balance, friendbot, openingTx, pushSigned, u64, view, type Progress, type Sent, type Signer } from '../lib/chain.ts';
 import { walletOps } from '../lib/fund.ts';
 import * as desk from '../lib/desk.ts';
 import { checkPayee } from '../lib/payee.ts';
 import { cashOnOffer, listedFor, reposOf, rollPayment, rollTargets } from '../lib/repos.ts';
-import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, scale, sellable, UNIT } from '../lib/format.ts';
+import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, repoHashes, scale, sellable, UNIT } from '../lib/format.ts';
+import { calendar, quoteSheet, repoSheet, termSheet, type Sheet } from '../lib/terms.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
 import { Link } from '../router.tsx';
-import { Account, Failure, Moves, TxLink, toError, useLoad, type Move } from '../ui.tsx';
+import { Account, Failure, Moves, TxLink, save, toError, useLoad, type Move } from '../ui.tsx';
 
 /** A whole number of days or hours in words; anything else falls back to the countdown form. */
 const plain = (secs: number) => {
@@ -27,7 +28,9 @@ const plain = (secs: number) => {
 type Ask = {
   title: string;
   moves: Move[];
-  run: (p: Progress, payTo: string) => Promise<{ hash: string }>;
+  run: (p: Progress, payTo: string) => Promise<Sent>;
+  /** a sale: its terms as a file, as a quote before signing and as the repo afterwards */
+  sheet?: (sent?: Sent) => Promise<Sheet>;
   /** a sale: the cash goes to the seller unless they name another account, and `moves` then says where */
   payee?: { seller: string; moves: (to: string) => Move[] };
   /** a sale: lets the seller weigh price plus bond against their own value of the lot */
@@ -36,6 +39,17 @@ type Ask = {
   pick?: { value: string; options: { id: string; text: string }[]; change: (id: string) => void };
 };
 type Fail = { message: string; hash?: string } | null;
+
+const saveTerms = (s: Sheet) =>
+  save(`overnight-testnet-${s.repoId === undefined ? `offer-${s.offerId}` : `repo-${s.repoId}`}-terms.txt`, termSheet(s, new Date()), 'text/plain');
+const saveCalendar = (s: Sheet) => save(`overnight-testnet-repo-${s.repoId}.ics`, calendar(s, new Date()), 'text/calendar');
+
+/** The sheet of a repo that exists, with the transaction that opened it when one is known. */
+async function sheetOf(r: desk.Repo, share: desk.Asset, opened?: string): Promise<Sheet> {
+  const recorded = repoHashes(DEPLOYMENT!.steps, r.id);
+  const hash = opened ?? recorded.sell ?? (await openingTx(DEPLOYMENT!.desk, r.id, r.opened_at));
+  return repoSheet(r, share, DEPLOYMENT!.desk, desk.STATUS[r.status], hash ? [{ what: 'Opening transaction', hash }] : []);
+}
 
 async function loadBook() {
   const [offers, repos] = await Promise.all([desk.allOffers(), desk.allRepos()]);
@@ -69,7 +83,8 @@ async function loadMe(me: string, share: desk.Share) {
 function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState('');
-  const [hash, setHash] = useState('');
+  const [sent, setSent] = useState<Sent | null>(null);
+  const hash = sent?.hash ?? '';
   const [error, setError] = useState<Fail>(null);
   const seller = ask.payee?.seller ?? '';
   const [payTo, setPayTo] = useState(seller);
@@ -94,6 +109,14 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
     ref.current?.querySelector('button')?.focus();
   }, []);
 
+  async function download(write: (s: Sheet) => void) {
+    try {
+      write(await ask.sheet!(sent ?? undefined));
+    } catch (e) {
+      setError(toError(e));
+    }
+  }
+
   async function sign() {
     setError(null);
     setBusy('Preparing');
@@ -102,7 +125,7 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
         (stage) => setBusy(stage === 'pending' ? 'Waiting for the ledger' : stage === 'signing' ? 'Check your wallet' : 'Preparing'),
         to,
       );
-      setHash(r.hash);
+      setSent(r);
     } catch (e) {
       setError(toError(e));
     } finally {
@@ -191,6 +214,18 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
           </Note>
         )}
         <div className="grid gap-3">
+          {ask.sheet && (
+            <div className="flex flex-wrap gap-3 [&>button]:flex-1">
+              <Button variant="outline" className="h-11" onClick={() => void download(saveTerms)} disabled={!!busy}>
+                Download terms
+              </Button>
+              {hash && (
+                <Button variant="outline" className="h-11" onClick={() => void download(saveCalendar)}>
+                  Add deadlines to calendar
+                </Button>
+              )}
+            </div>
+          )}
           {!hash && (
             <Button size="lg" className="w-full" onClick={() => void sign()} disabled={!!busy || refusal !== ''}>
               {busy ? `${busy}…` : 'Sign in wallet'}
@@ -456,6 +491,8 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
         cover: { units, price: o.price, bondBps: o.bond_bps, decimals: a.decimals },
         moves: moves('your wallet'),
         payee: { seller: me!.address, moves },
+        sheet: async (done) =>
+          done ? sheetOf(await desk.getRepo(done.value as bigint), a, done.hash) : quoteSheet(o, units, a, DEPLOYMENT!.desk),
         run: (p, payTo) => desk.sell(me!, o.id, units, payTo, p),
       });
     });
@@ -553,6 +590,8 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
         {label}
       </Button>
     );
+    const file = (write: (s: Sheet) => void) => () =>
+      void guard('Writing the file', async () => write(await sheetOf(r, asset(r.asset))));
     const out = [];
     if (r.status === 0 && r.seller === me!.address && toGrace > 0)
       out.push(r.delivery === desk.SIGNED ? button('Request return', () => void askReturn(r)) : button('Buy back', () => void buyBack(r)));
@@ -610,6 +649,8 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
           }),
         ),
       );
+    if ((r.status === 0 || r.status === desk.RETURNING) && r.seller === me!.address)
+      out.push(button('Terms', file(saveTerms)), button('Calendar', file(saveCalendar)));
     return out;
   };
 

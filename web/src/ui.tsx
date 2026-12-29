@@ -34,6 +34,14 @@ export type Move = { kind: 'cash' | 'share' | 'flag' | 'xlm'; what: string; from
 
 const MOVE_ICON = { cash: Coins, share: Layers, flag: ShieldCheck, xlm: Fuel };
 
+/** Hands the browser a file built here; nothing is uploaded. */
+export function save(name: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: `${type};charset=utf-8` }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** What a signature will change, one line per movement. */
 export function Moves({ moves }: { moves: Move[] }) {
   return (
