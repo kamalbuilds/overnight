@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bondFor, cashFor, contractPrice, perShare, fmt, interest, parseAmount, plain, repoHashes, UNIT } from '../src/lib/format.ts';
+import { bondFor, cashFor, contractPrice, cover, perShare, fmt, interest, parseAmount, plain, repoHashes, UNIT } from '../src/lib/format.ts';
 import { ask } from '../src/lib/ask.ts';
 import { walletOps } from '../src/lib/fund.ts';
 import { Asset, Keypair, Operation } from '@stellar/stellar-sdk';
@@ -32,6 +32,16 @@ test('5-decimal shares price and print from the token decimals', () => {
   assert.equal(perShare(price, 5), UNIT);
   assert.equal(fmt(50_000_001n, 5), '500.00001');
   assert.throws(() => parseAmount('1.000001', 5));
+});
+
+test('price plus bond against the value the seller gives the lot', () => {
+  // 100 shares of 5 decimals at 0.98 with a 5% bond: the seller holds 102.90 if the lender fails
+  const c = (worth: string) => cover(parseAmount('100', 5), contractPrice(parseAmount('0.98'), 5), 500, parseAmount(worth), 5);
+  assert.deepEqual(c('1.029'), { held: parseAmount('102.9'), lot: parseAmount('102.9'), short: 0n });
+  assert.equal(c('1').short, 0n);
+  assert.equal(c('1.05').short, parseAmount('2.1'));
+  // a lot that does not divide is rounded up, never down
+  assert.equal(cover(1n, contractPrice(UNIT, 5), 0, 1n, 5).lot, 1n);
 });
 
 test('failures read as what happened', () => {

@@ -5,6 +5,7 @@ import { Slider } from '@/components/ui/slider';
 import type { Offer } from '../lib/desk.ts';
 import { bondFor, cashFor, fmt, interest, parseAmount, pct, scale } from '../lib/format.ts';
 import { Link } from '../router.tsx';
+import { Cover } from './Cover.tsx';
 import { Row, Status } from './site.tsx';
 import { TokenPill } from './Token.tsx';
 
@@ -75,6 +76,9 @@ export function Quote({ offer, state, code, decimals }: { offer: Offer; state: s
             {fmt(cash + cost)} USDC
           </Row>
         </dl>
+        <div className="mt-5 border-t pt-5">
+          <Cover units={units} price={offer.price} bondBps={offer.bond_bps} decimals={decimals} />
+        </div>
         {over && (
           <p role="alert" className="mt-4 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">
             This offer has {fmt(offer.units_left, decimals)} shares left.

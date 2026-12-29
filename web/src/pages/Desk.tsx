@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Cover } from '../components/Cover.tsx';
 import { Cell, Chip, Field, Figure, Note, PageHead, Rec, Records, Row, Status, Ticket, control } from '../components/site.tsx';
 import { TokenMark } from '../components/Token.tsx';
 import { TableCell, TableRow } from '@/components/ui/table';
@@ -21,7 +22,13 @@ const plain = (secs: number) => {
   return n ? `${n} ${unit}${n === 1 ? '' : 's'}` : duration(secs);
 };
 
-type Ask = { title: string; moves: Move[]; run: (p: Progress) => Promise<{ hash: string }> };
+type Ask = {
+  title: string;
+  moves: Move[];
+  run: (p: Progress) => Promise<{ hash: string }>;
+  /** a sale: lets the seller weigh price plus bond against their own value of the lot */
+  cover?: ComponentProps<typeof Cover>;
+};
 type Fail = { message: string; hash?: string } | null;
 
 async function loadBook() {
@@ -55,7 +62,11 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
   const [busy, setBusy] = useState('');
   const [hash, setHash] = useState('');
   const [error, setError] = useState<Fail>(null);
-  useEffect(() => ref.current?.showModal(), []);
+  useEffect(() => {
+    ref.current?.showModal();
+    // focus the first button, not the valuation input, so a phone does not open its keyboard over the sale
+    ref.current?.querySelector('button')?.focus();
+  }, []);
 
   async function sign() {
     setError(null);
@@ -89,6 +100,7 @@ function Confirm({ ask, close }: { ask: Ask; close: (changed: boolean) => void }
           <p className="text-sm text-muted-foreground">What this moves</p>
           <Moves moves={ask.moves} />
         </div>
+        {ask.cover && !hash && <Cover {...ask.cover} />}
         <Failure error={error} />
         {hash && (
           <Note tone="good" role="status">
@@ -342,6 +354,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
       const cash = cashFor(units, o.price);
       setAsking({
         title: `Sell into offer #${o.id}`,
+        cover: { units, price: o.price, bondBps: o.bond_bps, decimals: a.decimals },
         moves: [
           { kind: 'share', what: `${show(units)} ${a.code}`, from: 'your wallet', to: 'the lender' },
           { kind: 'cash', what: `${fmt(cash)} test USDC`, from: 'contract', to: 'your wallet' },

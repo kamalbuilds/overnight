@@ -33,6 +33,17 @@ export const perShare = (price: bigint, decimals: number) => (price * scale(deci
 export const cashFor = (units: bigint, price: bigint) => (units * price) / UNIT;
 export const bondFor = (cash: bigint, bondBps: number) => (cash * BigInt(bondBps)) / 10_000n;
 
+/**
+ * If the lender does not return the shares the seller ends with price plus bond for the lot. `worth` is the seller's own
+ * value of one whole share in USDC; the lot is rounded up, so a shortfall is never understated.
+ */
+export function cover(units: bigint, price: bigint, bondBps: number, worth: bigint, decimals: number) {
+  const cash = cashFor(units, price);
+  const held = cash + bondFor(cash, bondBps);
+  const lot = (units * worth + scale(decimals) - 1n) / scale(decimals);
+  return { held, lot, short: lot > held ? lot - held : 0n };
+}
+
 /** Interest, rounded up, actual/360. Mirrors contracts/METHODS.md. */
 export function interest(cash: bigint, rateBps: number, elapsedSecs: bigint): bigint {
   const n = cash * BigInt(rateBps) * elapsedSecs;
