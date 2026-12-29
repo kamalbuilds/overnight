@@ -5,7 +5,7 @@ Part 1 is Allowance mode at commit af36a4a (desk/src/lib.rs sha256 20fe0c22...75
 Part 3 is the sealed repo. Part 5 is `roll_part`.
 Part 2 is Signed mode, from the DESK.md design and the uncommitted desk/src/lib.rs with sha256 91e08f5f...f407. Line numbers in part 2 refer to that file.
 
-The table gives the state in the current contract (desk/src/lib.rs sha256 35a3dffe...e46d), read from `cargo test findings`. The sections below describe the versions they were found in.
+The table gives the state in the current contract (desk/src/lib.rs sha256 6fb8db6c...698f), read from `cargo test findings`. The sections below describe the versions they were found in.
 
 | id | severity | state today |
 |---|---|---|
