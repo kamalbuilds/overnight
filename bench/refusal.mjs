@@ -1,13 +1,14 @@
 // Submits a deposit of a permissioned share into a contract the issuer has not approved.
 // The transaction is recorded on testnet as failed. Needs `npm ci` in web/ first.
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 const require = createRequire(new URL('../web/package.json', import.meta.url));
 const { Address, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc } =
   require('@stellar/stellar-sdk');
 
 const server = new rpc.Server('https://soroban-testnet.stellar.org');
 const passphrase = Networks.TESTNET;
-const pool = 'CCPP35Q7SJ4LIPMM6SH5V2WMSWZJRLSXAVHUZRPQ2C3Z457DYM22RCQN';
+const pool = JSON.parse(readFileSync(new URL('../deployments/testnet.json', import.meta.url))).desk.id;
 const issuer = Keypair.random();
 const holder = Keypair.random();
 const share = new Asset('SHARE', issuer.publicKey());
