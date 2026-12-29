@@ -1,33 +1,37 @@
 import { DEPLOYMENT, SEALED, USDC } from '../config.ts';
 import { balance } from '../lib/chain.ts';
-import { SIGNED, getAsset, getRepo, recordedRepo } from '../lib/desk.ts';
+import { SIGNED, STATUS, getAsset, getRepo, recordedRepo } from '../lib/desk.ts';
 import { fmt, pct, repoHashes } from '../lib/format.ts';
+import { balanceText, headline, isBoughtBack, type Balance } from '../lib/proof.ts';
 import { Button } from '@/components/ui/button';
 import { Figure, PageHead, SectionHead, StepItem, prose } from '../components/site.tsx';
 import { Link, href } from '../router.tsx';
-import { Account, Failure, TxLink, cents, useLoad } from '../ui.tsx';
+import { Account, Failure, TxLink, useLoad } from '../ui.tsx';
 
 const RECORD = DEPLOYMENT?.home;
 
-/** The recorded repo, so the page has it on first paint. The desk's balances and the repo are then read again. */
+/** The recorded repo, so the page has it on first paint. The record holds no share balance of the desk. */
 const recorded = RECORD && {
   repo: recordedRepo(RECORD),
   share: RECORD.share,
-  deskShares: 0n,
-  deskCash: BigInt(RECORD.desk_cash),
+  deskShares: undefined as Balance,
+  deskCash: BigInt(RECORD.desk_cash) as Balance,
   readAt: new Date(RECORD.read_at),
+  live: false,
 };
 async function readFinished() {
   if (!recorded) return undefined;
   const { asset, id } = recorded.repo;
   const desk = DEPLOYMENT!.desk;
+  // a balance that cannot be read stays unread; the repo itself has to answer
+  const unread = () => undefined;
   const [repo, share, deskShares, deskCash] = await Promise.all([
     getRepo(id),
     getAsset(asset),
-    balance(asset, desk),
-    balance(USDC.sac, desk),
+    balance(asset, desk).catch(unread),
+    balance(USDC.sac, desk).catch(unread),
   ]);
-  return { repo, share, deskShares: deskShares ?? 0n, deskCash: deskCash ?? 0n, readAt: new Date() };
+  return { repo, share, deskShares, deskCash, readAt: new Date(), live: true };
 }
 
 function Finished() {
@@ -37,6 +41,9 @@ function Finished() {
   // repo ids start at 1, so 0 matches nothing
   const tx = repoHashes(DEPLOYMENT?.steps ?? [], repo?.id ?? 0n);
   const signed = repo?.delivery === SIGNED;
+  const back = !!repo && isBoughtBack(repo.status);
+  const when = done?.readAt.toLocaleString();
+  const source = done?.live ? 'read now' : `recorded ${when}`;
   const interestRule = repo ? `${fmt(repo.cash)} USDC plus interest at ${pct(repo.rate_bps)} a year` : '';
   const steps = [
     {
@@ -55,16 +62,18 @@ function Finished() {
     {
       name: 'Buy back',
       text: 'The seller pays price plus interest and the same number of shares returns.',
-      seller: repo && `Has ${units} back; paid ${signed ? `${fmt(repo.owed)} USDC` : interestRule}`,
+      seller: repo && (back ? `Has ${units} back; paid ${signed ? `${fmt(repo.owed)} USDC` : interestRule}` : 'Not bought back'),
       lender:
         repo &&
-        `Returned the shares; credited ${signed ? `${fmt(repo.owed)} USDC` : 'price, interest'} and the ${fmt(repo.bond)} bond`,
-      hash: tx.buyBack,
+        (back
+          ? `Returned the shares; credited ${signed ? `${fmt(repo.owed)} USDC` : 'price, interest'} and the ${fmt(repo.bond)} bond`
+          : `Status: ${STATUS[repo.status]}`),
+      hash: back ? tx.buyBack : undefined,
     },
   ];
   return (
     <section aria-labelledby="done-h" aria-busy={loading}>
-      <SectionHead id="done-h" title={repo ? `Repo #${repo.id} on testnet: finished, the shares came back` : 'A finished repo on testnet'} />
+      <SectionHead id="done-h" title={repo ? headline(repo.id, repo.status, STATUS[repo.status]) : 'A finished repo on testnet'} />
       {!done && (
         <p className={prose}>
           This build has no record of a finished repo. <a className="underline underline-offset-4" href={href('/try')}>Run one now</a>.
@@ -74,16 +83,20 @@ function Finished() {
         <Failure error={error && { message: `Could not read the desk, so this is the record. ${error.message}` }} />
         {done && (
           <dl className="grid gap-x-10 gap-y-6 rounded-xl border bg-card p-6 sm:grid-cols-2 lg:grid-cols-5">
-            <Figure label="Shares sold and returned">{units}</Figure>
+            <Figure label={back ? 'Shares sold and returned' : 'Shares sold'}>{units}</Figure>
             <Figure label="Price paid">{fmt(done.repo.cash)} USDC</Figure>
             <Figure label="Lender’s bond">{fmt(done.repo.bond)} USDC</Figure>
-            <Figure label={`Desk holds now, ${done.share.code}`}>{cents(done.deskShares, done.share.decimals)}</Figure>
-            <Figure label="Desk holds now, USDC">{cents(done.deskCash)}</Figure>
+            <Figure label={`Desk holds, ${done.share.code}`} note={done.live ? 'read now' : 'not read'}>
+              {!done.live && loading ? '…' : balanceText(done.deskShares, done.share.decimals)}
+            </Figure>
+            <Figure label="Desk holds, USDC" note={source}>
+              {balanceText(done.deskCash, 7)}
+            </Figure>
           </dl>
         )}
         <ol className="rounded-xl border bg-card p-6" aria-label="The three steps of the repo">
           {steps.map((s, i) => (
-            <StepItem key={s.name} n={i + 1} state="done" last={i === steps.length - 1} title={s.name}>
+            <StepItem key={s.name} n={i + 1} state={i < 2 || back ? 'done' : 'later'} last={i === steps.length - 1} title={s.name}>
               <p className="text-[15px] leading-6 text-muted-foreground">
                 {s.text}
                 {s.hash && (
@@ -115,8 +128,9 @@ function Finished() {
         {done && (
           <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
             <span>
-              {loading ? 'Reading it again on testnet. Last read' : 'Read'} {done.readAt.toLocaleString()} from the desk contract{' '}
-              <Account id={DEPLOYMENT!.desk} />
+              {done.live ? `${loading ? 'Reading it again on testnet. Last read' : 'Read'} ${when}` : `Recorded ${when}`} from the desk
+              contract <Account id={DEPLOYMENT!.desk} />
+              {!done.live && (loading ? '. Reading it again on testnet' : '. Testnet could not be read now')}
             </span>
             <Button variant="outline" size="sm" className="h-11 sm:h-8" onClick={() => void reload()} disabled={loading}>
               Read again
