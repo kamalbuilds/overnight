@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bondFor, cashFor, contractPrice, cover, perShare, fmt, interest, parseAmount, plain, repoHashes, UNIT } from '../src/lib/format.ts';
+import { bondFor, cashFor, contractPrice, cover, sellable, perShare, fmt, interest, parseAmount, plain, repoHashes, UNIT } from '../src/lib/format.ts';
 import { ask } from '../src/lib/ask.ts';
 import { walletOps } from '../src/lib/fund.ts';
 import { Asset, Keypair, Operation } from '@stellar/stellar-sdk';
@@ -42,6 +42,17 @@ test('price plus bond against the value the seller gives the lot', () => {
   assert.equal(c('1.05').short, parseAmount('2.1'));
   // a lot that does not divide is rounded up, never down
   assert.equal(cover(1n, contractPrice(UNIT, 5), 0, 1n, 5).lot, 1n);
+});
+
+test('a sale defaults to what the wallet can part with', () => {
+  const k = (n: string) => parseAmount(n, 5);
+  // the offer is larger than the wallet: sell the wallet, less one unit on a signed sale
+  assert.equal(sellable(k('1000'), k('1500'), false), k('1000'));
+  assert.equal(sellable(k('1000'), k('1500'), true), k('999.99999'));
+  // the wallet is larger than the offer
+  assert.equal(sellable(k('1000'), k('200'), true), k('200'));
+  assert.equal(sellable(0n, k('200'), true), 0n);
+  assert.equal(sellable(1n, k('200'), true), 0n);
 });
 
 test('failures read as what happened', () => {

@@ -12,7 +12,7 @@ import { addr, balance, friendbot, pushSigned, u64, view, type Progress, type Si
 import { walletOps } from '../lib/fund.ts';
 import * as desk from '../lib/desk.ts';
 import { reposOf, rollPayment, rollTargets } from '../lib/repos.ts';
-import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, scale, UNIT } from '../lib/format.ts';
+import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, scale, sellable, UNIT } from '../lib/format.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
 import { Link } from '../router.tsx';
 import { Account, Failure, Moves, TxLink, toError, useLoad, type Move } from '../ui.tsx';
@@ -48,14 +48,17 @@ async function loadBook() {
 const TEST_USDC = 50n * UNIT;
 
 async function loadMe(me: string, share: desk.Share) {
-  const [cash, units, credit, onboarded] = await Promise.all([
+  const [cash, units, credit, onboarded, spiko, spikoUnits, claimed] = await Promise.all([
     balance(USDC.sac, me),
     balance(share.sac, me),
     desk.getCredit(me),
     desk.isOnboarded(me),
+    desk.getAsset(DEPLOYMENT!.spikoToken),
+    balance(DEPLOYMENT!.spikoToken, me),
+    desk.hasClaimed(me),
   ]);
   const frozen = onboarded && !(await view<boolean>(share.sac, 'authorized', [addr(me)]));
-  return { cash, units, credit, onboarded, frozen };
+  return { cash, units, credit, onboarded, frozen, spiko, spikoUnits, claimed };
 }
 
 
@@ -357,6 +360,8 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
       const ops = walletOps(me!.address, new Asset(USDC.code, USDC.issuer), new Asset(s!.code, s!.issuer), have, TEST_USDC);
       if (ops.length) await pushSigned(me!, ops, false);
       if (!(await desk.isOnboarded(me!.address))) await desk.testFund(me!, 'onboard');
+      // allowlists the wallet on the Spiko test token and gives it shares, once per account
+      if (!(await desk.hasClaimed(me!.address))) await desk.claim(me!);
       await mine.reload();
     });
 
@@ -364,13 +369,16 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
     guard('Reading', async () => {
       const a = await desk.getAsset(o.asset);
       const show = (v: bigint) => fmt(v, a.decimals);
-      const max = o.units_left;
-      const text = prompt(`Shares to sell (${show(o.min_units)} to ${show(max)})`, show(max).replace(/,/g, ''));
+      const have = (await balance(a.sac, me!.address)) ?? 0n;
+      const max = sellable(have, o.units_left, o.delivery === desk.SIGNED);
+      const min = o.min_units < o.units_left ? o.min_units : o.units_left;
+      if (max < min)
+        throw new Error(`This offer takes at least ${show(min)} ${a.code} and your wallet can sell ${show(max)}. Set up for test assets gives a wallet test shares.`);
+      const text = prompt(`Shares to sell (${show(min)} to ${show(max)})`, show(max).replace(/,/g, ''));
       if (text === null) return;
       const units = parseAmount(text, a.decimals);
       const fresh = await desk.getOffer(o.id);
       if (Date.now() / 1000 >= Number(fresh.expires_at)) throw new Error('This offer has expired.');
-      const have = (await balance(a.sac, me!.address)) ?? 0n;
       if (o.delivery === desk.SIGNED && units >= have)
         throw new Error('Keep at least one smallest share unit in your wallet on a signed-delivery offer.');
       if (units > have) throw new Error(`You hold ${show(have)} ${a.code}, not ${show(units)}.`);
@@ -551,6 +559,10 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   const oneWindow = signedOffers.length > 0 && signedOffers.every((o) => o.delivery_secs === signedOffers[0].delivery_secs);
   const onOffer = offers.reduce((sum, o) => sum + o.cash_left, 0n);
   const sub = 'text-[13px] text-muted-foreground';
+  // what "Set up" still has to sign: the trustlines and USDC in one, then the test fund, then the Spiko faucet
+  const signatures = mine.data
+    ? Number(mine.data.units == null || (mine.data.cash ?? 0n) < TEST_USDC) + Number(!mine.data.onboarded) + Number(!mine.data.claimed)
+    : 0;
   const mineOnly = onlyMine && !!me;
   const listed = mineOnly ? reposOf(book.data?.repos ?? [], me.address, now) : (book.data?.repos ?? []);
   const shownRepos = listed.slice(0, repoLimit);
@@ -597,6 +609,14 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                   {mine.data?.frozen && <Chip tone="bad">Frozen</Chip>}
                 </dd>
               </div>
+              {mine.data && (
+                <div>
+                  <dt className={sub}>{mine.data.spiko.code}</dt>
+                  <dd className="mt-0.5 text-[17px] leading-7 font-semibold tabular-nums">
+                    {mine.data.spikoUnits == null ? 'none' : fmt(mine.data.spikoUnits, mine.data.spiko.decimals)}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt className={sub}>Waiting to withdraw</dt>
                 <dd className="mt-0.5 text-[17px] leading-7 font-semibold tabular-nums">{mine.data ? fmt(mine.data.credit) : '…'}</dd>
@@ -618,9 +638,11 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                   Withdraw
                 </Button>
               )}
-              {mine.data && (!mine.data.onboarded || (mine.data.cash ?? 0n) < TEST_USDC) && (
+              {mine.data && signatures > 0 && (
                 <Button variant="outline" size="lg" className="h-auto min-h-12 max-w-full py-2 whitespace-normal" onClick={() => void setup()} disabled={!!busy || !s}>
-                  {mine.data.onboarded ? 'Get test USDC, paid in test XLM (1 signature)' : 'Set up for test assets: test USDC paid in test XLM (2 signatures)'}
+                  {mine.data.onboarded && mine.data.claimed
+                    ? 'Get test USDC, paid in test XLM (1 signature)'
+                    : `Set up for test assets: test shares and USDC (${signatures} signature${signatures === 1 ? '' : 's'})`}
                 </Button>
               )}
               <Button

@@ -44,6 +44,13 @@ export function cover(units: bigint, price: bigint, bondBps: number, worth: bigi
   return { held, lot, short: lot > held ? lot - held : 0n };
 }
 
+/** The most shares a wallet can sell into an offer. A signed sale keeps one smallest unit, as the contract requires. */
+export function sellable(have: bigint, left: bigint, signed: boolean): bigint {
+  const spare = have - (signed ? 1n : 0n);
+  if (spare <= 0n) return 0n;
+  return spare < left ? spare : left;
+}
+
 /** Interest, rounded up, actual/360. Mirrors contracts/METHODS.md. */
 export function interest(cash: bigint, rateBps: number, elapsedSecs: bigint): bigint {
   const n = cash * BigInt(rateBps) * elapsedSecs;
