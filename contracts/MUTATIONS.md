@@ -7,20 +7,20 @@ RED    M1 seller-receive check (a frozen seller must not cost the lender the bon
          test::property::random_operation_sequences_hold_the_invariants
          test::seller_frozen_reverts_and_never_counts_against_the_lender
          test::seller_without_a_share_trustline_reverts
-         test result: FAILED. 55 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.79s
+         test result: FAILED. 56 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.40s
 RED    M2 seller-side transfer failure reverts (seller cannot manufacture a lender fault)
          test::property::random_operation_sequences_hold_the_invariants
          test::seller_with_a_low_trustline_limit_reverts
-         test result: FAILED. 56 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.80s
+         test result: FAILED. 57 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.62s
 RED    M3 max_pay covers what is owed (desk stays solvent)
          test::property::random_operation_sequences_hold_the_invariants
          test::repurchase_pulls_max_pay_and_returns_the_rest
-         test result: FAILED. 56 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.68s
+         test result: FAILED. 57 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.24s
 RED    M4 close_default waits for grace to end
          test::close_default_only_after_grace
          test::property::random_operation_sequences_hold_the_invariants
          test::signed::an_open_signed_repo_defaults_like_any_other
-         test result: FAILED. 55 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.93s
+         test result: FAILED. 56 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.77s
 RED    M5 a repo leaves Open once (no second bond)
          test::close_default_only_after_grace
          test::lender_clawed_back_pays_the_bond
@@ -31,24 +31,24 @@ RED    M5 a repo leaves Open once (no second bond)
          test::property::random_operation_sequences_hold_the_invariants
          test::repurchase_pulls_max_pay_and_returns_the_rest
          test::signed::request_return_stops_interest_and_holds_the_payment
-         test result: FAILED. 49 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.79s
+         test result: FAILED. 50 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.20s
 RED    M6 claim_failed waits out the delivery window (Signed)
          test::signed::a_missed_delivery_refunds_the_seller_and_pays_the_bond
          test::signed::an_early_request_does_not_bring_the_deadline_before_maturity
          test::signed::property::random_signed_sequences_hold_the_invariants
-         test result: FAILED. 55 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 93.30s
+         test result: FAILED. 56 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 68.67s
 RED    M7 claim_failed proves the seller can receive (Signed)
          test::signed::a_seller_who_cannot_receive_cannot_claim_the_bond
          test::signed::property::random_signed_sequences_hold_the_invariants
-         test result: FAILED. 56 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 93.44s
+         test result: FAILED. 57 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 69.61s
 GREEN  desk: all guards restored
-         test result: ok. 58 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 93.60s
+         test result: ok. 59 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 69.32s
 RED    R1 a repo rolls once
          test::part::part_comes_back_and_the_rest_moves_to_a_new_lender
          test::part::random_sequences_with_partial_rolls_hold_the_invariants
          test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
          test::part::spiko_guards
-         test result: FAILED. 64 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 92.82s
+         test result: FAILED. 65 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 69.54s
 RED    R2 the seller signs
          test::part::a_token_without_allowance_rolls_in_part_or_whole
          test::part::guards
@@ -59,54 +59,54 @@ RED    R2 the seller signs
          test::part::spiko_guards
          test::part::the_same_lender_can_take_the_rest_at_other_terms
          test::part::the_seller_signs_and_without_allowance_the_old_lender_too
-         test result: FAILED. 59 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 94.25s
+         test result: FAILED. 60 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 69.10s
 RED    R3 a lender whose shares need its signature signs the call (Signed)
          test::part::a_token_without_allowance_rolls_in_part_or_whole
          test::part::one_call_equals_buying_back_and_selling_the_rest
          test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
          test::part::spiko_guards
          test::part::the_seller_signs_and_without_allowance_the_old_lender_too
-         test result: FAILED. 63 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 96.01s
+         test result: FAILED. 64 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 68.80s
 RED    R4 no roll after grace
          test::part::guards
-         test result: FAILED. 67 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 98.49s
+         test result: FAILED. 68 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 68.31s
 RED    R5 a negative part cannot come back
          test::part::guards
-         test result: FAILED. 67 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 96.90s
+         test result: FAILED. 68 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 68.53s
 RED    R6 a seller off the allowlist cannot roll everything (Signed)
          test::part::spiko_guards
-         test result: FAILED. 67 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.81s
+         test result: FAILED. 68 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 68.46s
 RED    R7 the new offer is for the same share
          test::part::guards
-         test result: FAILED. 67 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.23s
+         test result: FAILED. 68 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 69.23s
 RED    R8 a seller does not roll into its own offer
          test::part::guards
-         test result: FAILED. 67 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 100.70s
+         test result: FAILED. 68 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 68.01s
 RED    R9 a frozen seller cannot roll
          test::part::guards
-         test result: FAILED. 67 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 96.90s
+         test result: FAILED. 68 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 67.97s
 RED    R10 a lender that cannot deliver is not paid by a roll
          test::part::guards
          test::part::spiko_guards
-         test result: FAILED. 66 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.13s
+         test result: FAILED. 67 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 67.92s
 RED    R11 the old lender is paid in full
          test::part::part_comes_back_and_the_rest_moves_to_a_new_lender
          test::part::random_sequences_with_partial_rolls_hold_the_invariants
          test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
-         test result: FAILED. 65 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 93.67s
+         test result: FAILED. 66 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 67.31s
 RED    R12 a negative payment is refused
          test::part::a_surplus_is_paid_out_and_nothing_is_pulled
-         test result: FAILED. 67 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.80s
+         test result: FAILED. 68 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 67.71s
 RED    R13 the new lender can give the shares back
          test::part::guards
-         test result: FAILED. 67 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.75s
+         test result: FAILED. 68 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 67.95s
 RED    R14 the seller keeps one raw unit to claim with (Signed)
          test::part::spiko_guards
-         test result: FAILED. 67 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 99.12s
+         test result: FAILED. 68 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 87.23s
 RED    R15 a refused share transfer reverts
          test::part::guards
          test::part::random_sequences_with_partial_rolls_hold_the_invariants
-         test result: FAILED. 66 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 93.94s
+         test result: FAILED. 67 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 93.33s
 RED    R16 the shares that come back are the shares asked for
          test::part::a_surplus_is_paid_out_and_nothing_is_pulled
          test::part::a_token_without_allowance_rolls_in_part_or_whole
@@ -117,7 +117,7 @@ RED    R16 the shares that come back are the shares asked for
          test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
          test::part::the_same_lender_can_take_the_rest_at_other_terms
          test::part::the_seller_signs_and_without_allowance_the_old_lender_too
-         test result: FAILED. 59 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 94.09s
+         test result: FAILED. 60 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 94.79s
 RED    R17 every share that stays out moves to the new lender
          test::part::a_surplus_is_paid_out_and_nothing_is_pulled
          test::part::a_token_without_allowance_rolls_in_part_or_whole
@@ -127,7 +127,7 @@ RED    R17 every share that stays out moves to the new lender
          test::part::random_sequences_with_partial_rolls_hold_the_invariants
          test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
          test::part::the_seller_signs_and_without_allowance_the_old_lender_too
-         test result: FAILED. 60 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out; finished in 92.70s
+         test result: FAILED. 61 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out; finished in 94.21s
 RED    R18 the surplus goes back to the seller, to the unit
          test::part::a_surplus_is_paid_out_and_nothing_is_pulled
          test::part::a_token_without_allowance_rolls_in_part_or_whole
@@ -137,8 +137,9 @@ RED    R18 the surplus goes back to the seller, to the unit
          test::part::random_sequences_with_partial_rolls_hold_the_invariants
          test::part::random_signed_sequences_with_partial_rolls_hold_the_invariants
          test::part::the_same_lender_can_take_the_rest_at_other_terms
-         test result: FAILED. 60 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out; finished in 92.75s
+         test result: FAILED. 61 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out; finished in 94.79s
 GREEN  desk_roll: all guards restored
+         test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 99.84s
          test result: ok. 68 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 93.73s
 RED    F1 the faucet never allowlists the desk
          test::the_desk_is_never_allowlisted
