@@ -1,18 +1,18 @@
 {
   "network": "Test SDF Network ; September 2015",
-  "deployed_at": "2026-12-29T05:34:02Z",
+  "deployed_at": "2026-12-29T08:17:22Z",
   "desk": {
-    "id": "CAM46A2HCSSVAKMUNZNLYH6IELU6QSMMEKLUOMQEF35QZQWLOUDRYYAP",
-    "wasm_hash": "1281809bff5ad05ebfd774900921c6ae038f86a8711b95a2165f01633467ec1d"
+    "id": "CCL3DL6CZQIRYWP5F4NLIU7YWD6U3735JVZSZ24I3ZQCKSPT7FDI7WAJ",
+    "wasm_hash": "42deb2b8f8d0550e4186499b8f9c8fade6dbae589dcf224555c6adc8f927772e"
   },
   "test_fund": {
-    "id": "CBHDAIF6OKR6CB2CKTGLSGRYC6B5KPKV3SEJ2G2BLWLKGLGEFXHTNASF",
+    "id": "CDSTTAPRBUEDODTZ2FIBHYENK4ZMLXZL7NIYKYV6KLRP3QW5ZIVT2XE5",
     "wasm_hash": "6fbf4d8cf0ce5880a0899ab7be0bf4017bb5386eaac63d2a1e9c1c739909a966"
   },
   "share": {
-    "sac": "CCPCBFQDJP2V4EDIC24BSQ3POCT5GLQIZPEFYGUAZKUVXWQ66MPR2BGH",
+    "sac": "CDDVTE25N7P4VYLPEITNL5EFRH77ETEKRQETEFH7FHUVBH2H4GVIVXIH",
     "code": "TESTFUND",
-    "issuer": "GB5D4ZMJNPOV3DIXG5FD6HFF6M734CSVMANT7K7QXXSCVAUQS3WDZ4FE",
+    "issuer": "GAVDPDFVMD5LAKBK22FJ42YJLDOEX4GYUHIKMFRWJQF2H23OSJ4YKDC6",
     "test_asset": true
   },
   "cash": {
@@ -20,13 +20,13 @@
     "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
   },
   "spiko_token": {
-    "id": "CBG2JOAEE5PF43XBZLJJ3PYPIO755FKDDOPRIYEN3YMQKVN3F7CGXMRA",
+    "id": "CBEQ72DWG4UN2XPCNDPOEOJOOGBC2AOZ4NGIZJ5CZ24YNLKQC5R2XEUD",
     "wasm_hash": "4b3319d6cf84c7022db92714431a0bcd0f46a266d03d807d50068dfe1ed97d89",
     "decimals": 5,
     "test_deployment": true
   },
   "spiko_permission_manager": {
-    "id": "CDN3LPL4X27PCLLHB2DWFDARKXEKNK57RLDOCHBDQVZO6BZZVUESJVO2",
+    "id": "CCYSSMC5S4YB4WH4O77JRIZNIQOEVLIB2HOIGYIPFM7FJIBSZZ3TWZP6",
     "wasm_hash": "aa4ef20c77b9264c7bd036a883f20258e96e618319ebb26ab576ce569444b397"
   },
   "spiko_source": {
@@ -34,185 +34,185 @@
     "commit": "60b7110d042bdb7ab888013f72ace76db3ca0309"
   },
   "accounts": {
-    "deployer": "GCYATRDWJBNDVHCDCE3B3FWAKCTMT4BJCU7W75Q7OTWXCFMIBFQIFZZ7",
-    "maker": "GAG5FCBANNK36XMPXJRLXOABCO5BCKDWSPKOTGK25WU26JIPZSELQIQR",
-    "seller": "GBEJNFY5UBLIGB5FW3VGEICIWKWKW34IMOFAWBV6QFZUVWMBPLOWGF5U",
-    "lender1": "GCSW3IAUKDAWIFHXIIH5EGYTYGOA4R6GGPLMSQTW6YMNRPQIDKANTDHC",
-    "lender2": "GCQDIQ2PRP57XEYVSH56SYS6K6TD27AZ67E5MRV4U4Z3XQFBOZVBGDRB"
+    "deployer": "GDHKBYOF2CQSXGXC7EMQQYBCDLXBTB5I35Z2PUDUHON2MKTOQ5GDL5YY",
+    "maker": "GBW4TVO3RM2I5XSXYX3TVNZ42XAPRK4537R2W2YTHGDATKVYREADXISC",
+    "seller": "GB3TPCFTVGIPD6ZMYOVXMIAIMSXIX6I53WEVA4X7KDBCKJBQ3RPEU36H",
+    "lender1": "GC5SPARAROH4EUDJLSLGAVXF545HCR7Y6KPCPCDG5A2SIF55H7RK7673",
+    "lender2": "GBFZ5GDF3EL32QAPH37S3QZZDIIJBNFQJBBCR2DEDDEGSKKSCLZG2ZZA"
   },
   "pending": {
     "default": {
       "repo_id": 6,
-      "grace_ends_at": 1798530671,
+      "grace_ends_at": 1798539846,
       "closed": true
     },
     "claim": {
       "repo_id": 11,
-      "deliver_by": 1798530876,
-      "seller_key": "seller1798523284",
+      "deliver_by": 1798540036,
+      "seller_key": "seller1798532458",
       "closed": true
     }
   },
   "costs": {
     "sell": {
-      "hash": "f0abe4c63a1c4376f3af93414efb6a7c94cdf1a58f4e6a1ba069734ca4df5910",
-      "instructions": 1651579,
+      "hash": "f01bb6fc8dc4a318244e8c1089a4e6b1010812447c63854761f0e497c64da78e",
+      "instructions": 1659432,
       "disk_read_bytes": 364,
       "write_bytes": 2168,
       "read_only_keys": 4,
       "read_write_keys": 7,
-      "fee_charged_stroops": 1828852
+      "fee_charged_stroops": 1749988
     },
     "repurchase": {
-      "hash": "6f32ce58782e060030c268fee0f775856db39d5799509fdebe6fa38eb81a2260",
-      "instructions": 1837030,
+      "hash": "b183f21954a6e7929e387092181f5a521225d9146d424f0d8118aa3f11857e9b",
+      "instructions": 1844227,
       "disk_read_bytes": 364,
       "write_bytes": 1708,
       "read_only_keys": 4,
       "read_write_keys": 7,
-      "fee_charged_stroops": 416199
+      "fee_charged_stroops": 398934
     },
     "roll": {
-      "hash": "65f67a5574023e70556d405a0e5d68358b986fc3e190bd570df6afaddf21f1bd",
-      "instructions": 2524321,
+      "hash": "4669588b2934cbf8959020dc5582ec18d171cf718e6462486bfeb6e2be9bd7a7",
+      "instructions": 2516772,
       "disk_read_bytes": 488,
       "write_bytes": 3288,
       "read_only_keys": 5,
       "read_write_keys": 10,
-      "fee_charged_stroops": 2226864
+      "fee_charged_stroops": 2136222
     },
     "signed_sell": {
-      "hash": "d53d5a240a57179fcd38ba4a1a7d0b9347fa86659e482a09c0fc89960f636d3a",
-      "instructions": 3433976,
+      "hash": "cab239ea4fc72f20630f36b84ba8950f4c56ae964e39ca65f102bbd06d90dcaa",
+      "instructions": 3425615,
       "disk_read_bytes": 116,
       "write_bytes": 2216,
       "read_only_keys": 8,
       "read_write_keys": 7,
-      "fee_charged_stroops": 2206679
+      "fee_charged_stroops": 2109863
     },
     "request_return": {
-      "hash": "f0ac8b452e1d992396167d6a6d9de0557a54ae55198c010254c68f7bd732fe10",
-      "instructions": 1198956,
+      "hash": "786133a5e55d5ceffabe207906580da0e9827883634935bfcddc2c1b120e1107",
+      "instructions": 1203437,
       "disk_read_bytes": 116,
       "write_bytes": 1016,
       "read_only_keys": 3,
       "read_write_keys": 3,
-      "fee_charged_stroops": 10044
+      "fee_charged_stroops": 10046
     },
     "deliver": {
-      "hash": "6aa4afbda3eb5cd44bc3adb01eea1340b2e772796fc91d8fe6b0ae67f98ca100",
-      "instructions": 2610402,
+      "hash": "10208a3cef60626fc3c01d367fec1d7b104773d5e3779fcfd46e0432d7892381",
+      "instructions": 2618546,
       "disk_read_bytes": 0,
       "write_bytes": 1120,
       "read_only_keys": 8,
       "read_write_keys": 4,
-      "fee_charged_stroops": 88291
+      "fee_charged_stroops": 84936
     }
   },
   "steps": [
     {
       "step": "issuer sets the three flags",
-      "hash": "6e9db44d0c96c1d9b34ebe54a2d6906f8c08d383665108be9cf8654124668256",
+      "hash": "4ea9b82249de513ec6ec52682105e0f1bd4155d71c44e2ab5800340f4e360e26",
       "expect": "success"
     },
     {
       "step": "deploy share asset contract",
-      "hash": "c9cef97a54c9c69f41fd275cc388193a0180798507d0797320c730338de88730",
+      "hash": "3062e031c4a9c2e20f6f6e652929b58db6105680bcc8a755e65166f37bc2a156",
       "expect": "success"
     },
     {
       "step": "deploy test_fund",
-      "hash": "4b66f4a2e45348a661e075ae60c139b931ca11f16c6b76c82e395cfcb756228c",
+      "hash": "3be4ed1516e6a7bb98ad025d90674bea1e74b2e4b7ca6600a41e51e7e75fa55f",
       "expect": "success"
     },
     {
       "step": "share admin handed to test_fund",
-      "hash": "0c01bfc39efd22fa5e80c29b358594bb1f46c128f305ccefa93c6f70218b2cad",
+      "hash": "00171fc577c41135f7e5396d1943716a7cd08499debceaf8925dd1b015014bcd",
       "expect": "success"
     },
     {
       "step": "deploy desk",
-      "hash": "e66dfb07efb93aba7985d03b9c9aec17c7112bde9f26ca81eaf006eeef720ee0",
+      "hash": "48b697c3d112a7df6aed34d3e770583ca7d0bef665ba667237ba1b9c59c5d88f",
       "expect": "success"
     },
     {
       "step": "deploy Spiko permission manager",
-      "hash": "c626c854ebdbe12f31d225a66719d6a56e7461bb70ae2ed06d5a4f18a9ea8d47",
+      "hash": "672ba48cfeb3ef52f2c4ed0d0c4d611455c72aea6adc7afee7830cec2c28487a",
       "expect": "success"
     },
     {
       "step": "deploy Spiko token",
-      "hash": "44c369c1418deb66f85d46f9c15927154a181cea902e0c64f3644b2692602b1f",
+      "hash": "725aa133e8c8507e28f84407355909605748be3679d57f29294b19b4ddd2759c",
       "expect": "success"
     },
     {
       "step": "token uses the permission manager",
-      "hash": "259d45d794c1ecb1a4fd28973b2a83054ae13d388d2976a5e99cba1468d0fc06",
+      "hash": "4e4f7e5761ecff0bcac6ff30cd98315cd4b639b894412e816834105999cd59f3",
       "expect": "success"
     },
     {
       "step": "grant WLISTER to the deployer",
-      "hash": "0bdbe4356981cf771e2e38d742a6efde659b43518adef80f3840db4fc402566f",
+      "hash": "bd9cacc91ee3f9ebae1b8aad0c20be43b33563664b540a0f7172baf5e18d1181",
       "expect": "success"
     },
     {
       "step": "grant MINTER to the deployer",
-      "hash": "f924e251976025f61481126d5b78e61bcef17c2284d90b9fa6e0bdbe0218a409",
+      "hash": "c020556b9e0bb368137492b0954dff95f0cfedcaceb722f725606ca21e10e72d",
       "expect": "success"
     },
     {
       "step": "onboard maker (10,000 test shares)",
-      "hash": "37f2ac6ec4e9dba7789d243b5260c6cc7bfe614d866207452ae9dc3c354b795c",
+      "hash": "008e775a911e06762bdf51cf08d78ea0fde9ec1ef822c4b59588f12d32e80712",
       "expect": "success"
     },
     {
       "step": "maker buys 720 USDC for XLM on the DEX",
-      "hash": "8b7f843efc2088750a813e7f742f8f6d0dd0a45674c055a2e189e923e860fc8f",
+      "hash": "7ee5b4e54cd0a97ff7765f2bd7860f9a7857b5b8992ef0e63a0aedee2faddb7c",
       "expect": "success"
     },
     {
       "step": "allowlist maker on the Spiko token",
-      "hash": "c8d3f273deb045430fdbaa82921996603751643a6b5c1ff31068f575aeb32ec5",
+      "hash": "0aa306e4b9baeff70fa2ca88766150cb1c95619a81e07ba9666301b9b9480645",
       "expect": "success"
     },
     {
       "step": "standing offer 1: 200 test shares",
-      "hash": "94fc2c7735da50eceafe62b41e0f5a7b3af98272445a38af81d65bf684804a78",
+      "hash": "99b1b8c42a1a6e5645118c2387a8ae0c610ebecf17793e7ad8f239836a31cb08",
       "expect": "success"
     },
     {
       "step": "standing offer 2: 200 test shares",
-      "hash": "a8e22bd215fe56f95d5bbb9ce7a32c344aeae8aae26b7e496dc9ffc13fba6baf",
+      "hash": "4c33162aeb89c7f6efdb9c91b0c102798cacceb230470b49d8a6b8309fdd864a",
       "expect": "success"
     },
     {
       "step": "standing offer 3: 100 Spiko test shares, signed",
-      "hash": "34bfc2a317635593c5b9f1fb2788796533f139f7493300e8b2bdd477f199e830",
+      "hash": "b41befd1f26b90399cec4539a942d416b66215d506f6b1caba45aa1fe32f0d04",
       "expect": "success"
     },
     {
       "step": "standing offer 4: 200 Spiko test shares, Friday to Monday, signed",
-      "hash": "dd6b539c94043ee12d8990dad8b2d3f3852321b71acb4dde6a1a6e7704df7baa",
+      "hash": "2e49afb4d100526917872a1f60488cef44f9b5e58a0f9b1022fc10d99bff8ec4",
       "expect": "success"
     },
     {
       "step": "deploy spiko_faucet",
-      "hash": "a248749c113bf8ce0f5ee58ab0aa1d9c1090014d8d690438f0c64e3b42328f4f",
+      "hash": "e84639577b6fbebfdaacf8a62fa4705a0a56ad72fef744e0884126681dada23e",
       "expect": "success"
     },
     {
       "step": "grant WLISTER to spiko_faucet",
-      "hash": "f4578bf398a03a1dbb97ee225756feb432fa9498020dba94786db194299c6055",
+      "hash": "c79b579cfb18c1b23cbcc03d19731304cd7526e0add0b2c664c40577dbd3b8fb",
       "expect": "success"
     },
     {
       "step": "grant MINTER to spiko_faucet",
-      "hash": "41c0412f55562aff75f04ddec5dc9e7a14d0170587fb6b3010277a6e095bd8e7",
+      "hash": "3f4519726b23e4ccd5b410a6b310ec4494a2ca6caa335adb8c1d1cd667551c58",
       "expect": "success"
     },
     {
       "step": "faucet claim: allowlisted and minted 1,000 shares",
-      "hash": "9a0e671f36f724c2e609523c703d28cc62dc11decbb6b7ef0a0e1895f07af1ac",
+      "hash": "d8b002ec1a94f36bdc4c8229d9d875789fb0bae4c0cbb31e1d6ed1661bb96b4c",
       "expect": "success"
     },
     {
@@ -221,97 +221,127 @@
     },
     {
       "step": "claimer sells 1 share(s) into standing offer 4, repo 1",
-      "hash": "027ae021ef26f2b1a259947c16c2f9d0cf2078027cadd5f42483c4bc462d295b",
+      "hash": "fb559f89fcef5305349963c3cf600453fb76e1315ef14ee472f6c4501d51ffda",
       "expect": "success"
     },
     {
       "step": "claimer buys 1 USDC for the interest",
-      "hash": "7d2bf74b418abe2ecccc1d8bba9f426eccf2c0901317eae3bcdaf0629f2062ac",
+      "hash": "a667461d3c049ef8b9f4e8f9a96132b6c5c92d29bc8abb1467110579628bd4f6",
       "expect": "success"
     },
     {
       "step": "claimer request_return repo 1",
-      "hash": "20fcaa5429f0130ecb6791082d9a43282f56c9418af8c1ae48ea3811b9fb827a",
+      "hash": "7d27bf78c54f4931988d4cf10b1bbf9a2a9ddee7ed035d16b80e0bf7c2fd66d6",
       "expect": "success"
     },
     {
       "step": "maker delivers repo 1",
-      "hash": "80954770c00bc063f0c424784b8686b107333258ed8bd7e33c0f7ca24ad240a6",
+      "hash": "05a33b145ff760e9d7a579733dfd127af1eabc9943c610dfd7142ce8ad786317",
       "expect": "success"
     },
     {
-      "step": "onboard seller1798523284 (10,000 test shares)",
-      "hash": "5415612a89608ebd14159ce3a14fd99e73b6fbeb9c8d357cb778812118b1360d",
+      "step": "onboard seller1798532332 (10,000 test shares)",
+      "hash": "3c4fb50cd15ca03011982a72b686ec1651d3f840c0359aeb7dcec6b69d6d17ed",
       "expect": "success"
     },
     {
-      "step": "onboard lender1x1798523284 (10,000 test shares)",
-      "hash": "1d4a8233cacf14c302f473ad674a22bd91a31580a85e76474994b9f13440c528",
+      "step": "onboard lender1x1798532332 (10,000 test shares)",
+      "hash": "2075f25902469a7d0345c65f6528d018252b7d2ca92b6cdb9a80abe15386a2ce",
       "expect": "success"
     },
     {
-      "step": "onboard lender2x1798523284 (10,000 test shares)",
-      "hash": "f4712f070f0cb36b2794a3a074523aadad2ab31bdc7f7b162bdd468596846070",
+      "step": "onboard lender2x1798532332 (10,000 test shares)",
+      "hash": "36bc53605a9df8f3c9a9ab74c0a152e242a8fb4274a50444b0831917317a736c",
       "expect": "success"
     },
     {
-      "step": "seller1798523284 buys 20 USDC for XLM on the DEX",
-      "hash": "5f1050f075316f18a54aaa5c9c663975de7b0b5db31138f424306c3efae02f85",
+      "step": "seller1798532332 buys 20 USDC for XLM on the DEX",
+      "hash": "057f2c15ca47ed1ec033ee50436cd3c135d1d612abc77c25dafbead15b4ad2a2",
       "expect": "success"
     },
     {
-      "step": "lender1x1798523284 buys 60 USDC for XLM on the DEX",
-      "hash": "2be004f978d0ffa6503ed37bf1810a10870ddbd0488fba7d493ca28b27f979c4",
+      "step": "lender1x1798532332 buys 60 USDC for XLM on the DEX",
+      "hash": "489a4e3ccacb36898f0ff1d14477dda104a3cce8beca452f7cf7f9f6f31590b9",
       "expect": "success"
     },
     {
-      "step": "lender2x1798523284 buys 60 USDC for XLM on the DEX",
-      "hash": "82a56bd528f6913e5ce8393f09b637128b984b8448dc3d143606de5e97565027",
+      "step": "lender2x1798532332 buys 60 USDC for XLM on the DEX",
+      "hash": "61d22f2c8d36510d18ba3efd9069b73b8b5fbdf246c2ce16babded83b3cfa702",
+      "expect": "success"
+    },
+    {
+      "step": "onboard seller1798532458 (10,000 test shares)",
+      "hash": "64ce2ae5983eebc7c653ea16c800e216559c0657c110fb2cb7b308317925848b",
+      "expect": "success"
+    },
+    {
+      "step": "onboard lender1x1798532458 (10,000 test shares)",
+      "hash": "c7c14b25e3474ac1d0b97c16c4e5a624b1e8e6cc4941acf7918859bd2f7e0246",
+      "expect": "success"
+    },
+    {
+      "step": "onboard lender2x1798532458 (10,000 test shares)",
+      "hash": "4642c9556ece7f281f648662a4f1f7037f20824d9279f5c2b234298008a90dcf",
+      "expect": "success"
+    },
+    {
+      "step": "seller1798532458 buys 20 USDC for XLM on the DEX",
+      "hash": "c60052721560b042785a2b18d1f9f7187e6d436c49ee368645c2e203ef464ab6",
+      "expect": "success"
+    },
+    {
+      "step": "lender1x1798532458 buys 60 USDC for XLM on the DEX",
+      "hash": "432de99c20958aaaa799008000ee6fc76a8431b53ba8301c3e106468f5320d5f",
+      "expect": "success"
+    },
+    {
+      "step": "lender2x1798532458 buys 60 USDC for XLM on the DEX",
+      "hash": "e663f35dd6cf53e270f3709d21c19f78bd6e894459162277c1ba53c0f1f0ab4a",
       "expect": "success"
     },
     {
       "step": "lender1 posts offer 7 (40 shares at 1.00)",
-      "hash": "8104e9b0e6254214557c987e3238b25de9d4856d0ee5fc08ebd7dc2c8df5ce67",
+      "hash": "d58f025d9bcbd34d203a1b0b31586166d6c6cb236511aa21573cfaeadd92a29f",
       "expect": "success"
     },
     {
       "step": "sell 10 shares, open repo 4",
-      "hash": "f0abe4c63a1c4376f3af93414efb6a7c94cdf1a58f4e6a1ba069734ca4df5910",
+      "hash": "f01bb6fc8dc4a318244e8c1089a4e6b1010812447c63854761f0e497c64da78e",
       "expect": "success"
     },
     {
       "step": "repurchase repo 4",
-      "hash": "6f32ce58782e060030c268fee0f775856db39d5799509fdebe6fa38eb81a2260",
+      "hash": "b183f21954a6e7929e387092181f5a521225d9146d424f0d8118aa3f11857e9b",
       "expect": "success"
     },
     {
       "step": "lender1 withdraws proceeds",
-      "hash": "1e9cb073c3d62286a092fb58f316f3c1346b323f0fcf778d4849c15316ac4be7",
+      "hash": "04d9eb1d93b6c8ec501f6545fbb7a478e6048d4e5bd9de9eb7546c419aa083b1",
       "expect": "success"
     },
     {
       "step": "sell 10 shares, open repo 5",
-      "hash": "80181351339066c50e8657ae41662d6532df6ddbdbcbcbbd02c30a3a6b29a356",
+      "hash": "3b8ffb60bc2dd279bc2ec8f9841882184d9e97ef6a4aed7e9ddc0c4eafc51a37",
       "expect": "success"
     },
     {
       "step": "lender1 frozen on the share",
-      "hash": "06ac78006383623613c751f4f54e62e0cdaca7dd2fb965882f90c90bd4659c59",
+      "hash": "1814b1e729d7e6e66b10636c1292395d73163c82a06e2d3da92697c7ff0c4b24",
       "expect": "success"
     },
     {
       "step": "repurchase repo 5: bond to seller",
-      "hash": "ebcbd79abbc4528eccd93864e8a11bb0fccd6e27ea08c53a8165fae9977f5112",
+      "hash": "584c3d4134ec345b529374de510087473f0521f364d9afea406c58880acd9e4a",
       "expect": "success"
     },
     {
       "step": "lender1 unfrozen",
-      "hash": "d622744e712c7019b068959100df644723dde9fa90db60c5f91734ed6c1dbf8a",
+      "hash": "4e49a1991f9163cbe6b35e85400a7e0c45403137a5227d94de5abf61f64ab6c5",
       "expect": "success"
     },
     {
       "step": "sell 10 shares, open repo 6",
-      "hash": "52f86de41284953cf0e01bc2f3067850843bc34864dbe8137a51011ffd7a0c2f",
+      "hash": "3e7d6fa6938de766841412bd0df908ecfe632f1707825cbcb000ad3588ce7cca",
       "expect": "success"
     },
     {
@@ -320,42 +350,42 @@
     },
     {
       "step": "sell 10 shares, open repo 7",
-      "hash": "a641414a5c4814865c469d93366b3f6a9dc4a999f2fbff7ba3e47951f62bc010",
+      "hash": "1c8b3b796c3bea33f3839cdf8bbc91fd64ed1f4808b949ba24fe85a059b76d2b",
       "expect": "success"
     },
     {
       "step": "lender2 posts offer 8 (20 shares at 0.99)",
-      "hash": "c4017c5e6c897834f5854f1aaef8250e95ecbbb9bad0925e47ba883c28aed709",
+      "hash": "e84ae8d31086dc933eb51567e1925ffc8fb81bea3085660aa129cc938853fe1b",
       "expect": "success"
     },
     {
       "step": "roll repo 7 into repo 8",
-      "hash": "65f67a5574023e70556d405a0e5d68358b986fc3e190bd570df6afaddf21f1bd",
+      "hash": "4669588b2934cbf8959020dc5582ec18d171cf718e6462486bfeb6e2be9bd7a7",
       "expect": "success"
     },
     {
       "step": "repurchase repo 8",
-      "hash": "c2554655e71939783feadc810b233981e92402d2c6999b105e9f4024dde08591",
+      "hash": "b0c95b5db26c02360646d57e5293ec25a3280b440314c84b982aa34abab3d863",
       "expect": "success"
     },
     {
       "step": "sell 10 shares, open repo 9",
-      "hash": "841c0235e7d2fc17fd989dc7f4481ee6f462928ca877ac25c895ca5508a35983",
+      "hash": "cc515d8075392ffd5af6b1aa281754ddc9229052a6cc4b56b4f96ae87c3a1f12",
       "expect": "success"
     },
     {
       "step": "tampered repurchase fails on chain",
-      "hash": "e717e414f7f5245febc5df3c566437671f41c3add1862f7527a6e5ca9f3afd8c",
+      "hash": "069dfce10c6d034f68455ae870ddbc9adab729d74878e98b16ab8f3120825a6f",
       "expect": "failed"
     },
     {
       "step": "lender2 offers every share on the DEX",
-      "hash": "55d34f4088a523009f65fdfce79889639bd35cfc9c04f8d8c362711c295c1bc1",
+      "hash": "14e2cb5c745e3e1b6be122d282b2e65f40ddd85fcd28011ad5984a65d383c3c7",
       "expect": "success"
     },
     {
       "step": "repurchase repo 9: locked shares, bond paid",
-      "hash": "9fcdd3fa4ef5a20b9657bee9d8bc9779a0ecc4d6897c16c8c23cb0aa5c857e16",
+      "hash": "6763131bb06f533da114445b6f66bb03e0a1be1f30157fb07a7b7b3ef6f04128",
       "expect": "success"
     },
     {
@@ -363,23 +393,23 @@
       "refused": "Error(Contract, #11)"
     },
     {
-      "step": "allowlist seller1798523284 on the Spiko token",
-      "hash": "8c6cd3637514cf23498598d5ff1fb47531e9530b45cb298f8ecfd4d79fbdda53",
+      "step": "allowlist seller1798532458 on the Spiko token",
+      "hash": "464d48494a63978959ab4d4800cbf1c9497551da05af231a9fa9a4dc1b7c851f",
       "expect": "success"
     },
     {
-      "step": "allowlist lender1x1798523284 on the Spiko token",
-      "hash": "bff7f747f7f7dc3cbcebe3f7364a6a45e199bd8759080c98ec9908b32bc3b035",
+      "step": "allowlist lender1x1798532458 on the Spiko token",
+      "hash": "2279ab29051e701de3c2408b3efa36a2d107c39125b661adbbd11f50f104ce73",
       "expect": "success"
     },
     {
       "step": "mint 1,000 Spiko test shares to the seller",
-      "hash": "d5dd0414a517ccd9b55b4ff70e5901936bd72d704111d133d971f55a8a686354",
+      "hash": "1ed6c59c25515977c6282d0d7597fe6a78db707359099273522493087c5ffe1d",
       "expect": "success"
     },
     {
-      "step": "lender1x1798523284 buys 30 more USDC",
-      "hash": "45c6ab7d3279254da904e613f8f167ccfab65429f31040cff6462227c74fba8d",
+      "step": "lender1x1798532458 buys 30 more USDC",
+      "hash": "69fddd5b724aa2f71c3de167ba5467452f80389d8c4efefb0d08166aa85faae7",
       "expect": "success"
     },
     {
@@ -388,12 +418,12 @@
     },
     {
       "step": "lender1 posts signed offer 9 (30 Spiko shares)",
-      "hash": "1d8191bc6380495118e1c71738ba638ad88c3c683516db5e9b995318afc9b63a",
+      "hash": "589a58a8afb09808c6f4957db9ed8b54085616eda3c13f4c185d5bf3f31f5b1e",
       "expect": "success"
     },
     {
       "step": "sell 10 Spiko shares, open repo 10",
-      "hash": "d53d5a240a57179fcd38ba4a1a7d0b9347fa86659e482a09c0fc89960f636d3a",
+      "hash": "cab239ea4fc72f20630f36b84ba8950f4c56ae964e39ca65f102bbd06d90dcaa",
       "expect": "success"
     },
     {
@@ -402,27 +432,27 @@
     },
     {
       "step": "request_return repo 10",
-      "hash": "f0ac8b452e1d992396167d6a6d9de0557a54ae55198c010254c68f7bd732fe10",
+      "hash": "786133a5e55d5ceffabe207906580da0e9827883634935bfcddc2c1b120e1107",
       "expect": "success"
     },
     {
       "step": "lender1 delivers the shares back",
-      "hash": "6aa4afbda3eb5cd44bc3adb01eea1340b2e772796fc91d8fe6b0ae67f98ca100",
+      "hash": "10208a3cef60626fc3c01d367fec1d7b104773d5e3779fcfd46e0432d7892381",
       "expect": "success"
     },
     {
       "step": "sell 10 Spiko shares, open repo 11",
-      "hash": "9f63e60393c66ec5122e044624a00183276acbb69a28a6b62a4a480611605e21",
+      "hash": "08e39c62e2a6f241de55dce334af6051338b64090b3f3e62661c4fa071ebe6fe",
       "expect": "success"
     },
     {
       "step": "Spiko token: transfer(seller, seller, 1) succeeds",
-      "hash": "72f3e99a637ad88b259a47936c522e7b76de0fc2b0aba34b35df5028346590a1",
+      "hash": "ebdd53aa6e42496e9c08acceed05c9b1a4595e40081f118f2b3a2ffcf3199359",
       "expect": "success"
     },
     {
       "step": "request_return repo 11",
-      "hash": "0449ebb4851139ae570285c996e39d9d437b29f6551c16cd72a890dd626d538c",
+      "hash": "6f7ed7e4901623265848d4496f3abacce4279190f074792461efc31deae4b911",
       "expect": "success"
     },
     {
@@ -431,127 +461,127 @@
     },
     {
       "step": "faucet claim: allowlisted and minted 1,000 shares",
-      "hash": "3c93a204f951fd493ae1b32effab534faa6aee170bca704b946d8a353707c321",
+      "hash": "cdf4a52ebdfd55dbcbfc9c00ab741b2edb77285b76e341b9ed15935e8b499c9e",
       "expect": "success"
     },
     {
-      "step": "claimer sells 100 share(s) into standing offer 4, repo 12",
-      "hash": "aa86e55528a653d915a00e692c6fe2d90171300ad624d7ee7d5d7f1a93432ef1",
+      "step": "claimer sells 100 share(s) into standing offer 4, repo 13",
+      "hash": "c0ab722b4ea6d5abf497524a318f77f175fc4ebfe373d6c27b0377a6572078b1",
       "expect": "success"
     },
     {
       "step": "claimer buys 1 USDC for the interest",
-      "hash": "4a2f08b0450d41891fe5afbfc65a460eb0a3e7dc6e5b88756d741a4777a82c42",
+      "hash": "ed4b3ac25fb1fb3c739edcfe462b1d655d9c10e2be8e41ef77dd7130d2804614",
       "expect": "success"
     },
     {
-      "step": "claimer request_return repo 12",
-      "hash": "339349fd083874b5a47fb0dd0f83cd8b62aee503d5a2a539c139f5a9bb22e2ac",
+      "step": "claimer request_return repo 13",
+      "hash": "22e20ac175351871adbb246456cb2f691fa52034942ca501cc672526e3b4f052",
       "expect": "success"
     },
     {
-      "step": "maker delivers repo 12",
-      "hash": "5a4b499e14b2bbfdb3e579a4b92bd2e4beed5957a79dd29c9fffdce5beb1bc77",
+      "step": "maker delivers repo 13",
+      "hash": "b5b5ca23c74e85d80765516c919cdc2bde067d450273b6ed9a0d39828666f8ce",
       "expect": "success"
     },
     {
       "step": "close_default repo 6 (anyone may call)",
-      "hash": "b614c25ce207068b717e19b07a5914e0506f491f97d97baca0f3d80b3c14759d",
+      "hash": "a9bf46c8f45d5b34bc42bf70bfa37ed483266429910e95b2a4d5bed0a2e5a174",
       "expect": "success"
     },
     {
       "step": "claim_failed repo 11: lender never delivered",
-      "hash": "ea736128bf1414f906e4fc2d707c54eed5555c0e424a8048e9e2d496ec36c6ad",
+      "hash": "fc2310d64ae4978b153d2042e8c8038f0715e3f6d0a51dd801093c2ebae39d4c",
       "expect": "success"
     },
     {
       "step": "cancel standing offer 1",
-      "hash": "8cd1d82bb98325c303fdc5226082de634b32ee144d2a27512dc1eceee18b356d",
+      "hash": "ed9d3ec28dd8c2e4430b0e80c41385339bdea7df225d33a7089ee0eb8578800e",
       "expect": "success"
     },
     {
       "step": "cancel standing offer 2",
-      "hash": "5ab40d2cff2e3da9ff41039ee81f398c0b2eb75b0491eebf4682921a31f7e65c",
+      "hash": "eb1117bdd3201b9f6734145e17bd1d6285050ea35ff8e5c3803f514b4f66174f",
       "expect": "success"
     },
     {
       "step": "cancel standing offer 3",
-      "hash": "ac8c04b264434f09120dd8da124a6cbf29b22d92f5f396fc4816a414f1185e5e",
+      "hash": "694443af51f6b56a8cac7a8b5cb63d71b9ea57cea2bed535aba52c68abcfba1e",
       "expect": "success"
     },
     {
       "step": "cancel standing offer 4",
-      "hash": "246fe535be001ea50cb7e1990f1e0dc067619989dd7a8f043de9f12b06cab000",
+      "hash": "dd71e0dfa65d42dbcd2b609980693f9c71e6b7b2662048c2af19f89849d081dc",
       "expect": "success"
     },
     {
       "step": "maker withdraws its credit",
-      "hash": "1f56c87b74d750a94d84462ed0f049504f8344b5fcfefacd8d18742ade8d76b6",
+      "hash": "3f7f3d4a0033c76be5b285fd83735156f59d22844892d8db766ef355aab05c22",
       "expect": "success"
     },
     {
       "step": "standing offer 15: 200 test shares",
-      "hash": "ea11cb8fc512b088e2cb497d21ac82e996cbff6fe100f4a48fb9cb91bd8f7711",
+      "hash": "157be361f3539a90a302e204648a4168ef95005df31b253b0a8137dc43c68c94",
       "expect": "success"
     },
     {
       "step": "standing offer 16: 200 test shares",
-      "hash": "109b5ebc5f78ca6cd7a343c542eaf48842257dd13d86e10b2d25aa9a8a4fa9af",
+      "hash": "d08443a0a762df8a525db604c3933075b32aab3b5ae7c221311eb426d61add2f",
       "expect": "success"
     },
     {
       "step": "standing offer 17: 100 Spiko test shares, signed",
-      "hash": "28ce83f702c96e4f67d8550dfd8f074f97de5c3c6576eed50646232c8e16ddaf",
+      "hash": "7279ba8be1f591009675cb047d24d6d007ab518255f85929473c953ab2c0f1b1",
       "expect": "success"
     },
     {
       "step": "standing offer 18: 200 Spiko test shares, Friday to Monday, signed",
-      "hash": "ee2976ca4e97eaa13e9c01c74a74989b9a82793bb24e512c9a02d73922545636",
+      "hash": "58f746f90a98ac89ef9dbb430eabcccbaac50b02d95cb9001deb5a5503c65b01",
       "expect": "success"
     }
   ],
   "spiko_faucet": {
-    "id": "CBTUPNO7VP4FO7NIO2R7LFYBITARKSZU26PCTLANFALTJG5IZH2ZQIRM",
+    "id": "CBYNPZ3RISL7BXHM4QWEG2H6L4FJAJ3W7EODR5FNISBSWVNSWYOANA2T",
     "wasm_hash": "5fdddbba5b1bbd04160686a35ffed7eecdde7fbe847fa306f5b3044587ac7d32",
     "amount": "100000000",
     "test_deployment": true
   },
   "home": {
-    "read_at": "2026-12-29T05:56:05Z",
+    "read_at": "2026-12-29T08:37:46Z",
     "desk_cash": "7608521185",
     "share": {
       "code": "tUSTBL",
       "decimals": 5
     },
     "repo": {
-      "asset": "CBG2JOAEE5PF43XBZLJJ3PYPIO755FKDDOPRIYEN3YMQKVN3F7CGXMRA",
+      "asset": "CBEQ72DWG4UN2XPCNDPOEOJOOGBC2AOZ4NGIZJ5CZ24YNLKQC5R2XEUD",
       "bond": "29700000",
       "cash": "990000000",
-      "deliver_by": 1798869336,
+      "deliver_by": 1798879036,
       "delivery": 1,
       "delivery_secs": 86400,
-      "grace_ends_at": 1798869336,
-      "id": 12,
-      "lender": "GAG5FCBANNK36XMPXJRLXOABCO5BCKDWSPKOTGK25WU26JIPZSELQIQR",
-      "matures_at": 1798782936,
-      "opened_at": 1798523736,
+      "grace_ends_at": 1798879036,
+      "id": 13,
+      "lender": "GBW4TVO3RM2I5XSXYX3TVNZ42XAPRK4537R2W2YTHGDATKVYREADXISC",
+      "matures_at": 1798792636,
+      "opened_at": 1798533436,
       "owed": "990137500",
       "rate_bps": 500,
-      "seller": "GC4M55ZH2VWPQWWSM2ZW2J6VMC57HXKMTVVML7NA44546K5LEL5IFSL3",
+      "seller": "GA2FWGPFX42M4KFUB7PJBHQRERPBF2QZPXDVPK2Z7JDI5PSUWMNC5NAM",
       "status": 1,
       "units": "10000000"
     },
     "offer": {
-      "asset": "CBG2JOAEE5PF43XBZLJJ3PYPIO755FKDDOPRIYEN3YMQKVN3F7CGXMRA",
+      "asset": "CBEQ72DWG4UN2XPCNDPOEOJOOGBC2AOZ4NGIZJ5CZ24YNLKQC5R2XEUD",
       "bond_bps": 300,
       "bond_left": "29403000",
       "cash_left": "980100000",
       "delivery": 1,
       "delivery_secs": 86400,
-      "expires_at": 1799127157,
+      "expires_at": 1799136962,
       "grace_secs": 86400,
       "id": 4,
-      "lender": "GAG5FCBANNK36XMPXJRLXOABCO5BCKDWSPKOTGK25WU26JIPZSELQIQR",
+      "lender": "GBW4TVO3RM2I5XSXYX3TVNZ42XAPRK4537R2W2YTHGDATKVYREADXISC",
       "min_units": "100000",
       "price": "990000000",
       "rate_bps": 500,

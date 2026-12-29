@@ -1,9 +1,9 @@
 {
-  "share": "CAXWLKBPUEQPETZ3C4C4YPC5A3E2SFAHFMWFHUXGUMQYB5GKY5J7V6CJ",
-  "contract": "CAM46A2HCSSVAKMUNZNLYH6IELU6QSMMEKLUOMQEF35QZQWLOUDRYYAP",
-  "approved": "cc2404dc8e2a030b30ed0c0163b7f4df0e3a6ceecbe176f9166f16ec525badb2",
-  "deposit_while_approved": "8fb4a883983ecc55a4a2f13f790af8f53dead06e344f4216f0585d1a8e5b1480",
-  "approval_withdrawn": "6ea9442a3de86bf97b51a2458d41e44d7439ec88c36f3137141a0a7bceb7589e",
-  "deposit_refused": "60fc7b96c381449a3eb68a8227e093b8ed1a521853400b8855a1eef153423ff9",
+  "share": "CDDDGAYPL6SK2GFG32HNJOB2E7SZHWGPMYER6WKGIED6RNWSQRUEK6DF",
+  "contract": "CCL3DL6CZQIRYWP5F4NLIU7YWD6U3735JVZSZ24I3ZQCKSPT7FDI7WAJ",
+  "approved": "781fc18e393cfe0cd5c291cb1afc1f2224a647fef393e0c51174ffd135fac332",
+  "deposit_while_approved": "b5b71858a579f225254c53b5e20ce9a6b29c1f2eba1fd52aa9e36c23148aa746",
+  "approval_withdrawn": "d11777a13941a07bdeeefae852623d2ebb5a95d5f5c22f5b75c97d52992bb730",
+  "deposit_refused": "c0753dfbab0edf42f726b47c52063fc1163c7f7cf9b4c49ae023cbc5d0eb240c",
   "error": "Error(Contract, #11): balance is deauthorized"
 }

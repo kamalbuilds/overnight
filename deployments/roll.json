@@ -1,66 +1,66 @@
 {
   "network": "Test SDF Network ; September 2015",
-  "deployed_at": "2026-12-29T05:49:32.374Z",
+  "deployed_at": "2026-12-29T08:28:07.706Z",
   "desk": {
-    "id": "CBOKWP2M6AQB5MW2NWZVH25EJJQENALWTOGLIZKZUXN7J7SKIEZKOIQY",
-    "wasm_hash": "5f22ed1b8765e7423c79e2e1ee1ccf01f091a08c490dc522a435080ed023495e"
+    "id": "CDBMECHZRPKD2PYU7PMDJBPITYEZ3FXXZV2OC5O77OCFRSJ7CGJVHDWG",
+    "wasm_hash": "4297ba516a2aff77896e617cca6e6656bb92b0c8c9a650a22246e0f8a02fc56a"
   },
   "steps": [
     {
       "step": "deploy the desk that rolls part of a repo",
-      "hash": "15a27addb24d47c11d7f45f184af4a6382f93c23bfe9a9249a2eaf6fa189f6a6",
+      "hash": "134de31f57fc68b6b5eda1ca8e0dae6f3db624e258061e9e91f9785d93683c1f",
       "expect": "success"
     },
     {
       "step": "lender A posts an offer: 10 shares, 5% a year",
-      "hash": "bc10939c3c9ddc3b7f5f56ddb5800b329acbb41ba0004d7a4aab141e882ca29e",
+      "hash": "03c4548e8831c4dc7451e0aab4ddc6414a21398850a7545b973e69aad7c99ecf",
       "expect": "success"
     },
     {
       "step": "seller sells 10 shares for 10 USDC",
-      "hash": "8768cc1789342da12eeb580a893389157ba6b6113460e563628f54b3908eb7b1",
+      "hash": "f19c9082c5aa4c1fcd795d1af7509827517d2e0930ed437a03f05a15e08856e6",
       "expect": "success"
     },
     {
       "step": "lender B posts an offer: 6 shares, 4% a year, longer term",
-      "hash": "1d688944b7633e637340d668842e77b9c9a81b474412438e5cf396b8960df2f7",
+      "hash": "5626de3e29b84b9471a8885972df5d1fa69606ee3165e670a625c39a5ec9dac0",
       "expect": "success"
     },
     {
       "step": "seller buys 4 back and rolls 6 to lender B, one transaction",
-      "hash": "521683f80989cd44c6f14b1f0fe335c2885a22d94618563e666a3e0e3d81da8d",
+      "hash": "e496a740217f6fd3932b1fc43ed57b11accc8567f9e2f88fa88778bf54c529f1",
       "expect": "success"
     },
     {
       "step": "seller pays for the 6 and asks for them",
-      "hash": "c5fbea4b164afe7e37a0afd22b8d44798d5d9a2c5e87998c8283b7f28b90c963",
+      "hash": "51bbb30c02b5a479ef737ed0ab60f6c91e83563c0c69876db83854b70fdda26a",
       "expect": "success"
     },
     {
       "step": "lender B delivers the 6 shares",
-      "hash": "a7cc360a3e9841637138df5ea550dcef6e547eecf61261ece92869711343f29b",
+      "hash": "e6c7e18c4fbaa02252a479eb9b551b7593149633eb716790a56da0e5cd82a961",
       "expect": "success"
     },
     {
       "step": "lender A collects price, interest and bond",
-      "hash": "8fb991092a9a590a9e184ce8c1c477b66f33d3f2670a8e80a5a051af1086ae9e",
+      "hash": "2d905f145537665856927fbc0a2061c56a271c246d83534115257c78be543a1f",
       "expect": "success"
     },
     {
       "step": "lender B collects price, interest and bond",
-      "hash": "bab2abc5032cd74c4c60c2bfbf7c21261a2cb7484ff27886f978bc6c1682d224",
+      "hash": "7bbd4c708ccf9767d8b2a309fdb6ee9b09428e56d5e360087e73d56c554e2eed",
       "expect": "success"
     }
   ],
   "accounts": {
-    "seller": "GB5KX6SEOY733X7LLFRYOLIZBMGYBURW23JMMOWO27QXJLVDZU4YXHJ6",
-    "lenderA": "GCOBUOLP4H5DNVIP6CMGEAYPUYAKKCM7JSXGKTEZSRF5WKCRS3SOPO52",
-    "lenderB": "GARURR46ZTPJDNINZCYFCCMRHXJUBIEQ4VMVGEFCL3KLOCMIPFKJQLZM"
+    "seller": "GCXMYPXC2QGRWQ7UCZ3L3KM7KCCOQOYFVMVTZCRLWKAWLLGV77635QTT",
+    "lenderA": "GAZOXSL6UWHAVBP6QZXYNB3FS27X6KCHQUSTNQ25JA5VXIJXEICFRGZP",
+    "lenderB": "GDTGZBR2R7GZZ4GIOU4CXC6KZEWI7DZN4JN3PUIBG5QEDHPJQORHURWZ"
   },
   "roll": {
     "repo": "1",
     "new_repo": "2",
-    "hash": "521683f80989cd44c6f14b1f0fe335c2885a22d94618563e666a3e0e3d81da8d",
+    "hash": "e496a740217f6fd3932b1fc43ed57b11accc8567f9e2f88fa88778bf54c529f1",
     "units_back": "400000",
     "units_rolled": "600000",
     "owed": "100000579",
