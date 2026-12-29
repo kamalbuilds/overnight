@@ -70,7 +70,6 @@ It takes about seven minutes. `bench/judge.sh quick` plays the first two in one.
 
 ## What the desk adds in this version
 
-- **The lender keeps its approval.** `cancel_offer` returns the unsold cash and bond and leaves the lender's approval as the lender set it. The approval stays until the lender lowers it, and the desk spends it only for the units of an open repo, so a lender who trims it to what its repos need and then cancels is not at fault when the buy back comes. `trimming_the_approval_and_cancelling_does_not_fault_the_lender` holds it.
 - **Cheaper fault checks.** `sell`, `roll` and `roll_part` read the lender's side of the delivery and skip a lookup the call does not need. On testnet a sale costs 1,659,432 CPU instructions (first version 1,703,348) and a roll 2,516,772 (first version 2,627,685). A `delivery_status` call on Spiko's token costs 0.58 million instructions in the test host, down from 1.44 million. `fault_checks_read_less` holds each of the three under a ceiling.
 - **Counts for integrators.** `offer_count()` and `repo_count()` return how many offers and repos the desk has, so a client finds the newest id with one read.
 
@@ -122,6 +121,8 @@ So the bond covers the seller only while the shares are worth less than the pric
 ### More rules
 
 There is no price oracle, no liquidation, no admin key, no upgrade path and no fee. The lender's own bid is the price.
+
+With allowance delivery, a lender who cancels an offer cancels first and then lowers the approval to the units of its open repos. `cancel_offer` returns the unsold cash and bond and leaves the approval as the lender set it, and the desk spends it only for the units of an open repo. While the offer is open a sale can land at any moment and needs its own units approved, so the approval comes down once the cancel has closed the offer. `cancelling_first_then_lowering_the_approval_keeps_every_repo_whole` holds that order.
 
 With signed delivery, a seller who has not claimed within 7 days of the lender's deadline can lose the bond: either party may then unwind the repo.
 

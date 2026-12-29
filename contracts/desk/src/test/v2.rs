@@ -1,4 +1,4 @@
-//! Changes in the second version: cheaper lender reads, counters, and the check that a cancel leaves the approval alone.
+//! Changes in the second version: cheaper lender reads, counters, and the checks that a cancel leaves the approval alone and that cancel-then-lower is the safe order.
 use super::signed::Spiko;
 use super::*;
 
@@ -24,6 +24,23 @@ fn trimming_the_approval_and_cancelling_does_not_fault_the_lender() {
     w.share_token().approve(&lender, &w.desk, &(400 * U), &w.env.ledger().max_live_until_ledger());
     w.client().cancel_offer(&offer);
     assert_eq!(w.share_token().allowance(&lender, &w.desk), 400 * U);
+    assert_eq!(w.client().repurchase(&id, &(500 * U)), RepoStatus::Repurchased);
+    assert_eq!(w.share_token().balance(&seller), 1_000 * U);
+}
+
+/// The safe order is cancel first, then lower the approval. Once the offer is
+/// cancelled no sale can land, so the approval can drop to the units of the open
+/// repos and every buy back ends Repurchased.
+#[test]
+fn cancelling_first_then_lowering_the_approval_keeps_every_repo_whole() {
+    let w = World::new();
+    let lender = w.holder(10_000 * U, 0);
+    let seller = w.holder(100 * U, 1_000 * U);
+    let offer = w.post(&lender, U, 1_000 * U);
+    let id = w.client().sell(&seller, &offer, &(400 * U), &seller);
+    w.client().cancel_offer(&offer);
+    assert_eq!(code(w.client().try_sell(&seller, &offer, &(400 * U), &seller)), Error::OfferClosed);
+    w.share_token().approve(&lender, &w.desk, &(400 * U), &w.env.ledger().max_live_until_ledger());
     assert_eq!(w.client().repurchase(&id, &(500 * U)), RepoStatus::Repurchased);
     assert_eq!(w.share_token().balance(&seller), 1_000 * U);
 }
