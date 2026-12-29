@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Offer, Repo } from '../src/lib/desk.ts';
-import { reposOf, rollPayment, rollTargets } from '../src/lib/repos.ts';
+import { cashOnOffer, reposOf, rollPayment, rollTargets } from '../src/lib/repos.ts';
 
 const NOW = 1_000_000;
 const repo = (over: Partial<Repo> = {}) =>
@@ -27,6 +27,11 @@ test('the net payment is what is owed less what the new offer pays', () => {
   assert.deepEqual(rollPayment(1_010n, 1_015n, 900n), { net: 110n, max: 115n });
   // the new offer pays more than is owed: the seller signs nothing and receives the difference
   assert.deepEqual(rollPayment(1_010n, 1_015n, 1_100n), { net: -90n, max: 0n });
+});
+
+test('expired offers are not advertised as cash on offer', () => {
+  const offers = [offer({ cash_left: 100n }), offer({ cash_left: 40n, expires_at: BigInt(NOW) }), offer({ cash_left: 7n, expires_at: BigInt(NOW - 1) })];
+  assert.equal(cashOnOffer(offers, NOW), 100n);
 });
 
 test('only mine keeps both sides, soonest deadline first and closed ones last', () => {

@@ -12,7 +12,7 @@ import { addr, balance, friendbot, pushSigned, u64, view, type Progress, type Si
 import { walletOps } from '../lib/fund.ts';
 import * as desk from '../lib/desk.ts';
 import { checkPayee } from '../lib/payee.ts';
-import { reposOf, rollPayment, rollTargets } from '../lib/repos.ts';
+import { cashOnOffer, reposOf, rollPayment, rollTargets } from '../lib/repos.ts';
 import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, scale, sellable, UNIT } from '../lib/format.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
 import { Link } from '../router.tsx';
@@ -617,7 +617,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   const openRepos = book.data?.repos.filter((r) => r.status === 0 || r.status === desk.RETURNING).length;
   const signedOffers = offers.filter((o) => o.delivery === desk.SIGNED);
   const oneWindow = signedOffers.length > 0 && signedOffers.every((o) => o.delivery_secs === signedOffers[0].delivery_secs);
-  const onOffer = offers.reduce((sum, o) => sum + o.cash_left, 0n);
+  const onOffer = cashOnOffer(offers, now);
   const sub = 'text-[13px] text-muted-foreground';
   // what "Set up" still has to sign: the trustlines and USDC in one, then the test fund, then the Spiko faucet
   const signatures = mine.data
@@ -821,7 +821,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                       <Cell label="Status">
                         <div className="max-md:text-right">
                           <Status tone={left > 0 ? 'good' : 'bad'}>{left > 0 ? 'Open' : 'Expired'}</Status>
-                          <div className={sub}>Expires in {left > 0 ? duration(left) : 'expired'}</div>
+                          {left > 0 && <div className={sub}>Expires in {duration(left)}</div>}
                         </div>
                       </Cell>
                       {me && (

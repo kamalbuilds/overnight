@@ -34,6 +34,10 @@ export const rollPayment = (owed: bigint, ceiling: bigint, cash: bigint) => ({
   max: ceiling > cash ? ceiling - cash : 0n,
 });
 
+/** The cash a seller can still take: an expired offer holds its cash until the lender cancels, but nobody can sell into it. */
+export const cashOnOffer = (offers: Offer[], now: number) =>
+  offers.reduce((sum, o) => (Number(o.expires_at) > now ? sum + o.cash_left : sum), 0n);
+
 /** When something next has to happen on a repo; nothing more on a closed one. */
 function deadline(r: Repo, now: number): number {
   if (r.status === RETURNING) return Number(r.deliver_by);
