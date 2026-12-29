@@ -21,7 +21,7 @@ Repo already exists on Stellar: [Ascend](https://ascend.gl/blog/first-institutio
 
 Three days of cash cost 0.04125 USDC, 5% a year. These are the terms of our standing three day offer on the desk, for 100 test shares. The [home page](https://overnight-repo.vercel.app/) computes them from the live offer. The lender's bond is 2.97 USDC. The same number of shares comes back, so what they gain over the weekend is yours.
 
-[Spiko's order schedule](https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle) sets the cut-off at 11:30 AM Paris time for USTBL and 3 PM for SAFO. Later orders "are deferred to the next business day's execution". Quotes and time read: [evidence/schedule.md](evidence/schedule.md). A repo sold into that offer and finished: [sale](https://stellar.expert/explorer/testnet/tx/cc4711e541fb5ec2a70f6de1e558c378cd4fb9ab203a0b2907b4b8a237829181), [return](https://stellar.expert/explorer/testnet/tx/e7b0d6ab9e45d19aefba975b170d29692b55bafd8757dada90a86006b965bddb).
+[Spiko's order schedule](https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle) sets the cut-off at 11:30 AM Paris time for USTBL and 3 PM for SAFO. Later orders "are deferred to the next business day's execution". Quotes and time read: [evidence/schedule.md](evidence/schedule.md). A repo sold into that offer and finished: [sale](https://stellar.expert/explorer/testnet/tx/aa86e55528a653d915a00e692c6fe2d90171300ad624d7ee7d5d7f1a93432ef1), [return](https://stellar.expert/explorer/testnet/tx/5a4b499e14b2bbfdb3e579a4b92bd2e4beed5957a79dd29c9fffdce5beb1bc77).
 
 ![The Try it page after a finished run: nine confirmed steps, 100 shares sold and the same 100 back for a cash cost of 0.0005788 USDC, the desk contract holds 0.00 shares](web/shots/spiko-done-1200.png)
 
@@ -47,26 +47,32 @@ It takes about seven minutes. `bench/judge.sh quick` plays the first two in one.
 
 | Contract | Address |
 |---|---|
-| Desk | [CCPP35Q7SJ4LIPMM6SH5V2WMSWZJRLSXAVHUZRPQ2C3Z457DYM22RCQN](https://stellar.expert/explorer/testnet/contract/CCPP35Q7SJ4LIPMM6SH5V2WMSWZJRLSXAVHUZRPQ2C3Z457DYM22RCQN) |
-| Desk that rolls part of a repo | [CCTJKLNFOCP3FCDGVIR7HJPJGJ6YR2GK73Q5OWB7W242V3OK2I3ZK3WL](https://stellar.expert/explorer/testnet/contract/CCTJKLNFOCP3FCDGVIR7HJPJGJ6YR2GK73Q5OWB7W242V3OK2I3ZK3WL) |
-| Spiko token, built from Spiko's source | [CASXLHOU2RCCXETDP4R3GGCK676GL7UG2OT2XR5XPDHRMD74QHUBCTNZ](https://stellar.expert/explorer/testnet/contract/CASXLHOU2RCCXETDP4R3GGCK676GL7UG2OT2XR5XPDHRMD74QHUBCTNZ) |
-| Spiko faucet (allowlists visitors on our Spiko deployment) | [CAUPMB7MNEWQGFIC57BBSF6VVDIWBK2CJENRYTRH5GDNTBEA3BSGVYEJ](https://stellar.expert/explorer/testnet/contract/CAUPMB7MNEWQGFIC57BBSF6VVDIWBK2CJENRYTRH5GDNTBEA3BSGVYEJ) |
-| One sealed repo, finished | [CARK26SO5IR6IRKFUAGGFYVI5RGJUGIX6IX5MXRT5JERQ2EU3IF4QWGM](https://stellar.expert/explorer/testnet/contract/CARK26SO5IR6IRKFUAGGFYVI5RGJUGIX6IX5MXRT5JERQ2EU3IF4QWGM) |
-| Sealed cash (OpenZeppelin's confidential token over testnet USDC) | [CDH3QBTKMBR6YEIMTD55BLAZ6E3HHWFLTD72BBK7CDVU7P4YO2EAGJQN](https://stellar.expert/explorer/testnet/contract/CDH3QBTKMBR6YEIMTD55BLAZ6E3HHWFLTD72BBK7CDVU7P4YO2EAGJQN) |
-| Proof keys, auditor keys | [CD5RKOELTJQH5V6RDQ2OAZ5OPJTWMVEAX4L3UH2732TQXPI7RKNOII3C](https://stellar.expert/explorer/testnet/contract/CD5RKOELTJQH5V6RDQ2OAZ5OPJTWMVEAX4L3UH2732TQXPI7RKNOII3C), [CAHALHBPYJJDCOHC5D2DUJDPCBT75SQHAW5VBZY56WCR36AVQHDWQOAK](https://stellar.expert/explorer/testnet/contract/CAHALHBPYJJDCOHC5D2DUJDPCBT75SQHAW5VBZY56WCR36AVQHDWQOAK) |
-| Treasury account with a limited key, after its run | [CCETQIGAOAMSNYDKDXZ47NVZWTKDTQPXLJTDRJOXW4GUAUPFUPBPABQ5](https://stellar.expert/explorer/testnet/contract/CCETQIGAOAMSNYDKDXZ47NVZWTKDTQPXLJTDRJOXW4GUAUPFUPBPABQ5) |
-| Test fund and its share, for the classic asset run | [CAZVIYO3IQCLYSA2EUS44FRU6NC3XQ544OJH26EL3AY44XW2FFPZPMCN](https://stellar.expert/explorer/testnet/contract/CAZVIYO3IQCLYSA2EUS44FRU6NC3XQ544OJH26EL3AY44XW2FFPZPMCN), [CCSIILTHTCPDXVSSPNXJWZ2MLUVRMSJYUWBJWZ3ZIVGIZRTDLPQHVSN2](https://stellar.expert/explorer/testnet/contract/CCSIILTHTCPDXVSSPNXJWZ2MLUVRMSJYUWBJWZ3ZIVGIZRTDLPQHVSN2) |
+| Desk | [CAM46A2HCSSVAKMUNZNLYH6IELU6QSMMEKLUOMQEF35QZQWLOUDRYYAP](https://stellar.expert/explorer/testnet/contract/CAM46A2HCSSVAKMUNZNLYH6IELU6QSMMEKLUOMQEF35QZQWLOUDRYYAP) |
+| Desk that rolls part of a repo | [CBOKWP2M6AQB5MW2NWZVH25EJJQENALWTOGLIZKZUXN7J7SKIEZKOIQY](https://stellar.expert/explorer/testnet/contract/CBOKWP2M6AQB5MW2NWZVH25EJJQENALWTOGLIZKZUXN7J7SKIEZKOIQY) |
+| Spiko token, built from Spiko's source | [CBG2JOAEE5PF43XBZLJJ3PYPIO755FKDDOPRIYEN3YMQKVN3F7CGXMRA](https://stellar.expert/explorer/testnet/contract/CBG2JOAEE5PF43XBZLJJ3PYPIO755FKDDOPRIYEN3YMQKVN3F7CGXMRA) |
+| Spiko faucet (allowlists visitors on our Spiko deployment) | [CBTUPNO7VP4FO7NIO2R7LFYBITARKSZU26PCTLANFALTJG5IZH2ZQIRM](https://stellar.expert/explorer/testnet/contract/CBTUPNO7VP4FO7NIO2R7LFYBITARKSZU26PCTLANFALTJG5IZH2ZQIRM) |
+| One sealed repo, finished | [CAKPPLO2AIJG3I7UDNJ3KRVWKI6RH3XSZPM24COE3FE4JBHEPVAPS3BL](https://stellar.expert/explorer/testnet/contract/CAKPPLO2AIJG3I7UDNJ3KRVWKI6RH3XSZPM24COE3FE4JBHEPVAPS3BL) |
+| Sealed cash (OpenZeppelin's confidential token over testnet USDC) | [CD4NB7533EHCG5XZNRDZ7HEK6TXH4XNWRRT5X6BFAOUPXJJJHEWC7ZR6](https://stellar.expert/explorer/testnet/contract/CD4NB7533EHCG5XZNRDZ7HEK6TXH4XNWRRT5X6BFAOUPXJJJHEWC7ZR6) |
+| Proof keys, auditor keys | [CDMD66M3ISCULHWNDESJNSKLASXPQXVPGVV7ZZOZ6DMKA4M54DXRB6AS](https://stellar.expert/explorer/testnet/contract/CDMD66M3ISCULHWNDESJNSKLASXPQXVPGVV7ZZOZ6DMKA4M54DXRB6AS), [CATHF44GETNOHNCTPU2IXVKNCOXXD5Q3DD24ZQZCBOQRC4RCS277ZLHY](https://stellar.expert/explorer/testnet/contract/CATHF44GETNOHNCTPU2IXVKNCOXXD5Q3DD24ZQZCBOQRC4RCS277ZLHY) |
+| Treasury account with a limited key, after its run | [CAPVFVDUT2JOSFOPUL2RTYU23QYY27XO4WZKKV2HAVZ4XVUUEMEIORIS](https://stellar.expert/explorer/testnet/contract/CAPVFVDUT2JOSFOPUL2RTYU23QYY27XO4WZKKV2HAVZ4XVUUEMEIORIS) |
+| Test fund and its share, for the classic asset run | [CBHDAIF6OKR6CB2CKTGLSGRYC6B5KPKV3SEJ2G2BLWLKGLGEFXHTNASF](https://stellar.expert/explorer/testnet/contract/CBHDAIF6OKR6CB2CKTGLSGRYC6B5KPKV3SEJ2G2BLWLKGLGEFXHTNASF), [CCPCBFQDJP2V4EDIC24BSQ3POCT5GLQIZPEFYGUAZKUVXWQ66MPR2BGH](https://stellar.expert/explorer/testnet/contract/CCPCBFQDJP2V4EDIC24BSQ3POCT5GLQIZPEFYGUAZKUVXWQ66MPR2BGH) |
 
 | Open these six | Transaction |
 |---|---|
-| Spiko token: shares go wallet to wallet, USDC goes to the seller | [ef5feb18](https://stellar.expert/explorer/testnet/tx/ef5feb1852338e7bb355ffb8a5696a1384b1cd5760d702a92c30e0fb803d2ac8) |
-| Spiko token: the lender delivers the same shares back | [9e4b6164](https://stellar.expert/explorer/testnet/tx/9e4b6164fc3cd69938b09efc89b76e797009ca046eb2f24ac44bbeec64fcdda2) |
-| Part back, rest rolled: 4 shares return and 6 move to a second lender, for 4.0000579 USDC net | [e0360b62](https://stellar.expert/explorer/testnet/tx/e0360b62cbad3cefbf711466c6f2b6981e2c7e6aa8e17f13f38ffeda9216ba2a) |
-| The lender never delivered: the seller claims its payment back and the bond | [f4b114f3](https://stellar.expert/explorer/testnet/tx/f4b114f316b018198938742448e4a93e0445751b4995d07b52fd6f8291883449) |
-| A contract the issuer has not approved tries to take shares, and fails | [37b2cb82](https://stellar.expert/explorer/testnet/tx/37b2cb825bc49c4e49aa6a03215e11c168e15d361cd0aeebb61b8dbe6a7b9339) |
-| Sealed repo: 10 shares move in public, the price is an encrypted amount. The auditor key of that run reads 9.8000 USDC | [c677586b](https://stellar.expert/explorer/testnet/tx/c677586bbda8bf50094f47009bd2dd2b2974a5ae35880a20e8796317490a0ab0) |
+| Spiko token: shares go wallet to wallet, USDC goes to the seller | [d53d5a24](https://stellar.expert/explorer/testnet/tx/d53d5a240a57179fcd38ba4a1a7d0b9347fa86659e482a09c0fc89960f636d3a) |
+| Spiko token: the lender delivers the same shares back | [6aa4afbd](https://stellar.expert/explorer/testnet/tx/6aa4afbda3eb5cd44bc3adb01eea1340b2e772796fc91d8fe6b0ae67f98ca100) |
+| Part back, rest rolled: 4 shares return and 6 move to a second lender, for 4.0000579 USDC net | [521683f8](https://stellar.expert/explorer/testnet/tx/521683f80989cd44c6f14b1f0fe335c2885a22d94618563e666a3e0e3d81da8d) |
+| The lender never delivered: the seller claims its payment back and the bond | [ea736128](https://stellar.expert/explorer/testnet/tx/ea736128bf1414f906e4fc2d707c54eed5555c0e424a8048e9e2d496ec36c6ad) |
+| A contract the issuer has not approved tries to take shares, and fails | [60fc7b96](https://stellar.expert/explorer/testnet/tx/60fc7b96c381449a3eb68a8227e093b8ed1a521853400b8855a1eef153423ff9) |
+| Sealed repo: 10 shares move in public, the price is an encrypted amount. The auditor key of that run reads 9.8000 USDC | [bf6ca506](https://stellar.expert/explorer/testnet/tx/bf6ca50679520cc8486ece833b08bb7a990156939de774b4faa7a0b91a26af4e) |
 
 `node bench/verify.mjs` checks every recorded transaction, compares the deployed code with your local build, and confirms that neither desk nor the sealed repo holds a share or is on the allowlist. It needs no keys and exits 1 on any mismatch. Build first: `stellar contract build && bench/build-spiko.sh`.
+
+## What the desk adds in this version
+
+- **A cancelled offer leaves no approval behind.** `cancel_offer` returns the unsold cash and bond, and for a share with allowances it lowers the lender's approval by the unsold units. The desk holds only the approval that live offers need. `cancel_takes_back_the_allowance_of_the_unsold_units` fails on the first version and passes here, and mutation rows M8 and M9 remove each part of the change.
+- **Cheaper fault checks.** `sell`, `roll` and `roll_part` read the lender's side of the delivery and skip a lookup the call does not need. On testnet a sale costs 1,651,579 CPU instructions (first version 1,703,348) and a roll 2,524,321 (first version 2,627,685). A `delivery_status` call on Spiko's token costs 0.58 million instructions in the test host, down from 1.44 million. `fault_checks_read_less` holds each of the three under a ceiling.
+- **Counts for integrators.** `offer_count()` and `repo_count()` return how many offers and repos the desk has, so a client finds the newest id with one read.
 
 ## Who needs it
 
@@ -89,7 +95,7 @@ Spiko's own instant withdrawal is [for euros only, up to €500,000 a day, to a 
 
 ## The problem
 
-An approved share can only sit in an approved wallet. A lending pool that takes shares as collateral needs the issuer to approve its contract. Without that the transfer fails with `Error(Contract, #11): balance is deauthorized`. On testnet, the same deposit [succeeds while the issuer approves the contract](https://stellar.expert/explorer/testnet/tx/30b89a06ca14a964616b6ec0ac3123d2b4dd2ae6f152ae9908d2f09eb7285f01) and [fails once approval is withdrawn](https://stellar.expert/explorer/testnet/tx/37b2cb825bc49c4e49aa6a03215e11c168e15d361cd0aeebb61b8dbe6a7b9339). `node bench/refusal.mjs` repeats it with new accounts.
+An approved share can only sit in an approved wallet. A lending pool that takes shares as collateral needs the issuer to approve its contract. Without that the transfer fails with `Error(Contract, #11): balance is deauthorized`. On testnet, the same deposit [succeeds while the issuer approves the contract](https://stellar.expert/explorer/testnet/tx/8fb4a883983ecc55a4a2f13f790af8f53dead06e344f4216f0585d1a8e5b1480) and [fails once approval is withdrawn](https://stellar.expert/explorer/testnet/tx/60fc7b96c381449a3eb68a8227e093b8ed1a521853400b8855a1eef153423ff9). `node bench/refusal.mjs` repeats it with new accounts.
 
 A repo needs no pool. Title passes to the lender, and a fixed price brings it back.
 
@@ -109,7 +115,7 @@ A repo needs no pool. Title passes to the lender, and a fixed price brings it ba
 
 ### If the lender fails
 
-It happened in [f4b114f3](https://stellar.expert/explorer/testnet/tx/f4b114f316b018198938742448e4a93e0445751b4995d07b52fd6f8291883449). The seller had sold 10 shares for 10.00 USDC and paid 10.0000579 USDC to get them back. The lender missed the deadline. The seller's claim returned that payment and moved the lender's 0.20 USDC bond to the seller. The seller ended with 10.20 USDC instead of the shares, and the lender ended with the shares.
+It happened in [ea736128](https://stellar.expert/explorer/testnet/tx/ea736128bf1414f906e4fc2d707c54eed5555c0e424a8048e9e2d496ec36c6ad). The seller had sold 10 shares for 10.00 USDC and paid 10.0000579 USDC to get them back. The lender missed the deadline. The seller's claim returned that payment and moved the lender's 0.20 USDC bond to the seller. The seller ended with 10.20 USDC instead of the shares, and the lender ended with the shares.
 
 So the bond covers the seller only while the shares are worth less than the price plus the bond. The app shows that amount per share before the seller signs.
 
@@ -126,7 +132,7 @@ With signed delivery, a seller who has not claimed within 7 days of the lender's
 
 ## Buy back part, roll the rest
 
-On Monday you may have cash for part of the shares and need the rest of the money for longer. One transaction does both, on Spiko's token and on classic assets. From [e0360b62](https://stellar.expert/explorer/testnet/tx/e0360b62cbad3cefbf711466c6f2b6981e2c7e6aa8e17f13f38ffeda9216ba2a), on Spiko's token:
+On Monday you may have cash for part of the shares and need the rest of the money for longer. One transaction does both, on Spiko's token and on classic assets. From [521683f8](https://stellar.expert/explorer/testnet/tx/521683f80989cd44c6f14b1f0fe335c2885a22d94618563e666a3e0e3d81da8d), on Spiko's token:
 
 | Before | In one transaction | After |
 |---|---|---|
@@ -135,19 +141,19 @@ On Monday you may have cash for part of the shares and need the rest of the mone
 
 The new offer can have another rate, term and price, and can come from the same lender. The old lender is always paid for the whole repo, so there is no pro rata split to round. Shares returned plus shares rolled equal shares sold. A property test plays random repos twice, once with this call and once by buying everything back and selling the rest, and requires every balance to match.
 
-On Spiko's token the old lender signs the same call, because only a holder can move its shares. It runs on its own desk contract, next to the first one. The first desk has no upgrade path, and its code and its trades stay exactly as they were. Pick **Repay part, move the rest** on the [Try it page](https://overnight-repo.vercel.app/try/roll).
+On Spiko's token the old lender signs the same call, because only a holder can move its shares. It runs on its own desk contract, next to the main desk. Neither has an upgrade path. Pick **Repay part, move the rest** on the [Try it page](https://overnight-repo.vercel.app/try/roll).
 
 ## Sealed repo: keep the price off the public record
 
 A public repo shows everyone what a fund desk paid for cash. In a sealed repo the price, the buy back price and the bond move on [OpenZeppelin's confidential token](https://github.com/OpenZeppelin/stellar-contracts/tree/bb10b0a51dd331e6cacb6adf7bf87b706e413a12/packages/confidential).
 
-| Reader | What they read in [c677586b](https://stellar.expert/explorer/testnet/tx/c677586bbda8bf50094f47009bd2dd2b2974a5ae35880a20e8796317490a0ab0) |
+| Reader | What they read in [bf6ca506](https://stellar.expert/explorer/testnet/tx/bf6ca50679520cc8486ece833b08bb7a990156939de774b4faa7a0b91a26af4e) |
 |---|---|
 | The issuer, or anyone without a key | 10 shares moved from one approved holder to another, and an encrypted amount |
 | The auditor both parties named | The payment: 9.8000 USDC |
 | The seller and the lender, each with its own key | The price, the buy back price and the bond |
 
-The contract enforces amounts it cannot read. Both parties agree the buy back at opening as a commitment. The contract accepts only a payment that carries the same commitment: one unit less fails with `WrongAmount`. Every final state gives the whole balance to one party, so paying out needs no amount either. When a lender missed the delivery deadline, the seller [claimed](https://stellar.expert/explorer/testnet/tx/306e210387a721e80e3e774f335ed9e41c677d6f3536806399e89f51765a6f51) and [collected](https://stellar.expert/explorer/testnet/tx/ced8779fab7fcafbe1eaa18f44642992a0c3552907e296b5bac12524e5cfacc5) its 9.81 USDC payment and the 0.50 USDC bond, still as one sealed amount. When a seller did not buy back, [anyone could close the repo](https://stellar.expert/explorer/testnet/tx/c2065d822f5575652fc74975140c327ff8ead4dd7992479345cd96096267b3f4) and the lender kept the shares. There is one contract per repo, and only that contract can move its balance. [contracts/METHODS.md](contracts/METHODS.md#sealed_repo-one-contract-per-repo) has the rules and what each party checks before it signs.
+The contract enforces amounts it cannot read. Both parties agree the buy back at opening as a commitment. The contract accepts only a payment that carries the same commitment: one unit less fails with `WrongAmount`. Every final state gives the whole balance to one party, so paying out needs no amount either. When a lender missed the delivery deadline, the seller [claimed](https://stellar.expert/explorer/testnet/tx/cf5734e396715bc03beeb2907bf4af4441c13c52211a994ad72858e44c8a1585) and [collected](https://stellar.expert/explorer/testnet/tx/c39b2c799554c166f1397767c98b916562ac84b71109b06c5a4718127f96ed57) its 9.81 USDC payment and the 0.50 USDC bond, still as one sealed amount. When a seller did not buy back, [anyone could close the repo](https://stellar.expert/explorer/testnet/tx/658b43aa96c4bcd34b89bbd51fbbe359ee3b15edba7a5767cf70892521bc1f6a) and the lender kept the shares. There is one contract per repo, and only that contract can move its balance. [contracts/METHODS.md](contracts/METHODS.md#sealed_repo-one-contract-per-repo) has the rules and what each party checks before it signs.
 
 What this gives, exactly: the amounts are not published in readable form, and both parties and the auditor can read them. Accounts, dates, share counts, and USDC moved into or out of a sealed balance are public. [OpenZeppelin states](https://github.com/OpenZeppelin/stellar-contracts/blob/bb10b0a51dd331e6cacb6adf7bf87b706e413a12/packages/confidential/README.md) that its proofs carry no full zero-knowledge guarantee, so do not rely on a sealed repo for secrecy against analysis.
 
@@ -157,17 +163,55 @@ A treasury should not hand its full key to whoever posts offers all day. In Over
 
 | The limited key | Result on testnet |
 |---|---|
-| Posts an offer inside its limits | [41919eae](https://stellar.expert/explorer/testnet/tx/41919eae5df90d206a921df2d299e754e23e06d6c5299499778df3a13ef9f6e1) |
-| Delivers the shares after the seller paid | [08dbcbdd](https://stellar.expert/explorer/testnet/tx/08dbcbdd0b8df2f2df02125be8c29f382dc27a98e8f6c6441c9111750f066a0a) |
+| Posts an offer inside its limits | [4058a099](https://stellar.expert/explorer/testnet/tx/4058a09949f05c9d93859bf631efdf2ce8134e0fbf9c1fe6e38fe15203a8ee2a) |
+| Delivers the shares after the seller paid | [e35e743c](https://stellar.expert/explorer/testnet/tx/e35e743c6321da8808f0fce7f2c134eb9619ba70d219f99f44cdc8a6a22b1250) |
 | Offers 1% above the price limit | refused, `OutsideLimits` |
 | Locks more cash than its total | refused, `OverLimit` |
 | Sends cash or shares anywhere else | refused, `NotAllowed` |
 
 It uses delegated signing for account contracts ([CAP-71](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071.md)). The desk contract did not change. The issuer allowlists the treasury account, as it would any holder, and never the desk or the key. [contracts/METHODS.md](contracts/METHODS.md#treasury-an-account-contract-for-a-lender) says what a stolen key can cost and how to set the limits.
 
+## First version
+
+The first deployment stays on testnet exactly as it was, with its own history of repos and offers. Its contracts:
+
+| Contract | Address |
+|---|---|
+| Desk | [CCPP35Q7SJ4LIPMM6SH5V2WMSWZJRLSXAVHUZRPQ2C3Z457DYM22RCQN](https://stellar.expert/explorer/testnet/contract/CCPP35Q7SJ4LIPMM6SH5V2WMSWZJRLSXAVHUZRPQ2C3Z457DYM22RCQN) |
+| Desk that rolls part of a repo | [CCTJKLNFOCP3FCDGVIR7HJPJGJ6YR2GK73Q5OWB7W242V3OK2I3ZK3WL](https://stellar.expert/explorer/testnet/contract/CCTJKLNFOCP3FCDGVIR7HJPJGJ6YR2GK73Q5OWB7W242V3OK2I3ZK3WL) |
+| Spiko token | [CASXLHOU2RCCXETDP4R3GGCK676GL7UG2OT2XR5XPDHRMD74QHUBCTNZ](https://stellar.expert/explorer/testnet/contract/CASXLHOU2RCCXETDP4R3GGCK676GL7UG2OT2XR5XPDHRMD74QHUBCTNZ) |
+| Spiko faucet | [CAUPMB7MNEWQGFIC57BBSF6VVDIWBK2CJENRYTRH5GDNTBEA3BSGVYEJ](https://stellar.expert/explorer/testnet/contract/CAUPMB7MNEWQGFIC57BBSF6VVDIWBK2CJENRYTRH5GDNTBEA3BSGVYEJ) |
+| Sealed repo, sealed cash | [CARK26SO5IR6IRKFUAGGFYVI5RGJUGIX6IX5MXRT5JERQ2EU3IF4QWGM](https://stellar.expert/explorer/testnet/contract/CARK26SO5IR6IRKFUAGGFYVI5RGJUGIX6IX5MXRT5JERQ2EU3IF4QWGM), [CDH3QBTKMBR6YEIMTD55BLAZ6E3HHWFLTD72BBK7CDVU7P4YO2EAGJQN](https://stellar.expert/explorer/testnet/contract/CDH3QBTKMBR6YEIMTD55BLAZ6E3HHWFLTD72BBK7CDVU7P4YO2EAGJQN) |
+| Proof keys, auditor keys | [CD5RKOELTJQH5V6RDQ2OAZ5OPJTWMVEAX4L3UH2732TQXPI7RKNOII3C](https://stellar.expert/explorer/testnet/contract/CD5RKOELTJQH5V6RDQ2OAZ5OPJTWMVEAX4L3UH2732TQXPI7RKNOII3C), [CAHALHBPYJJDCOHC5D2DUJDPCBT75SQHAW5VBZY56WCR36AVQHDWQOAK](https://stellar.expert/explorer/testnet/contract/CAHALHBPYJJDCOHC5D2DUJDPCBT75SQHAW5VBZY56WCR36AVQHDWQOAK) |
+| Treasury account | [CCETQIGAOAMSNYDKDXZ47NVZWTKDTQPXLJTDRJOXW4GUAUPFUPBPABQ5](https://stellar.expert/explorer/testnet/contract/CCETQIGAOAMSNYDKDXZ47NVZWTKDTQPXLJTDRJOXW4GUAUPFUPBPABQ5) |
+| Test fund and its share | [CAZVIYO3IQCLYSA2EUS44FRU6NC3XQ544OJH26EL3AY44XW2FFPZPMCN](https://stellar.expert/explorer/testnet/contract/CAZVIYO3IQCLYSA2EUS44FRU6NC3XQ544OJH26EL3AY44XW2FFPZPMCN), [CCSIILTHTCPDXVSSPNXJWZ2MLUVRMSJYUWBJWZ3ZIVGIZRTDLPQHVSN2](https://stellar.expert/explorer/testnet/contract/CCSIILTHTCPDXVSSPNXJWZ2MLUVRMSJYUWBJWZ3ZIVGIZRTDLPQHVSN2) |
+
+Transactions below belong to those contracts. The records of that deployment are in [deployments/first-version](deployments/first-version).
+
+| First version | Transaction |
+|---|---|
+| A repo sold into a standing offer and finished: sale (desk) | [cc4711e5](https://stellar.expert/explorer/testnet/tx/cc4711e541fb5ec2a70f6de1e558c378cd4fb9ab203a0b2907b4b8a237829181) |
+| The same repo: the lender delivers the shares back (desk) | [e7b0d6ab](https://stellar.expert/explorer/testnet/tx/e7b0d6ab9e45d19aefba975b170d29692b55bafd8757dada90a86006b965bddb) |
+| Spiko token: shares go wallet to wallet, USDC goes to the seller (desk) | [ef5feb18](https://stellar.expert/explorer/testnet/tx/ef5feb1852338e7bb355ffb8a5696a1384b1cd5760d702a92c30e0fb803d2ac8) |
+| Spiko token: the lender delivers the same shares back (desk) | [9e4b6164](https://stellar.expert/explorer/testnet/tx/9e4b6164fc3cd69938b09efc89b76e797009ca046eb2f24ac44bbeec64fcdda2) |
+| Part back, rest rolled, for 4.0000579 USDC net (roll desk) | [e0360b62](https://stellar.expert/explorer/testnet/tx/e0360b62cbad3cefbf711466c6f2b6981e2c7e6aa8e17f13f38ffeda9216ba2a) |
+| The lender never delivered: the seller claims its payment and the bond (desk) | [f4b114f3](https://stellar.expert/explorer/testnet/tx/f4b114f316b018198938742448e4a93e0445751b4995d07b52fd6f8291883449) |
+| A seller who never buys back: anyone closes the repo (desk) | [b02f6c9f](https://stellar.expert/explorer/testnet/tx/b02f6c9f796524a40360d212da3881b0e6f90b5fbd24f69c827b5f591f86a6f7) |
+| A frozen lender: the bond goes to the seller (desk) | [e290c42f](https://stellar.expert/explorer/testnet/tx/e290c42ffc60f7d8f7109b72962c8a936a1a8a446facdee3a8e875e1cd03a4fd) |
+| A tampered buy back that fails (desk) | [0b1c7fbf](https://stellar.expert/explorer/testnet/tx/0b1c7fbf6c52cf6d27b5f4509b081847b272f8aca6dbad07abb26503956c2bd5) |
+| A roll from one lender to another (desk) | [093a50e5](https://stellar.expert/explorer/testnet/tx/093a50e5958a9f05b2ebf1013e6b2e10f930d12edce8944265978e694c1cb1e7) |
+| A deposit into a contract the issuer has not approved, refused (desk) | [37b2cb82](https://stellar.expert/explorer/testnet/tx/37b2cb825bc49c4e49aa6a03215e11c168e15d361cd0aeebb61b8dbe6a7b9339) |
+| The same deposit while the issuer approved the contract (desk) | [30b89a06](https://stellar.expert/explorer/testnet/tx/30b89a06ca14a964616b6ec0ac3123d2b4dd2ae6f152ae9908d2f09eb7285f01) |
+| Sealed repo: shares move in public, the price is an encrypted amount (sealed repo of that run) | [c677586b](https://stellar.expert/explorer/testnet/tx/c677586bbda8bf50094f47009bd2dd2b2974a5ae35880a20e8796317490a0ab0) |
+| Sealed repo: the seller claims after a missed delivery (sealed repo of that run) | [306e2103](https://stellar.expert/explorer/testnet/tx/306e210387a721e80e3e774f335ed9e41c677d6f3536806399e89f51765a6f51) |
+| Sealed repo: the seller collects payment and bond (sealed repo of that run) | [ced8779f](https://stellar.expert/explorer/testnet/tx/ced8779fab7fcafbe1eaa18f44642992a0c3552907e296b5bac12524e5cfacc5) |
+| Sealed repo: anyone closes a default, the lender keeps the shares (sealed repo of that run) | [c2065d82](https://stellar.expert/explorer/testnet/tx/c2065d822f5575652fc74975140c327ff8ead4dd7992479345cd96096267b3f4) |
+| Treasury key posts an offer inside its limits (treasury) | [41919eae](https://stellar.expert/explorer/testnet/tx/41919eae5df90d206a921df2d299e754e23e06d6c5299499778df3a13ef9f6e1) |
+| Treasury key delivers the shares (treasury) | [08dbcbdd](https://stellar.expert/explorer/testnet/tx/08dbcbdd0b8df2f2df02125be8c29f382dc27a98e8f6c6441c9111750f066a0a) |
+
 ## Work on it
 
-The tests catch 67 of 67 guard removals. `bench/mutate.sh` takes one check out of a contract at a time and requires a test to fail. [contracts/MUTATIONS.md](contracts/MUTATIONS.md) records each one with the tests that caught it.
+The tests catch 69 of 69 guard removals. `bench/mutate.sh` takes one check out of a contract at a time and requires a test to fail. [contracts/MUTATIONS.md](contracts/MUTATIONS.md) records each one with the tests that caught it.
 
 The contracts need Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, `curl`, `git` and GNU `timeout`.
 
@@ -179,7 +223,7 @@ The contracts need Rust through rustup, Stellar CLI 30, Node 22 or newer, `jq`, 
 | Deploy your own desk and play every scenario | `bench/build-spiko.sh && bench/demo.sh` |
 | Close the two repos of that run that wait for a deadline, about two hours later | `bench/demo.sh finish` |
 
-`bench/demo.sh` rewrites `deployments/testnet.json` with your own transactions. Our record there also holds a roll from one lender to another ([093a50e5](https://stellar.expert/explorer/testnet/tx/093a50e5958a9f05b2ebf1013e6b2e10f930d12edce8944265978e694c1cb1e7)), a seller who never buys back ([b02f6c9f](https://stellar.expert/explorer/testnet/tx/b02f6c9f796524a40360d212da3881b0e6f90b5fbd24f69c827b5f591f86a6f7)), a frozen lender ([e290c42f](https://stellar.expert/explorer/testnet/tx/e290c42ffc60f7d8f7109b72962c8a936a1a8a446facdee3a8e875e1cd03a4fd)) and a tampered buy back that fails ([0b1c7fbf](https://stellar.expert/explorer/testnet/tx/0b1c7fbf6c52cf6d27b5f4509b081847b272f8aca6dbad07abb26503956c2bd5)). The sealed repo and the treasury account have their own records in `deployments/`.
+`bench/demo.sh` rewrites `deployments/testnet.json` with your own transactions. Our record there also holds a roll from one lender to another ([65f67a55](https://stellar.expert/explorer/testnet/tx/65f67a5574023e70556d405a0e5d68358b986fc3e190bd570df6afaddf21f1bd)), a seller who never buys back ([b614c25c](https://stellar.expert/explorer/testnet/tx/b614c25ce207068b717e19b07a5914e0506f491f97d97baca0f3d80b3c14759d)), a frozen lender ([ebcbd79a](https://stellar.expert/explorer/testnet/tx/ebcbd79abbc4528eccd93864e8a11bb0fccd6e27ea08c53a8165fae9977f5112)) and a tampered buy back that fails ([e717e414](https://stellar.expert/explorer/testnet/tx/e717e414f7f5245febc5df3c566437671f41c3add1862f7527a6e5ca9f3afd8c)). The sealed repo and the treasury account have their own records in `deployments/`.
 
 ## Where to look in the code
 

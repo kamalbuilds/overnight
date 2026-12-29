@@ -48,16 +48,16 @@ test('failures read as what happened', () => {
 test('a repo only ever gets its own recorded hashes', async () => {
   const { steps } = (await import('../../deployments/testnet.json', { with: { type: 'json' } })).default;
   const hash = (name: string) => steps.find((s) => s.step === name)!.hash;
-  assert.deepEqual(repoHashes(steps, 1n), { sell: hash('sell 10 shares, open repo 1'), buyBack: hash('repurchase repo 1') });
-  assert.deepEqual(repoHashes(steps, 34n), {
-    sell: hash('claimer sells 1 share into standing offer 3, repo 34'),
-    buyBack: hash('maker delivers repo 34'),
+  assert.deepEqual(repoHashes(steps, 4n), { sell: hash('sell 10 shares, open repo 4'), buyBack: hash('repurchase repo 4') });
+  assert.deepEqual(repoHashes(steps, 1n), {
+    sell: hash('claimer sells 1 share(s) into standing offer 4, repo 1'),
+    buyBack: hash('maker delivers repo 1'),
   });
   // opened by a roll, so there is no sale of its own
   assert.deepEqual(repoHashes(steps, 8n), { sell: undefined, buyBack: hash('repurchase repo 8') });
   assert.deepEqual(repoHashes(steps, 3n), { sell: undefined, buyBack: undefined });
-  // "repurchase repo 4: bond to seller" ended in a failed delivery, not a buy back
-  assert.equal(repoHashes(steps, 4n).buyBack, undefined);
+  // "repurchase repo 5: bond to seller" ended in a failed delivery, not a buy back
+  assert.equal(repoHashes(steps, 5n).buyBack, undefined);
 });
 
 test('a busy network is asked again, any other failure is not', async () => {

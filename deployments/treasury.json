@@ -1,0 +1,85 @@
+{
+  "network": "Test SDF Network ; September 2015",
+  "deployed_at": "2026-12-29T05:55:37.273Z",
+  "treasury": {
+    "wasm_hash": "86ff82994e9110635066e5c888081b24f46438336b10be9cc5f131f3fb30bb1b",
+    "id": "CAPVFVDUT2JOSFOPUL2RTYU23QYY27XO4WZKKV2HAVZ4XVUUEMEIORIS"
+  },
+  "steps": [
+    {
+      "step": "upload treasury",
+      "hash": "937fd2fdbd3574f8ed7018266260d9a70bebff9f1dcbdbb94b038ea52eef124b",
+      "expect": "success"
+    },
+    {
+      "step": "owner deploys the treasury account",
+      "hash": "192c2a71e26cd0502e6206b5e17dc69e503a2e10aef74f37b52b01657979e5e8",
+      "expect": "success"
+    },
+    {
+      "step": "owner pays 30 USDC into it",
+      "hash": "30481c381f9e4b690e397486d6ffacafa56d8c4918a5ded3ba76f171aaa4dbf0",
+      "expect": "success"
+    },
+    {
+      "step": "treasury joins the issuer's allowlist, owner signs",
+      "hash": "950cc894d837f0605f74a000a7c6b6735e43b7162856be8955c9fa2208b9c66d",
+      "expect": "success"
+    },
+    {
+      "step": "seller joins the issuer's allowlist",
+      "hash": "242c95041c824a0b70b48a0c59054bfd2edfb8b0b2a020d1dfe28ca1eba4451d",
+      "expect": "success"
+    },
+    {
+      "step": "owner allows a key: 7 days, 15 USDC, this share, this price",
+      "hash": "5490ea968fc1bb30de039868a0acd6a8a157020974959f02ede681a361fd5ac1",
+      "expect": "success"
+    },
+    {
+      "step": "key posts an offer for 10 shares at 1.00 USDC",
+      "hash": "4058a09949f05c9d93859bf631efdf2ce8134e0fbf9c1fe6e38fe15203a8ee2a",
+      "expect": "success"
+    },
+    {
+      "step": "seller sells 10 shares to the treasury for 10 USDC",
+      "hash": "36daaa897070afb3566d0891eaccb4c50306b0b3d29a8ae07cd04960f7aca4ed",
+      "expect": "success"
+    },
+    {
+      "step": "seller pays and asks for the shares",
+      "hash": "0ebeb0e31f7740fff50502068fde58b6469503723516022e4eba35d34a9353e6",
+      "expect": "success"
+    },
+    {
+      "step": "key delivers the shares",
+      "hash": "e35e743c6321da8808f0fce7f2c134eb9619ba70d219f99f44cdc8a6a22b1250",
+      "expect": "success"
+    },
+    {
+      "step": "owner collects price, interest and bond",
+      "hash": "80c9e4aee1b551ec456eb5809bda2b622ca0034de325c7a1d1105218194ad243",
+      "expect": "success"
+    },
+    {
+      "step": "owner revokes the key",
+      "hash": "cccf10207cba06ddea19f63371b57d35a74250d31d598ede271d46f79f8f56bf",
+      "expect": "success"
+    }
+  ],
+  "accounts": {
+    "owner": "GBEHI3CEWPNJSKPJZHD3CC6QBEI6OTFTH4MLGONE2R7WO4HR2KNS5S2R",
+    "key": "GDXTBWIG5KFNLREVCT4GZFS52XJ6AYBN4ZHGVGFI3GX4VHS2UAXWK7GX",
+    "seller": "GBGNHEWVIYNSWWTL3V33EVDHLJKR7TSN6OLBREL7PJMAQYE2GBFJ3V54"
+  },
+  "limits": {
+    "asset": "CBG2JOAEE5PF43XBZLJJ3PYPIO755FKDDOPRIYEN3YMQKVN3F7CGXMRA",
+    "cash": "15 USDC",
+    "max_price": "1.00 USDC a share",
+    "min_rate_bps": 400,
+    "max_bond_bps": 200,
+    "max_term_secs": 86400,
+    "min_delivery_secs": 3600,
+    "until": 1799128583
+  }
+}

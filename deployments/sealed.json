@@ -1,0 +1,278 @@
+{
+  "network": "Test SDF Network ; September 2015",
+  "deployed_at": "2026-12-29T05:51:28.723Z",
+  "underlying": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "sealed_cash": {
+    "id": "CD4NB7533EHCG5XZNRDZ7HEK6TXH4XNWRRT5X6BFAOUPXJJJHEWC7ZR6",
+    "wasm_hash": "b67f4519e63a8a047413bcb470c4438953398594213ebf00ee79c897ccacf9b3"
+  },
+  "proof_keys": {
+    "id": "CDMD66M3ISCULHWNDESJNSKLASXPQXVPGVV7ZZOZ6DMKA4M54DXRB6AS",
+    "wasm_hash": "8bdc3a3e8a2962036816550890ac4bf83b91db7c3f321101396562dd016bda92"
+  },
+  "auditor_keys": {
+    "id": "CATHF44GETNOHNCTPU2IXVKNCOXXD5Q3DD24ZQZCBOQRC4RCS277ZLHY",
+    "wasm_hash": "ecf09d193e71e8a6f0cc94d84e8e37daecf892ed11f5f38b850c1a84fdd7450d"
+  },
+  "sealed_repo": {
+    "wasm_hash": "00211c3aa8f963f27eeb077a2005b60ea101d786402c8e5285ae596128ca54e6"
+  },
+  "source": {
+    "repo": "https://github.com/OpenZeppelin/stellar-contracts",
+    "commit": "bb10b0a51dd331e6cacb6adf7bf87b706e413a12"
+  },
+  "steps": [
+    {
+      "step": "upload proof_keys",
+      "hash": "6c4bcd871380d5f8761b8e9309119e444bb656f2e250a76f828e700154a6e2a8",
+      "expect": "success"
+    },
+    {
+      "step": "create proof_keys",
+      "hash": "e2b215eb798b5ea57c7389e112ca5ff01b8e63a6a9259532ffaae3467ebabba1",
+      "expect": "success"
+    },
+    {
+      "step": "upload auditor_keys",
+      "hash": "3f8e4ad12326c8af68cee0554287c4172f62eef2010066fa1bab6227e5bc8a14",
+      "expect": "success"
+    },
+    {
+      "step": "create auditor_keys",
+      "hash": "66b474afc443899bc1e4e3c8ef4277f59b241f30aeedb7ef7255f85569e40558",
+      "expect": "success"
+    },
+    {
+      "step": "upload sealed_cash",
+      "hash": "68e9afa8aa0f37569f62614a4d9ab9788e608a12fd9c0af927f8713540951d23",
+      "expect": "success"
+    },
+    {
+      "step": "create sealed_cash",
+      "hash": "02d4abf91b6fdee3973f8c654069bbd9006299aa92e47859de067613aded8a49",
+      "expect": "success"
+    },
+    {
+      "step": "upload sealed_repo",
+      "hash": "a784cda819c767afaa0dcd592f47e754fc044442fbfacd58b260bac2a897377d",
+      "expect": "success"
+    },
+    {
+      "step": "seller joins the allowlist",
+      "hash": "e6b1ed4b0ad100809fd4e2fcc5a7557aa2ed4cf6e77911351a8f1189587d0fd6",
+      "expect": "success"
+    },
+    {
+      "step": "lender joins the allowlist",
+      "hash": "2c4c25206c244d78a22bb3de6aaa7bee4699d719e6b7dd44bdf102b2a4664b9a",
+      "expect": "success"
+    },
+    {
+      "step": "auditor publishes its key",
+      "hash": "c4e0f7733c218039dbd31bac1f054820cec4927a2b610e0b35c758f8a9e4119f",
+      "expect": "success"
+    },
+    {
+      "step": "seller registers on the sealed cash token",
+      "hash": "330f2241777f3a154c7931bf2ab475716d754c03c17190cdad49fd181162b389",
+      "expect": "success"
+    },
+    {
+      "step": "seller moves 20 USDC into it (public)",
+      "hash": "80f70781b69276980fdfd5f69897c6a27592d881499b099f2e508a316d671fce",
+      "expect": "success"
+    },
+    {
+      "step": "lender registers on the sealed cash token",
+      "hash": "9b9e38eccf2f72b7b78d13c07026caa96f710dd0c41f761c59f1b69f00c840ff",
+      "expect": "success"
+    },
+    {
+      "step": "lender moves 60 USDC into it (public)",
+      "hash": "41bf9944c6e27f159387e6815c828121432f1b891cad1715e36cf46a63b7d9cb",
+      "expect": "success"
+    },
+    {
+      "step": "repo: lender creates the repo",
+      "hash": "1def2a6e1546ca3555b51b79476815c0ae9847ff61f390921c9c8ffb2e86a902",
+      "expect": "success"
+    },
+    {
+      "step": "repo: lender gives it an account",
+      "hash": "3522edba4816e27eabdcb2963c9fe99d0e452db9a75b92e306e54efd279c32e3",
+      "expect": "success"
+    },
+    {
+      "step": "repo: lender locks the bond",
+      "hash": "b26fae1db6763674863baafcaae8230d96783ca3481c501af826d288b64dba7c",
+      "expect": "success"
+    },
+    {
+      "step": "repo: both sign, shares and price change hands",
+      "hash": "bf6ca50679520cc8486ece833b08bb7a990156939de774b4faa7a0b91a26af4e",
+      "expect": "success"
+    },
+    {
+      "step": "repo: someone sends the seller 0.0000001 USDC",
+      "hash": "e545034f9ef5bbc89d9a8033163a5835e02d021cf5345b469a7e48cfdbdc1e6d",
+      "expect": "success"
+    },
+    {
+      "step": "repo: seller pays the agreed price and asks for the shares",
+      "hash": "b97447f8eeca3364d2292c40d9a9a7463475f6229cd01da44b25a8ae2ae79a3d",
+      "expect": "success"
+    },
+    {
+      "step": "repo: lender delivers the shares",
+      "hash": "b1c9db1ad60075f88164dfab2edae8072a79ebffed925c67d39fcea62b586e67",
+      "expect": "success"
+    },
+    {
+      "step": "repo: lender collects the payment and the bond",
+      "hash": "dde515f159b64706a904a536ec36d03d7276f3ee96150fcf01443b7631cb93c8",
+      "expect": "success"
+    },
+    {
+      "step": "lender moves 5 USDC out (public)",
+      "hash": "06789cc2bda00abb2659168749ff492a3a3136d942471d3622c72510fe843f68",
+      "expect": "success"
+    },
+    {
+      "step": "default: lender creates the repo",
+      "hash": "ad216435240e85befda76ec8b2500c50222c49987f4c309fb51e494f7e5aa08e",
+      "expect": "success"
+    },
+    {
+      "step": "default: lender gives it an account",
+      "hash": "ded714e721a124019e84f241cc946a1c390ebb2455e927418c06d9e8020cfeb2",
+      "expect": "success"
+    },
+    {
+      "step": "default: lender locks the bond",
+      "hash": "4d71deb45e293b7f531aad54da81122f4016678144faa3d225cd6e6596fe29ea",
+      "expect": "success"
+    },
+    {
+      "step": "default: both sign, shares and price change hands",
+      "hash": "e6a8873eff65e904b361f8d289d03eba0bbafd5571d2e854c075c1a0f767de9b",
+      "expect": "success"
+    },
+    {
+      "step": "default: someone sends the seller 0.0000001 USDC",
+      "hash": "d6fe56a7c8eba8875913d4a10f24f5ffdc616e5ee398178e669db2664cba4c4a",
+      "expect": "success"
+    },
+    {
+      "step": "failed delivery: lender creates the repo",
+      "hash": "2c90a029dfd32cb42a3a4322b37b6612391c3e7a27a189f26735e048c7dd142f",
+      "expect": "success"
+    },
+    {
+      "step": "failed delivery: lender gives it an account",
+      "hash": "11cf7d27e9e19f60ebc5f27c4dabdeffda0eff970dde65e20c7b7e600e715b50",
+      "expect": "success"
+    },
+    {
+      "step": "failed delivery: lender locks the bond",
+      "hash": "2beef79eeb9dc52ed834d0e1d2b57acd08bf5d971af210fc9810b2df0f11165e",
+      "expect": "success"
+    },
+    {
+      "step": "failed delivery: both sign, shares and price change hands",
+      "hash": "89f70a07c1afd4ac4f337ccdfca30fb667c6430d7c492f464ae25846b371fd69",
+      "expect": "success"
+    },
+    {
+      "step": "failed delivery: someone sends the seller 0.0000001 USDC",
+      "hash": "511f5cbd2212ce683a23ed756f296ecc4a5759c0db57e751d1bab5ed07a18bb2",
+      "expect": "success"
+    },
+    {
+      "step": "failed delivery: seller pays and asks for the shares",
+      "hash": "a08486e2046412ab534249ab136e2c0eaab1c68d32d890fc1d905d02ee21b709",
+      "expect": "success"
+    },
+    {
+      "step": "default: anyone closes it, lender keeps the shares",
+      "hash": "658b43aa96c4bcd34b89bbd51fbbe359ee3b15edba7a5767cf70892521bc1f6a",
+      "expect": "success"
+    },
+    {
+      "step": "default: lender collects the bond",
+      "hash": "5203ca82730546b0553d09edf276522079f6e059d7ff1db3c77930ce2121a684",
+      "expect": "success"
+    },
+    {
+      "step": "failed delivery: seller claims",
+      "hash": "cf5734e396715bc03beeb2907bf4af4441c13c52211a994ad72858e44c8a1585",
+      "expect": "success"
+    },
+    {
+      "step": "failed delivery: seller collects its payment and the bond",
+      "hash": "c39b2c799554c166f1397767c98b916562ac84b71109b06c5a4718127f96ed57",
+      "expect": "success"
+    }
+  ],
+  "repo": "CAKPPLO2AIJG3I7UDNJ3KRVWKI6RH3XSZPM24COE3FE4JBHEPVAPS3BL",
+  "auditor_id": 0,
+  "accounts": {
+    "seller": "GB5QQBL7XVI5OZ5N4D4ZF73RLCBOAWAXMVMWFHQMUVVFSTQZXP4JSJLH",
+    "lender": "GDMP6JOSAMERSIKQGT447TACGDQ7SNP7JRCWO5NZBZPKKBONBHVFGYO6"
+  },
+  "audit": [
+    {
+      "what": "price",
+      "hash": "bf6ca50679520cc8486ece833b08bb7a990156939de774b4faa7a0b91a26af4e",
+      "usdc": "9.8000"
+    },
+    {
+      "what": "buy back",
+      "hash": "b97447f8eeca3364d2292c40d9a9a7463475f6229cd01da44b25a8ae2ae79a3d",
+      "usdc": "9.8100"
+    },
+    {
+      "what": "collected",
+      "hash": "dde515f159b64706a904a536ec36d03d7276f3ee96150fcf01443b7631cb93c8",
+      "usdc": "10.3100"
+    }
+  ],
+  "costs": {
+    "open": {
+      "hash": "bf6ca50679520cc8486ece833b08bb7a990156939de774b4faa7a0b91a26af4e",
+      "instructions": 96979047,
+      "tx_bytes": 65944
+    },
+    "request_return": {
+      "hash": "b97447f8eeca3364d2292c40d9a9a7463475f6229cd01da44b25a8ae2ae79a3d",
+      "instructions": 92539411,
+      "tx_bytes": 47424
+    },
+    "deliver": {
+      "hash": "b1c9db1ad60075f88164dfab2edae8072a79ebffed925c67d39fcea62b586e67",
+      "instructions": 2609200,
+      "tx_bytes": 1240
+    },
+    "collect": {
+      "hash": "dde515f159b64706a904a536ec36d03d7276f3ee96150fcf01443b7631cb93c8",
+      "instructions": 89906781,
+      "tx_bytes": 31860
+    },
+    "withdraw": {
+      "hash": "06789cc2bda00abb2659168749ff492a3a3136d942471d3622c72510fe843f68",
+      "instructions": 87715632,
+      "tx_bytes": 31404
+    }
+  },
+  "pending": {
+    "default": {
+      "id": "CDJI2FC5WN27D6M2YKYN626FENICKXTI6BMO3JJYQ7HN2GOM3J2LW3U5",
+      "after": 1798530866,
+      "closed": true
+    },
+    "claim": {
+      "id": "CDAM7MBEXPEGK22CUZCICJTD3HGGDB3VS42JM2QNLNJ6I6ADIG77WKFD",
+      "after": 1798530906,
+      "closed": true
+    }
+  }
+}
