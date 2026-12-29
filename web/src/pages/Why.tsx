@@ -122,6 +122,12 @@ function Need() {
           Sunday 27 December two USTBL transfers between wallets carried 753,708 and 76,755 shares. The one contract we found on Spiko’s mainnet allowlist is Spiko’s own redemption contract. We found no pool
           that can take these shares.
         </p>
+        <p>
+          The Stellar Development Foundation’s <Out href="https://stellar.org/press/safo-becomes-the-world-s-largest-tokenized-fund-seven-months-after-launch">SAFO release</Out> says nine in ten SAFO investors
+          hold their shares on Stellar, “most of them through the Spiko app with no wallet or keys to manage”. So a key that can
+          sign is not always a key the investor holds. Overnight is for a holder with its own approved wallet, such as a
+          treasury or an onchain fund.
+        </p>
         <p className="text-sm text-muted-foreground">
           Stellar mainnet, read 28 Dec 2026. <Out href={`${REPO_URL}/blob/main/evidence/holders.md`}>Sources, method and transfers to open</Out>
         </p>

@@ -75,7 +75,7 @@ It takes about seven minutes. `bench/judge.sh quick` plays the first two in one.
 
 ## Who needs it
 
-- **The seller:** a treasury or fund desk that holds tokenized fund shares and needs USDC before the fund pays out a redemption.
+- **The seller:** a holder with its own approved wallet, such as a treasury or an onchain fund, that needs USDC before the fund pays out a redemption.
 - **The lender:** another approved holder with idle USDC that wants a short, secured return.
 
 Overnight is a liquidity tool for holders who already exist and cannot use a pool.
@@ -87,6 +87,8 @@ Overnight is a liquidity tool for holders who already exist and cannot use a poo
 | Shares issued | 34,601,663 | 149,774,488 | 2026-12-28 10:12 UTC |
 | Transfers between holders, 7 days | 3 | 123 | 2026-12-21 17:29 to 2026-12-28 10:11 UTC |
 | Transfers between holders, all time | 198 | | 2026-12-28 |
+
+The Stellar Development Foundation writes that nine in ten SAFO investors hold their shares on Stellar, ["most of them through the Spiko app with no wallet or keys to manage"](https://stellar.org/press/safo-becomes-the-world-s-largest-tokenized-fund-seven-months-after-launch). A key that can sign is therefore not always a key the investor holds. Overnight is for a holder with its own approved wallet, such as a treasury or an onchain fund.
 
 Sources, method and transfers to open: [evidence/holders.md](evidence/holders.md).
 
