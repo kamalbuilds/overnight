@@ -11,6 +11,8 @@ export const SPIKO_TOKENS = [
   'CBGV2QFQBBGEQRUKUMCPO3SZOHDDYO6SCP5CH6TW7EALKVHCXTMWDDOF',
   'CDGSC6BA4TCAOVSFQCUEHDMOIIHYYVNYBT6YEARS4MX3ITAHUINVGQHX',
 ];
+// Spiko's permission manager on mainnet, which holds the USTBL allowlist (evidence/holders.md)
+export const SPIKO_MANAGER = 'CBGHLRSX5D5YMBPNK4ZGMUTJUHFIT7YGXGJURM5LFNZ7B6WNSXLGS26M';
 export const REPO_URL = 'https://github.com/kamalbuilds/overnight';
 export const FRIENDBOT = 'https://friendbot.stellar.org';
 export const EXPLORER = 'https://stellar.expert/explorer/testnet';

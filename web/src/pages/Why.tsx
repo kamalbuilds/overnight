@@ -1,11 +1,13 @@
+import { useState, type FormEvent } from 'react';
 import { Networks, rpc } from '@stellar/stellar-sdk';
 import { Button } from '@/components/ui/button';
-import { Cell, Figure, Out, PageHead, Rec, Records, SectionHead, prose } from '../components/site.tsx';
+import { Cell, Field, Figure, Note, Out, PageHead, Rec, Records, Row, SectionHead, Ticket, control, prose } from '../components/site.tsx';
 import { TokenMark } from '../components/Token.tsx';
-import { MAINNET_RPC, REPO_URL, SPIKO_API, SPIKO_TOKENS } from '../config.ts';
+import { MAINNET_RPC, REPO_URL, SPIKO_API, SPIKO_MANAGER, SPIKO_TOKENS } from '../config.ts';
 import { view } from '../lib/chain.ts';
 import { short } from '../lib/format.ts';
-import { Failure, useLoad } from '../ui.tsx';
+import { readHolder } from '../lib/holder.ts';
+import { Failure, toError, useLoad } from '../ui.tsx';
 
 const SCHEDULE = 'https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle';
 
@@ -142,6 +144,79 @@ function Need() {
   );
 }
 
+const [USTBL, , SAFO] = SPIKO_TOKENS;
+
+/** Anyone's own address against mainnet. It stays in this component and goes to the mainnet RPC only. */
+function Check() {
+  const [address, setAddress] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof readHolder>> | null>(null);
+  const [error, setError] = useState<{ message: string } | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setResult(null);
+    setError(null);
+    try {
+      setResult(await readHolder(address.trim(), (c, fn, args) => view(c, fn, args, mainnet), { ustbl: USTBL, safo: SAFO, manager: SPIKO_MANAGER }));
+    } catch (err) {
+      setError(toError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="check-h">
+      <SectionHead id="check-h" title="Check a wallet on mainnet">
+        Paste a Stellar address to see its USTBL and SAFO, and whether USTBL lists it for transfers. Your browser asks the
+        mainnet RPC and nothing is signed. The desk itself is on testnet.
+      </SectionHead>
+      <Ticket title="Holder check" className="max-w-[640px]">
+        <form className="grid gap-4" onSubmit={submit} aria-label="Holder check">
+          <Field label="Stellar address, G or C">
+            <input
+              className={`${control} font-mono text-[13px]!`}
+              value={address}
+              onChange={(e) => {
+                setAddress(e.target.value);
+                // a result belongs to the address it was read for
+                setResult(null);
+                setError(null);
+              }}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={busy}
+              required
+            />
+          </Field>
+          <Button size="lg" className="w-full" disabled={busy}>
+            {busy ? 'Reading mainnet…' : 'Read mainnet'}
+          </Button>
+        </form>
+        <Failure error={error} />
+        {result && (
+          <div className="grid gap-4 border-t pt-5" role="status" data-holder>
+            <dl className="grid gap-2.5">
+              <Row label="USTBL">{result.ustbl}</Row>
+              <Row label="SAFO">{result.safo}</Row>
+              <Row label="USTBL allowlist" strong>
+                {result.listed ? 'Listed' : 'Not listed'}
+              </Row>
+            </dl>
+            <Note tone={result.listed ? 'good' : 'idle'}>
+              {result.listed
+                ? 'This address has the WLISTED role on the USTBL permission manager, so it could trade USTBL with another listed holder.'
+                : 'This address does not have the WLISTED role on the USTBL permission manager, so it could not trade USTBL with a listed holder.'}
+            </Note>
+          </div>
+        )}
+      </Ticket>
+    </section>
+  );
+}
+
 export function Why() {
   return (
     <>
@@ -151,6 +226,7 @@ export function Why() {
       </PageHead>
       <div className="grid gap-20 pt-14">
         <Need />
+        <Check />
         <Shares />
       </div>
     </>
