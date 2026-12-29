@@ -84,14 +84,6 @@ nick "M7 claim_failed proves the seller can receive (Signed)" \
   'TokenClient::new(&env, &repo.asset).transfer(&repo.seller, &repo.seller, &1);' \
   ''
 
-nick "M8 a cancelled offer takes back the allowance of its unsold units" \
-  'release_allowance(&env, &offer, units);' \
-  ''
-
-nick "M9 the allowance left after a cancel is never negative" \
-  '(share.allowance(&offer.lender, &desk) - units).max(0)' \
-  '(share.allowance(&offer.lender, &desk) - units)'
-
 green() { # restores the crate under test and expects its tests to pass
   [ -z "$skip" ] || return 0
   cp "$orig" "$src"

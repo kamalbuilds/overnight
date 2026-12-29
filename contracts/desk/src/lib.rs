@@ -373,9 +373,6 @@ impl Desk {
         offer.bond_left = 0;
         save_offer(&env, &offer);
         pay(&env, &offer.lender, refund);
-        if offer.delivery == Delivery::Allowance {
-            release_allowance(&env, &offer, units);
-        }
         OfferCancelled {
             offer_id,
             lender: offer.lender,
@@ -844,7 +841,9 @@ fn post(
     if mode == Delivery::Allowance {
         let share = TokenClient::new(env, &asset);
         let allowance = share.allowance(&lender, &desk).saturating_add(units);
-        share.approve(&lender, &desk, &allowance, &allowance_until(env));
+        let live_until =
+            env.ledger().max_live_until_ledger() / ALLOWANCE_BUCKET * ALLOWANCE_BUCKET;
+        share.approve(&lender, &desk, &allowance, &live_until);
     }
 
     let id = next_id(env, &Key::LastOffer);
@@ -957,19 +956,6 @@ fn delivery(env: &Env, repo: &Repo) -> DeliveryStatus {
         status.seller_can_receive = authorized(env, &repo.asset, &repo.seller);
     }
     status
-}
-
-fn allowance_until(env: &Env) -> u32 {
-    env.ledger().max_live_until_ledger() / ALLOWANCE_BUCKET * ALLOWANCE_BUCKET
-}
-
-/// Takes back the allowance that `post` added for units no repo can need. Units
-/// already in repos stay approved.
-fn release_allowance(env: &Env, offer: &Offer, units: i128) {
-    let share = TokenClient::new(env, &offer.asset);
-    let desk = env.current_contract_address();
-    let left = (share.allowance(&offer.lender, &desk) - units).max(0);
-    share.approve(&offer.lender, &desk, &left, &allowance_until(env));
 }
 
 /// Moves the repo's units out of the lender with the desk's allowance. A failed
