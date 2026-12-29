@@ -25,7 +25,7 @@ Repo { seller, lender, asset, units, cash, rate_bps, opened_at, matures_at, grac
 
 - `post_offer(lender, asset, price, rate_bps, term_secs, grace_secs, bond_bps, min_units, units, expires_at) -> u64`
   lender auth. Requires asset.authorized(lender). Pulls units*price/UNIT plus the bond on it from the lender in cash. Raises the lender's share allowance to this contract BY `units` (read allowance, approve sum, live until max_live_until_ledger) inside the same signature. Limits: term 1h..30d, grace 1h..3d, offer life <= 7d, bond_bps 1..5000, rate_bps 0..10000, price > 0, min_units in 1..=units.
-- `cancel_offer(offer_id)` lender auth. Refunds unfilled cash and bond.
+- `cancel_offer(offer_id)` lender auth. Refunds unfilled cash and bond. For an Allowance offer it also lowers the lender's approval by the unsold units, so no approval outlives the offer.
 - `sell(seller, offer_id, units, pay_to) -> u64` seller auth. Shares go seller -> lender directly. Cash goes to pay_to, which may be a supplier. seller != lender. units >= min_units unless it empties the offer.
 - `repurchase(repo_id)` seller auth, until grace_ends_at inclusive. owed = cash + interest, interest = ceil(cash * rate_bps * elapsed / (10_000 * 360 * 86_400)).
   1. If the seller cannot receive (not authorized, or no trustline): revert SellerCannotReceive. Never counts against the lender.

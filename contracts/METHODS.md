@@ -38,7 +38,7 @@ Constructor: `__constructor(cash: Address)`
 ```rust
 fn post_offer(lender: Address, asset: Address, price: i128, rate_bps: u32, term_secs: u64,
               grace_secs: u64, bond_bps: u32, min_units: i128, units: i128, expires_at: u64) -> u64;  // lender signs
-fn cancel_offer(offer_id: u64);                                                   // lender signs
+fn cancel_offer(offer_id: u64);                                                   // lender signs; refunds the unsold cash and bond, and for an Allowance offer lowers the lender's approval by the unsold units
 fn sell(seller: Address, offer_id: u64, units: i128, pay_to: Address) -> u64;     // seller signs; returns repo id
 fn repurchase(repo_id: u64, max_pay: i128) -> RepoStatus;                          // seller signs; Repurchased or FailedDelivery
 fn roll(repo_id: u64, offer_id: u64, max_pay: i128) -> u64;                        // seller signs; returns new repo id
@@ -56,6 +56,8 @@ fn offer(offer_id: u64) -> Offer;
 fn repo(repo_id: u64) -> Repo;
 fn owed(repo_id: u64) -> i128;              // Open repos only, at the current ledger time
 fn credit(who: Address) -> i128;
+fn offer_count() -> u64;                    // the last offer id, 0 before the first offer
+fn repo_count() -> u64;                     // the last repo id, 0 before the first repo
 fn offers(start: u64, limit: u32) -> Vec<Offer>;   // ids start.., limit capped at 50; includes closed (units_left == 0)
 fn repos(start: u64, limit: u32) -> Vec<Repo>;     // ids start.., limit capped at 50
 fn delivery_status(repo_id: u64) -> DeliveryStatus;

@@ -1,8 +1,8 @@
 //! Buy back part of a repo and roll the rest, in one transaction. Compiled only into
 //! `desk_roll`: the desk deployed before this function existed keeps its exact code.
 use crate::{
-    add_credit, authorized, deliver, delivery, fill, load_offer, load_repo, open_repo, owed_at, pay,
-    save_repo, Delivery, Desk, DeskArgs, DeskClient, Error, Repo, RepoStatus,
+    add_credit, authorized, deliver, fill, lender_side, load_offer, load_repo, open_repo, owed_at,
+    pay, save_repo, Delivery, Desk, DeskArgs, DeskClient, Error, Repo, RepoStatus,
 };
 use soroban_sdk::{contractevent, contractimpl, token::TokenClient, Address, Env};
 
@@ -66,7 +66,7 @@ impl Desk {
         if repo.delivery == Delivery::Allowance && !authorized(&env, &repo.asset, &repo.seller) {
             return Err(Error::SellerCannotReceive);
         }
-        if delivery(&env, &repo).lender_fault {
+        if lender_side(&env, &repo).lender_fault {
             return Err(Error::LenderFault);
         }
         let owed = owed_at(&repo, now)?;
@@ -91,7 +91,7 @@ impl Desk {
         save_repo(&env, &repo);
 
         let next = open_repo(&env, &offer, &repo.seller, units_rolled, cash, bond);
-        if delivery(&env, &next).lender_fault {
+        if lender_side(&env, &next).lender_fault {
             return Err(Error::LenderFault);
         }
         // With nothing back, no transfer above shows that the seller can still receive.

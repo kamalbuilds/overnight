@@ -373,6 +373,9 @@ impl Desk {
         offer.bond_left = 0;
         save_offer(&env, &offer);
         pay(&env, &offer.lender, refund);
+        if offer.delivery == Delivery::Allowance {
+            release_allowance(&env, &offer, units);
+        }
         OfferCancelled {
             offer_id,
             lender: offer.lender,
@@ -404,7 +407,7 @@ impl Desk {
             // A lender who revoked or spent the allowance would hand the seller
             // the bond at once.
             Delivery::Allowance => {
-                if delivery(&env, &repo).lender_fault {
+                if lender_side(&env, &repo).lender_fault {
                     return Err(Error::LenderFault);
                 }
             }
@@ -611,7 +614,7 @@ impl Desk {
         if !authorized(&env, &repo.asset, &repo.seller) {
             return Err(Error::SellerCannotReceive);
         }
-        if delivery(&env, &repo).lender_fault {
+        if lender_side(&env, &repo).lender_fault {
             return Err(Error::LenderFault);
         }
         let (cash, bond) = fill(&env, &mut offer, repo.units)?;
@@ -635,7 +638,7 @@ impl Desk {
         repo.status = RepoStatus::Rolled;
         save_repo(&env, &repo);
         let next = open_repo(&env, &offer, &repo.seller, repo.units, cash, bond);
-        if delivery(&env, &next).lender_fault {
+        if lender_side(&env, &next).lender_fault {
             return Err(Error::LenderFault);
         }
         Rolled {
@@ -748,6 +751,16 @@ impl Desk {
         page(&env, &Key::LastOffer, start, limit, Key::Offer)
     }
 
+    /// Id of the newest offer, 0 when there is none. Offers are numbered from 1 without gaps.
+    pub fn offer_count(env: Env) -> u64 {
+        env.storage().instance().get(&Key::LastOffer).unwrap_or(0)
+    }
+
+    /// Id of the newest repo, 0 when there is none. Repos are numbered from 1 without gaps.
+    pub fn repo_count(env: Env) -> u64 {
+        env.storage().instance().get(&Key::LastRepo).unwrap_or(0)
+    }
+
     pub fn repos(env: Env, start: u64, limit: u32) -> Vec<Repo> {
         page(&env, &Key::LastRepo, start, limit, Key::Repo)
     }
@@ -831,9 +844,7 @@ fn post(
     if mode == Delivery::Allowance {
         let share = TokenClient::new(env, &asset);
         let allowance = share.allowance(&lender, &desk).saturating_add(units);
-        let live_until =
-            env.ledger().max_live_until_ledger() / ALLOWANCE_BUCKET * ALLOWANCE_BUCKET;
-        share.approve(&lender, &desk, &allowance, &live_until);
+        share.approve(&lender, &desk, &allowance, &allowance_until(env));
     }
 
     let id = next_id(env, &Key::LastOffer);
@@ -902,18 +913,12 @@ fn fail_delivery(env: &Env, repo: &mut Repo, refund: i128) {
     .publish(env);
 }
 
-/// The lender-fault reads. A read that fails counts against the lender. Running
+/// The lender-side reads. A read that fails counts against the lender. Running
 /// out of budget or footprint is not catchable, so a caller cannot force that.
-fn delivery(env: &Env, repo: &Repo) -> DeliveryStatus {
+/// The seller side is not read here: `seller_can_receive` is `true`.
+fn lender_side(env: &Env, repo: &Repo) -> DeliveryStatus {
     let share = TokenClient::new(env, &repo.asset);
-    let lender_authorized = authorized(env, &repo.asset, &repo.lender);
-    let balance = share.try_balance(&repo.lender);
-    let allowance = share.try_allowance(&repo.lender, &env.current_contract_address());
-    let lender_balance = match balance {
-        Ok(Ok(v)) => v,
-        _ => 0,
-    };
-    let lender_allowance = match allowance {
+    let lender_balance = match share.try_balance(&repo.lender) {
         Ok(Ok(v)) => v,
         _ => 0,
     };
@@ -928,8 +933,14 @@ fn delivery(env: &Env, repo: &Repo) -> DeliveryStatus {
             lender_fault: lender_balance < repo.units,
         };
     }
+    let lender_authorized = authorized(env, &repo.asset, &repo.lender);
+    let lender_allowance = match share.try_allowance(&repo.lender, &env.current_contract_address())
+    {
+        Ok(Ok(v)) => v,
+        _ => 0,
+    };
     DeliveryStatus {
-        seller_can_receive: authorized(env, &repo.asset, &repo.seller),
+        seller_can_receive: true,
         lender_authorized,
         lender_balance,
         lender_allowance,
@@ -937,6 +948,28 @@ fn delivery(env: &Env, repo: &Repo) -> DeliveryStatus {
             || lender_balance < repo.units
             || lender_allowance < repo.units,
     }
+}
+
+/// `lender_side` plus whether the seller can receive the shares back.
+fn delivery(env: &Env, repo: &Repo) -> DeliveryStatus {
+    let mut status = lender_side(env, repo);
+    if repo.delivery == Delivery::Allowance {
+        status.seller_can_receive = authorized(env, &repo.asset, &repo.seller);
+    }
+    status
+}
+
+fn allowance_until(env: &Env) -> u32 {
+    env.ledger().max_live_until_ledger() / ALLOWANCE_BUCKET * ALLOWANCE_BUCKET
+}
+
+/// Takes back the allowance that `post` added for units no repo can need. Units
+/// already in repos stay approved.
+fn release_allowance(env: &Env, offer: &Offer, units: i128) {
+    let share = TokenClient::new(env, &offer.asset);
+    let desk = env.current_contract_address();
+    let left = (share.allowance(&offer.lender, &desk) - units).max(0);
+    share.approve(&offer.lender, &desk, &left, &allowance_until(env));
 }
 
 /// Moves the repo's units out of the lender with the desk's allowance. A failed

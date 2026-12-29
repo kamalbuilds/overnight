@@ -84,6 +84,14 @@ nick "M7 claim_failed proves the seller can receive (Signed)" \
   'TokenClient::new(&env, &repo.asset).transfer(&repo.seller, &repo.seller, &1);' \
   ''
 
+nick "M8 a cancelled offer takes back the allowance of its unsold units" \
+  'release_allowance(&env, &offer, units);' \
+  ''
+
+nick "M9 the allowance left after a cancel is never negative" \
+  '(share.allowance(&offer.lender, &desk) - units).max(0)' \
+  '(share.allowance(&offer.lender, &desk) - units)'
+
 green() { # restores the crate under test and expects its tests to pass
   [ -z "$skip" ] || return 0
   cp "$orig" "$src"
@@ -130,7 +138,7 @@ nick "R9 a frozen seller cannot roll" \
   'if false {'
 
 nick "R10 a lender that cannot deliver is not paid by a roll" \
-  'if delivery(&env, &repo).lender_fault {' \
+  'if lender_side(&env, &repo).lender_fault {' \
   'if false {'
 
 nick "R11 the old lender is paid in full" \
@@ -142,7 +150,7 @@ nick "R12 a negative payment is refused" \
   ''
 
 nick "R13 the new lender can give the shares back" \
-  'if delivery(&env, &next).lender_fault {' \
+  'if lender_side(&env, &next).lender_fault {' \
   'if false {'
 
 nick "R14 the seller keeps one raw unit to claim with (Signed)" \
