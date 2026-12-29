@@ -12,7 +12,7 @@ import { addr, balance, friendbot, pushSigned, u64, view, type Progress, type Si
 import { walletOps } from '../lib/fund.ts';
 import * as desk from '../lib/desk.ts';
 import { checkPayee } from '../lib/payee.ts';
-import { cashOnOffer, reposOf, rollPayment, rollTargets } from '../lib/repos.ts';
+import { cashOnOffer, listedFor, reposOf, rollPayment, rollTargets } from '../lib/repos.ts';
 import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, scale, sellable, UNIT } from '../lib/format.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
 import { Link } from '../router.tsx';
@@ -362,6 +362,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   const [busy, setBusy] = useState('');
   const [repoLimit, setRepoLimit] = useState(10);
   const [onlyMine, setOnlyMine] = useState(false);
+  const [pasted, setPasted] = useState('');
   const [now, setNow] = useState(() => Date.now() / 1000);
   const share = useLoad(() => desk.getShare(), []);
   const book = useLoad(loadBook, []);
@@ -623,8 +624,8 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   const signatures = mine.data
     ? Number(mine.data.units == null || (mine.data.cash ?? 0n) < TEST_USDC) + Number(!mine.data.onboarded) + Number(!mine.data.claimed)
     : 0;
-  const mineOnly = onlyMine && !!me;
-  const listed = mineOnly ? reposOf(book.data?.repos ?? [], me.address, now) : (book.data?.repos ?? []);
+  const who = listedFor(me?.address, onlyMine, pasted);
+  const listed = who ? reposOf(book.data?.repos ?? [], who, now) : (book.data?.repos ?? []);
   const shownRepos = listed.slice(0, repoLimit);
   const tabCls = 'h-11 flex-none px-1 text-[15px] after:bottom-[-1px]! data-[state=active]:text-foreground';
 
@@ -871,13 +872,25 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
           <h2 className="sr-only">All repos</h2>
           <div className="grid gap-4">
             {book.data && book.data.repos.length === 0 && <p className="text-[15px] text-muted-foreground">No repo has been opened yet.</p>}
-            {me && (
+            {me ? (
               <label className="flex min-h-11 items-center gap-3 justify-self-start text-[15px]">
                 <input type="checkbox" className="size-4 accent-brand" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
                 Only mine, soonest deadline first
               </label>
+            ) : (
+              <Field label="Only mine: paste a testnet address to see its repos, soonest deadline first" className="max-w-[640px]">
+                <input
+                  className={cn(control, 'font-mono text-[13px]!')}
+                  value={pasted}
+                  onChange={(e) => setPasted(e.target.value)}
+                  placeholder="G… or C…"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </Field>
             )}
-            {book.data && mineOnly && listed.length === 0 && <p className="text-[15px] text-muted-foreground">No repo names this wallet.</p>}
+            {!me && pasted.trim() !== '' && !who && <p className="text-[15px] text-muted-foreground" role="status">Not a whole address yet, so every repo is listed.</p>}
+            {book.data && who && listed.length === 0 && <p className="text-[15px] text-muted-foreground">No repo names this {me ? 'wallet' : 'address'}.</p>}
             {book.data && listed.length > 0 && (
               <Records
                 label="All repos"
@@ -958,7 +971,7 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
             {book.data && listed.length > repoLimit && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">
-                  Showing {shownRepos.length} of {listed.length}, {mineOnly ? 'soonest deadline first' : 'newest first'}.
+                  Showing {shownRepos.length} of {listed.length}, {who ? 'soonest deadline first' : 'newest first'}.
                 </p>
                 <Button variant="outline" className="h-11" onClick={() => setRepoLimit(repoLimit + 10)}>
                   Show 10 more

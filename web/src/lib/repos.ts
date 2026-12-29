@@ -1,4 +1,5 @@
 // Which offers a repo can roll into, what the roll costs, and which repos are yours. Mirrors roll() in the desk contract.
+import { StrKey } from '@stellar/stellar-sdk';
 import type { Offer, Repo } from './desk.ts';
 import { bondFor, cashFor } from './format.ts';
 
@@ -43,6 +44,13 @@ function deadline(r: Repo, now: number): number {
   if (r.status === RETURNING) return Number(r.deliver_by);
   if (r.status !== OPEN) return Infinity;
   return Number(r.matures_at) > now ? Number(r.matures_at) : Number(r.grace_ends_at);
+}
+
+/** Whose repos the list is cut down to: the connected wallet when asked, or without one a whole pasted address. */
+export function listedFor(wallet: string | undefined, onlyMine: boolean, pasted: string): string | null {
+  if (wallet) return onlyMine ? wallet : null;
+  const a = pasted.trim();
+  return StrKey.isValidEd25519PublicKey(a) || StrKey.isValidContract(a) ? a : null;
 }
 
 /** The repos that name this address as seller or lender, soonest deadline first, then the closed ones as given. */

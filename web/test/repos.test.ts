@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Offer, Repo } from '../src/lib/desk.ts';
-import { cashOnOffer, reposOf, rollPayment, rollTargets } from '../src/lib/repos.ts';
+import { cashOnOffer, listedFor, reposOf, rollPayment, rollTargets } from '../src/lib/repos.ts';
 
 const NOW = 1_000_000;
 const repo = (over: Partial<Repo> = {}) =>
@@ -32,6 +32,16 @@ test('the net payment is what is owed less what the new offer pays', () => {
 test('expired offers are not advertised as cash on offer', () => {
   const offers = [offer({ cash_left: 100n }), offer({ cash_left: 40n, expires_at: BigInt(NOW) }), offer({ cash_left: 7n, expires_at: BigInt(NOW - 1) })];
   assert.equal(cashOnOffer(offers, NOW), 100n);
+});
+
+test('the list is cut to the wallet when asked, or to a whole pasted address without one', () => {
+  const G = 'GBYCWH2QQX4LPAAE7AXJQDXR5EZEGYFMUFNBDP4DS3KU7QB6WPJKFI2F';
+  const C = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA';
+  assert.equal(listedFor('me', true, G), 'me');
+  assert.equal(listedFor('me', false, G), null);
+  assert.equal(listedFor(undefined, false, ` ${G} `), G);
+  assert.equal(listedFor(undefined, false, C), C);
+  for (const half of ['', 'G', G.slice(0, -1), `${G.slice(0, -1)}A`]) assert.equal(listedFor(undefined, true, half), null);
 });
 
 test('only mine keeps both sides, soonest deadline first and closed ones last', () => {
