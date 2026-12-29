@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bondFor, cashFor, contractPrice, perShare, fmt, interest, parseAmount, plain, repoHashes, UNIT } from '../src/lib/format.ts';
 import { ask } from '../src/lib/ask.ts';
+import { walletOps } from '../src/lib/fund.ts';
+import { Asset, Keypair, Operation } from '@stellar/stellar-sdk';
 import { explain } from '../src/lib/errors.ts';
 
 test('amounts round trip at 7 decimals', () => {
@@ -70,4 +72,28 @@ test('a busy network is asked again, any other failure is not', async () => {
   assert.equal(asked, 2);
   await assert.rejects(ask(async () => { asked++; throw new Error('Error(Contract, #415)'); }), /#415/);
   assert.equal(asked, 3);
+});
+
+test('a slow read is asked again twice, then fails', async () => {
+  let asked = 0;
+  const slowOnce = async () => (++asked === 1 ? new Promise<string>(() => {}) : 'answer');
+  assert.equal(await ask(slowOnce, 20), 'answer');
+  assert.equal(asked, 2);
+  asked = 0;
+  await assert.rejects(ask(() => (asked++, new Promise<string>(() => {})), 20), /timed out/);
+  assert.equal(asked, 3);
+});
+
+test('wallet setup buys only the test USDC and trustlines it lacks, in one transaction', () => {
+  const usdc = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
+  const share = new Asset('TESTFUND', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
+  const me = Keypair.random().publicKey();
+  const kinds = (have: { usdc: bigint | null; share: bigint | null }, target = 50n * UNIT) =>
+    walletOps(me, usdc, share, have, target).map((o) => Operation.fromXDRObject(o).type);
+  assert.deepEqual(kinds({ usdc: null, share: null }), ['changeTrust', 'pathPaymentStrictReceive', 'changeTrust']);
+  assert.deepEqual(kinds({ usdc: 50n * UNIT, share: 1n }), []);
+  assert.deepEqual(kinds({ usdc: 20n * UNIT, share: 1n }), ['pathPaymentStrictReceive']);
+  const buy = Operation.fromXDRObject(walletOps(me, usdc, share, { usdc: 20n * UNIT, share: 1n }, 50n * UNIT)[0]) as any;
+  assert.equal(buy.destAmount, '30.0000000');
+  assert.equal(buy.sendMax, '60.0000000');
 });

@@ -6,9 +6,11 @@ import { Cell, Chip, Field, Figure, Note, PageHead, Rec, Records, Row, Status, T
 import { TokenMark } from '../components/Token.tsx';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { DEPLOYMENT, LOAD_ERROR, USDC } from '../config.ts';
-import { addr, balance, friendbot, trust, u64, view, type Progress, type Signer } from '../lib/chain.ts';
+import { Asset } from '@stellar/stellar-sdk';
+import { addr, balance, friendbot, pushSigned, u64, view, type Progress, type Signer } from '../lib/chain.ts';
+import { walletOps } from '../lib/fund.ts';
 import * as desk from '../lib/desk.ts';
-import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, scale } from '../lib/format.ts';
+import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, scale, UNIT } from '../lib/format.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
 import { Link } from '../router.tsx';
 import { Account, Failure, Moves, TxLink, toError, useLoad, type Move } from '../ui.tsx';
@@ -31,6 +33,9 @@ async function loadBook() {
   );
   return { offers: offers.filter((o) => o.units_left > 0n).reverse(), repos: repos.reverse(), owed, assets };
 }
+
+/** Test USDC a connected wallet is topped up to, bought with test XLM on the testnet DEX, so it can pay interest and post an offer. */
+const TEST_USDC = 50n * UNIT;
 
 async function loadMe(me: string, share: desk.Share) {
   const [cash, units, credit, onboarded] = await Promise.all([
@@ -313,8 +318,9 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
   const setup = () =>
     guard('Setting up', async () => {
       await friendbot(me!.address);
-      if ((await balance(USDC.sac, me!.address)) === null) await trust(me!, USDC.code, USDC.issuer);
-      if ((await balance(s!.sac, me!.address)) === null) await trust(me!, s!.code, s!.issuer);
+      const have = { usdc: await balance(USDC.sac, me!.address), share: await balance(s!.sac, me!.address) };
+      const ops = walletOps(me!.address, new Asset(USDC.code, USDC.issuer), new Asset(s!.code, s!.issuer), have, TEST_USDC);
+      if (ops.length) await pushSigned(me!, ops, false);
       if (!(await desk.isOnboarded(me!.address))) await desk.testFund(me!, 'onboard');
       await mine.reload();
     });
@@ -536,9 +542,9 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                   Withdraw
                 </Button>
               )}
-              {mine.data && !mine.data.onboarded && (
+              {mine.data && (!mine.data.onboarded || (mine.data.cash ?? 0n) < TEST_USDC) && (
                 <Button variant="outline" size="lg" onClick={() => void setup()} disabled={!!busy || !s}>
-                  Set up for test assets (up to 3 signatures)
+                  {mine.data.onboarded ? 'Get test USDC, paid in test XLM (1 signature)' : 'Set up for test assets: test USDC paid in test XLM (2 signatures)'}
                 </Button>
               )}
               <Button
