@@ -230,7 +230,11 @@ export function Why() {
         <Out href={SCHEDULE}>Spiko’s order schedule</Out> closes at 11:30 AM Paris time for USTBL and 3 PM for SAFO. Later orders wait
         for the next business day. <Out href={`${REPO_URL}/blob/main/evidence/schedule.md`}>Quoted and read 28 Dec 2026</Out>.
       </PageHead>
-      <div className="grid gap-20 pt-14">
+      <div className="grid gap-20 pt-8 [&>[data-network]]:-mb-10">
+        <Note tone="warn" role="note" data-network>
+          <strong className="block text-[17px] font-semibold">The holder and transfer numbers on this page are Stellar mainnet.</strong>
+          The desk runs on testnet with test shares. No real fund share trades here.
+        </Note>
         <Need />
         <Check />
         <Shares />
