@@ -47,3 +47,12 @@ test('why a lender pays less than the shares are worth, with the figures it is g
   assert.match(out, /cushion if you never buy back/);
   assert.match(out, /your cost is only the interest, 0\.04125 USDC$/);
 });
+
+test('a sheet states the cost in USDC and what happens to the gap', () => {
+  const offer = { id: 18n, price: 990_000_000n, bond_bps: 300, rate_bps: 500, term_secs: 259_200n, grace_secs: 86_400n, delivery: 0 } as Offer;
+  const quote = termSheet(quoteSheet(offer, 10_000_000n, SHARE, DESK), WRITTEN);
+  assert.match(quote, /^Cost of the trade: 0\.04125 USDC interest if bought back at maturity$/m);
+  assert.match(quote, /^The gap: .*less than the shares are worth.*comes back to the seller on buy back/m);
+  const returning = termSheet(repoSheet({ ...repo, owed: repo.cash + 1_234_567n }, SHARE, DESK, 'Returning', []), WRITTEN);
+  assert.match(returning, /^Cost of the trade: 0\.1234567 USDC interest$/m);
+});

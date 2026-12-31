@@ -91,6 +91,13 @@ export function termSheet(s: Sheet, written: Date): string {
     s.owed === undefined
       ? ['Repayment estimate', `${fmt(s.cash + interest(s.cash, s.rateBps, s.termSecs))} USDC if bought back at maturity`]
       : ['Paid for the return', `${fmt(s.owed)} USDC`],
+    [
+      'Cost of the trade',
+      s.owed === undefined
+        ? `${fmt(interest(s.cash, s.rateBps, s.termSecs))} USDC interest if bought back at maturity`
+        : `${fmt(s.owed - s.cash)} USDC interest`,
+    ],
+    ['The gap', 'The cash is less than the shares are worth, a cushion for the lender. It comes back to the seller on buy back at the same price.'],
     ['Term', duration(Number(s.termSecs))],
     ['Grace after maturity', duration(Number(s.graceSecs))],
     ['Return', s.deliverySecs === undefined ? 'The desk moves the shares back in the buy back transaction' : `The lender signs the shares back within ${duration(Number(s.deliverySecs))} of maturity or of a later request`],
