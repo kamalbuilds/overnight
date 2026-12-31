@@ -69,6 +69,10 @@ export function repoSheet(r: Repo, share: Sheet['share'], contract: string, stat
   };
 }
 
+/** Why the cash is below the value of the lot. No price is read: `price` is the lender's bid per share, `cost` the interest. */
+export const whyLess = (price: bigint, cost: bigint) =>
+  `A lender pays less than the shares are worth, ${fmt(price)} USDC a share here, as a cushion if you never buy back. Buy back at that same price and the gap returns to you: your cost is only the interest, ${fmt(cost)} USDC`;
+
 const at = (secs: bigint) => new Date(Number(secs) * 1000).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
 
 export function termSheet(s: Sheet, written: Date): string {

@@ -4,8 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { DEPLOYMENT } from '../config.ts';
 import type { Offer } from '../lib/desk.ts';
-import { bondFor, cashFor, fmt, interest, parseAmount, pct, scale } from '../lib/format.ts';
-import { quoteSheet, termSheet } from '../lib/terms.ts';
+import { bondFor, cashFor, fmt, interest, parseAmount, pct, perShare, scale } from '../lib/format.ts';
+import { quoteSheet, termSheet, whyLess } from '../lib/terms.ts';
 import { Link } from '../router.tsx';
 import { save } from '../ui.tsx';
 import { Cover } from './Cover.tsx';
@@ -63,6 +63,10 @@ export function Quote({ offer, state, code, decimals }: { offer: Offer; state: s
             <TokenPill code="USDC" />
           </div>
         </div>
+
+        <p data-why className="mt-3 text-[13px] leading-5 text-muted-foreground">
+          {whyLess(perShare(offer.price, decimals), cost)}.
+        </p>
 
         <div className="mt-6 flex items-baseline justify-between text-[15px]">
           <span id="back-l" className="text-muted-foreground">

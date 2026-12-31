@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Offer, Repo } from '../src/lib/desk.ts';
-import { calendar, quoteSheet, repoSheet, termSheet } from '../src/lib/terms.ts';
+import { calendar, quoteSheet, repoSheet, termSheet, whyLess } from '../src/lib/terms.ts';
 
 const DESK = 'CCL3DL6CZQIRYWP5F4NLIU7YWD6U3735JVZSZ24I3ZQCKSPT7FDI7WAJ';
 const SHARE = { code: 'tUSTBL', decimals: 5 };
@@ -39,4 +39,11 @@ test('the calendar has one UTC event per deadline and legal lines', () => {
   assert.match(returning, /DTSTART:20261227T193320Z/);
   assert.match(returning, /SUMMARY:Lender delivery due: repo #26\\, 100\.00 tUSTBL \(TESTNET\)/);
   for (const line of returning.split('\r\n')) assert.ok(line.length <= 75 && !line.includes('\n'), line);
+});
+
+test('why a lender pays less than the shares are worth, with the figures it is given', () => {
+  const out = whyLess(9_900_000n, 412_500n);
+  assert.match(out, /pays less than the shares are worth, 0\.99 USDC a share here/);
+  assert.match(out, /cushion if you never buy back/);
+  assert.match(out, /your cost is only the interest, 0\.04125 USDC$/);
 });
