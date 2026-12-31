@@ -823,6 +823,9 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                 return now, use <Link to="/try" className="underline underline-offset-4">Try it</Link>.
               </p>
             )}
+            {offers.some((o) => o.lender === DEPLOYMENT!.maker) && (
+              <p className="text-[15px] leading-6 text-muted-foreground">Offers marked “Our test offer” are posted by our own test account.</p>
+            )}
             {offers.length > 0 && (
               <Records
                 label="Open offers"
