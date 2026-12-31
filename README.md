@@ -10,7 +10,7 @@ Redeem Spiko's dollar funds after the Friday cut-off, and the order is not execu
 
 Overnight is a repo desk for permissioned fund shares on Stellar. An outright sale gives you cash and ends your position. Overnight brings the position back: the same number of shares returns at a price fixed on day one. If the lender cannot return them, you keep the cash and take the lender's bond.
 
-Repo already exists on Stellar: [Ascend](https://ascend.gl/blog/first-institutional-repo-on-stellar) completed an institutional one, with the collateral in a smart contract opened for that client. In Overnight the shares never enter a contract. They go straight from one approved holder's wallet to another, and the contract holds only cash, so the fund issuer never has to approve a contract.
+Repo already exists on Stellar: [Ascend](https://ascend.gl/blog/first-institutional-repo-on-stellar) completed an institutional one, with the collateral in a smart contract opened for that client. Overnight joins three things for a holder who wants the position back: **a buy back price fixed on day one, a lender's bond behind the return, and no contract for the fund issuer to approve.** The shares go straight from one approved holder's wallet to another, and the contract holds only cash. It runs on Spiko's public token code, unmodified.
 
 ## You need dollars on Friday afternoon
 
@@ -78,7 +78,7 @@ It takes about seven minutes. `bench/judge.sh quick` plays the first two in one.
 - **The seller:** a holder with its own approved wallet, such as a treasury or an onchain fund, that needs USDC before the fund pays out a redemption.
 - **The lender:** another approved holder with idle USDC that wants a short, secured return.
 
-Overnight is a liquidity tool for holders who already exist and cannot use a pool.
+Overnight is for a holder who needs dollars for a few days, wants the position back, and does not want to wait for the issuer to approve a contract.
 
 | Stellar mainnet | USTBL | SAFO | Read |
 |---|---|---|---|
