@@ -14,6 +14,9 @@ const RULES = [
   ['A price moves', 'No price feed is read. The lender’s own bid is the price, fixed for the term.'],
 ];
 
+/** Stands where a chain figure will land, so nothing moves when it does. */
+const Wait = () => <span aria-hidden="true" className="inline-block h-[0.75em] w-[5ch] animate-pulse rounded bg-muted-foreground/20" />;
+
 /** A lender that never gave the shares back, read from the chain. */
 function FailedLender() {
   const { data, error } = useLoad(async () => {
@@ -21,29 +24,45 @@ function FailedLender() {
     return { repo, share: await getAsset(repo.asset) };
   }, []);
   if (!CLAIMED?.hash) return null;
+  const usdc = (v?: bigint) => (v === undefined ? <Wait /> : fmt(v));
+  const repo = data?.repo;
+  const total = repo && repo.cash + repo.bond;
+  // the failed read leaves no figures to wait for
+  const show = !!data || !error;
   return (
-    <section aria-labelledby="failed-h">
+    <section aria-labelledby="failed-h" aria-busy={!data && !error}>
       <SectionHead
         id="failed-h"
-        title={data ? `This seller ended with ${fmt(data.repo.cash + data.repo.bond)} USDC instead of the shares` : 'A lender who never gave the shares back'}
+        title={
+          show ? (
+            <>This seller ended with {usdc(total)} USDC instead of the shares</>
+          ) : (
+            'A lender who never gave the shares back'
+          )
+        }
       />
       <div className="grid gap-6">
         <Failure error={error} />
-        {data && (
+        {!data && !error && (
+          <p role="status" className="sr-only">
+            Reading the repo from testnet.
+          </p>
+        )}
+        {show && (
           <dl className="grid gap-x-10 gap-y-6 rounded-xl border bg-card p-6 sm:grid-cols-3">
-            <Figure label="The seller sold for">{fmt(data.repo.cash)} USDC</Figure>
-            <Figure label="The lender’s bond">{fmt(data.repo.bond)} USDC</Figure>
+            <Figure label="The seller sold for">{usdc(repo?.cash)} USDC</Figure>
+            <Figure label="The lender’s bond">{usdc(repo?.bond)} USDC</Figure>
             <Figure label="The seller kept" note="the cash plus the bond">
-              {fmt(data.repo.cash + data.repo.bond)} USDC
+              {usdc(total)} USDC
             </Figure>
           </dl>
         )}
         <div className="grid max-w-[68ch] gap-4 text-[17px] leading-7">
-        {data && (
+        {show && (
           <p>
-            Repo #{String(data.repo.id)}: the seller sold {fmt(data.repo.units, data.share.decimals)} {data.share.code} for{' '}
-            {fmt(data.repo.cash)} USDC, then paid {fmt(data.repo.owed)} USDC to get them back. The lender missed the deadline.
-            The seller’s claim returned that payment and moved the lender’s {fmt(data.repo.bond)} USDC bond to the seller.
+            Repo #{String(CLAIMED_REPO)}: the seller sold {data ? fmt(data.repo.units, data.share.decimals) : <Wait />} {data?.share.code ?? <Wait />} for{' '}
+            {usdc(repo?.cash)} USDC, then paid {usdc(repo?.owed)} USDC to get them back. The lender missed the deadline.
+            The seller’s claim returned that payment and moved the lender’s {usdc(repo?.bond)} USDC bond to the seller.
           </p>
         )}
         <p>
