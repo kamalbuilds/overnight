@@ -71,7 +71,7 @@ export function repoSheet(r: Repo, share: Sheet['share'], contract: string, stat
 
 /** Why the cash is below the value of the lot. No price is read: `price` is the lender's bid per share, `cost` the interest. */
 export const whyLess = (price: bigint, cost: bigint) =>
-  `A lender pays less than the shares are worth, ${fmt(price)} USDC a share here, as a cushion if you never buy back. Buy back at that same price and the gap returns to you: your cost is only the interest, ${fmt(cost)} USDC`;
+  `A lender normally bids under what the shares are worth, as a cushion if you never buy back. Buy back at the same ${fmt(price)} USDC a share and you pay only the interest, ${fmt(cost)} USDC`;
 
 const at = (secs: bigint) => new Date(Number(secs) * 1000).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
 
@@ -97,7 +97,7 @@ export function termSheet(s: Sheet, written: Date): string {
         ? `${fmt(interest(s.cash, s.rateBps, s.termSecs))} USDC interest if bought back at maturity`
         : `${fmt(s.owed - s.cash)} USDC interest`,
     ],
-    ['The gap', 'The cash is less than the shares are worth, a cushion for the lender. It comes back to the seller on buy back at the same price.'],
+    ['The gap', 'The price is the lender’s bid, normally under what the shares are worth, as a cushion. Any gap comes back to the seller on buy back at the same price.'],
     ['Term', duration(Number(s.termSecs))],
     ['Grace after maturity', duration(Number(s.graceSecs))],
     ['Return', s.deliverySecs === undefined ? 'The desk moves the shares back in the buy back transaction' : `The lender signs the shares back within ${duration(Number(s.deliverySecs))} of maturity or of a later request`],
