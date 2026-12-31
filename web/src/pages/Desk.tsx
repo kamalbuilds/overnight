@@ -14,7 +14,7 @@ import * as desk from '../lib/desk.ts';
 import { checkPayee } from '../lib/payee.ts';
 import { cashOnOffer, listedFor, nextStep, reposOf, rollPayment, rollTargets } from '../lib/repos.ts';
 import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, repoHashes, scale, sellable, UNIT } from '../lib/format.ts';
-import { calendar, quoteSheet, repoSheet, termSheet, whyLess, type Sheet } from '../lib/terms.ts';
+import { calendar, quoteSheet, repoSheet, termSheet, type Sheet } from '../lib/terms.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
 import { Link } from '../router.tsx';
 import { Account, Failure, Moves, TxLink, save, toError, useLoad, type Move } from '../ui.tsx';
@@ -823,6 +823,11 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                 return now, use <Link to="/try" className="underline underline-offset-4">Try it</Link>.
               </p>
             )}
+            {offers.length > 0 && (
+              <p className="text-[15px] leading-6 text-muted-foreground">
+                A lender normally bids under what the shares are worth, as a cushion if you never buy back.
+              </p>
+            )}
             {offers.some((o) => o.lender === DEPLOYMENT!.maker) && (
               <p className="text-[15px] leading-6 text-muted-foreground">Offers marked “Our test offer” are posted by our own test account.</p>
             )}
@@ -919,8 +924,8 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                         </strong>
                         .{o.delivery === desk.SIGNED && !oneWindow && <> Lender signs return within {plain(Number(o.delivery_secs))}.</>}
                         <span data-why className="block">
-                          {whyLess(perShare(o.price, a.decimals), interest(cashFor(100n * scale(a.decimals), o.price), o.rate_bps, o.term_secs))} on 100 shares for{' '}
-                          {plain(Number(o.term_secs))}.
+                          Buy back at the same {fmt(perShare(o.price, a.decimals))} USDC a share and you pay only the interest,{' '}
+                          {fmt(interest(cashFor(100n * scale(a.decimals), o.price), o.rate_bps, o.term_secs))} USDC on 100 shares for {plain(Number(o.term_secs))}.
                         </span>
                       </TableCell>
                     </TableRow>,
