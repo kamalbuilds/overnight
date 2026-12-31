@@ -15,7 +15,11 @@ const RULES = [
 ];
 
 /** Stands where a chain figure will land, so nothing moves when it does. */
-const Wait = () => <span aria-hidden="true" className="inline-block h-[0.75em] w-[5ch] animate-pulse rounded bg-muted-foreground/20" />;
+const Wait = ({ as = '00.00' }: { as?: string }) => (
+  <span aria-hidden="true" className="animate-pulse rounded bg-muted-foreground/20 text-transparent select-none">
+    {as}
+  </span>
+);
 
 /** A lender that never gave the shares back, read from the chain. */
 function FailedLender() {
@@ -35,7 +39,7 @@ function FailedLender() {
         id="failed-h"
         title={
           show ? (
-            <>This seller ended with {usdc(total)} USDC instead of the shares</>
+            <>This seller ended with <span className="tabular-nums">{usdc(total)}</span> USDC instead of the shares</>
           ) : (
             'A lender who never gave the shares back'
           )
@@ -60,7 +64,7 @@ function FailedLender() {
         <div className="grid max-w-[68ch] gap-4 text-[17px] leading-7">
         {show && (
           <p>
-            Repo #{String(CLAIMED_REPO)}: the seller sold {data ? fmt(data.repo.units, data.share.decimals) : <Wait />} {data?.share.code ?? <Wait />} for{' '}
+            Repo #{String(CLAIMED_REPO)}: the seller sold {data ? fmt(data.repo.units, data.share.decimals) : <Wait />} {data?.share.code ?? <Wait as="tUSTBL" />} for{' '}
             {usdc(repo?.cash)} USDC, then paid {usdc(repo?.owed)} USDC to get them back. The lender missed the deadline.
             The seller’s claim returned that payment and moved the lender’s {usdc(repo?.bond)} USDC bond to the seller.
           </p>
