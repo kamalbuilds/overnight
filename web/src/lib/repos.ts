@@ -7,6 +7,11 @@ import { bondFor, cashFor } from './format.ts';
 const OPEN = 0;
 const ALLOWANCE = 0;
 const RETURNING = 5;
+const FAILED_DELIVERY = 2;
+const DEFAULTED = 3;
+const UNWOUND = 6;
+const SIGNED = 1;
+const CLAIM_SECS = 604_800;
 
 /** The open offers the seller of this repo can roll the whole of it into, lowest rate first. Signed repos cannot roll. */
 export function rollTargets(repo: Repo, offers: Offer[], me: string, now: number): Offer[] {
@@ -62,3 +67,25 @@ export const reposOf = (repos: Repo[], who: string, now: number) =>
       const y = deadline(b, now);
       return x === y ? 0 : x < y ? -1 : 1;
     });
+
+/** What a repo past a deadline means and who can act, as repurchase, claim_failed and close_default allow. '' otherwise. */
+export function nextStep(r: Repo, now: number): string {
+  if (r.status === FAILED_DELIVERY)
+    return 'The lender could not or did not return the shares. The seller kept the cash and got the bond. Closed: a bond that could not be sent waits under Withdraw.';
+  if (r.status === DEFAULTED)
+    return 'Not bought back before grace ended. The lender kept the shares and was credited the bond back. Closed: the lender takes it with Withdraw.';
+  if (r.status === UNWOUND)
+    return 'Nobody settled it after the delivery deadline. The lender kept the shares. The seller was credited the payment and the lender the bond: each takes theirs with Withdraw.';
+  if (r.status === RETURNING) {
+    const late = now - Number(r.deliver_by);
+    if (late <= 0) return '';
+    const claim = 'The lender missed the delivery deadline. The seller can claim the payment back plus the bond. The lender can still deliver until the repo is settled.';
+    return late <= CLAIM_SECS
+      ? claim
+      : `${claim} Anyone can now unwind it: the payment goes to the seller, the bond to the lender, who keeps the shares.`;
+  }
+  if (r.status !== OPEN || now <= Number(r.matures_at)) return '';
+  if (now <= Number(r.grace_ends_at))
+    return `Past maturity, in grace. The seller can still ${r.delivery === SIGNED ? 'request the return' : 'buy back'} until grace ends, and interest keeps running.`;
+  return 'Grace is over, so the seller can no longer buy back. Anyone with a connected wallet can close it as defaulted: the lender keeps the shares and gets the bond back, the seller keeps the cash.';
+}

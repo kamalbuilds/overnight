@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Offer, Repo } from '../src/lib/desk.ts';
-import { cashOnOffer, listedFor, reposOf, rollPayment, rollTargets } from '../src/lib/repos.ts';
+import { cashOnOffer, listedFor, nextStep, reposOf, rollPayment, rollTargets } from '../src/lib/repos.ts';
 
 const NOW = 1_000_000;
 const repo = (over: Partial<Repo> = {}) =>
@@ -54,4 +54,24 @@ test('only mine keeps both sides, soonest deadline first and closed ones last', 
     at(1n, { seller: 'x', lender: 'y' }),
   ];
   assert.deepEqual(reposOf(list, 'me', NOW).map((r) => r.id), [2n, 3n, 4n, 5n]);
+});
+
+test('a repo past a deadline says who can do what next, at the contract boundaries', () => {
+  const at = (over: Partial<Repo>, now = NOW) => nextStep(repo(over), now);
+  const open = { matures_at: BigInt(NOW - 10), grace_ends_at: BigInt(NOW) };
+  assert.equal(at({ matures_at: BigInt(NOW), grace_ends_at: BigInt(NOW + 9) }), '');
+  // grace includes its last second: the contract refuses only now > grace_ends_at
+  assert.match(at(open), /seller can still buy back/);
+  assert.match(at({ ...open, delivery: 1 }), /seller can still request the return/);
+  assert.match(at(open, NOW + 1), /Anyone with a connected wallet can close it as defaulted/);
+  const back = { status: 5, deliver_by: BigInt(NOW) };
+  assert.equal(at(back), '');
+  assert.match(at(back, NOW + 1), /seller can claim/);
+  assert.match(at(back, NOW + 1), /lender can still deliver/);
+  assert.doesNotMatch(at(back, NOW + 604_800), /unwind/);
+  assert.match(at(back, NOW + 604_801), /Anyone can now unwind/);
+  assert.match(at({ status: 2 }), /seller kept the cash/);
+  assert.match(at({ status: 3 }), /lender kept the shares/);
+  assert.match(at({ status: 6 }), /Withdraw/);
+  for (const status of [1, 4]) assert.equal(at({ status }), '');
 });

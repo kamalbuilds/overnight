@@ -12,7 +12,7 @@ import { addr, balance, friendbot, openingTx, pushSigned, u64, view, type Progre
 import { walletOps } from '../lib/fund.ts';
 import * as desk from '../lib/desk.ts';
 import { checkPayee } from '../lib/payee.ts';
-import { cashOnOffer, listedFor, reposOf, rollPayment, rollTargets } from '../lib/repos.ts';
+import { cashOnOffer, listedFor, nextStep, reposOf, rollPayment, rollTargets } from '../lib/repos.ts';
 import { bondFor, cashFor, contractPrice, duration, fmt, interest, parseAmount, pct, perShare, repoHashes, scale, sellable, UNIT } from '../lib/format.ts';
 import { calendar, quoteSheet, repoSheet, termSheet, whyLess, type Sheet } from '../lib/terms.ts';
 import { connectWallet, disconnectWallet } from '../lib/wallet.ts';
@@ -975,8 +975,9 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                   const tone =
                     r.status === 1 || r.status === 4 ? 'good' : r.status === desk.RETURNING ? 'warn' : open ? (toMaturity > 0 ? 'idle' : 'warn') : 'bad';
                   const actions = me ? repoActions(r) : [];
-                  return (
-                    <Rec key={String(r.id)}>
+                  const next = nextStep(r, now);
+                  return [
+                    <Rec key={String(r.id)} className={next ? 'md:border-b-0 max-md:border-b-0 max-md:pb-2' : undefined}>
                       <Cell>
                         <div className="flex items-center gap-3">
                           <TokenMark code={asset(r.asset).code} />
@@ -1026,8 +1027,15 @@ export function Desk({ view: tab }: { view: keyof typeof TITLES }) {
                           <div className="flex flex-wrap justify-end gap-2 max-md:w-full [&>button]:max-md:flex-1">{actions}</div>
                         </Cell>
                       )}
-                    </Rec>
-                  );
+                    </Rec>,
+                    next && (
+                      <TableRow key={`${r.id}-next`} data-next className="hover:bg-transparent max-md:block max-md:px-5 max-md:pb-4">
+                        <TableCell colSpan={5 + (anyOpen ? 2 : 0) + (me ? 1 : 0)} className="px-6 pt-0 pb-4 text-[13px] leading-5 whitespace-normal text-muted-foreground max-md:block max-md:p-0">
+                          {next}
+                        </TableCell>
+                      </TableRow>
+                    ),
+                  ];
                 })}
               </Records>
             )}
