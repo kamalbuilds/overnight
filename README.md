@@ -6,6 +6,8 @@ Redeem Spiko's dollar funds after the Friday cut-off, and the order is not execu
 
 **Live on testnet: [overnight-repo.vercel.app](https://overnight-repo.vercel.app/)**
 
+**Watch the demo:** https://www.youtube.com/watch?v=LV4F_j26NcM
+
 ![The Overnight home page: 100 test shares sold for 99.00 USDC, bought back after 3 days for 99.04125 USDC, with the lender's 2.97 USDC bond](docs/home-1440.png)
 
 Overnight is a repo desk for permissioned fund shares on Stellar. An outright sale gives you cash and ends your position. Overnight brings the position back: the same number of shares returns at a price fixed on day one. If the lender cannot return them, you keep the cash and take the lender's bond.
