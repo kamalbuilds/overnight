@@ -1,0 +1,44 @@
+name: wasm
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hashes:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: stellar/stellar-cli@91ab0ef30cfe5c01264433970f496d54fac70b7a # v30.1.0
+        with:
+          version: "30.1.0"
+      - if: runner.os == 'macOS'
+        run: |
+          brew list coreutils >/dev/null 2>&1 || brew install coreutils
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+      - run: bench/build-spiko.sh
+      - run: stellar contract build
+      - name: built here and on chain
+        shell: bash
+        run: |
+          uname -sm
+          {
+            jq -r '"desk \(.desk.id)", "test_fund \(.test_fund.id)", "spiko/token \(.spiko_token.id)", "spiko/permission_manager \(.spiko_permission_manager.id)", "spiko_faucet \(.spiko_faucet.id)"' deployments/testnet.json
+            jq -r '"desk_roll \(.desk.id)"' deployments/roll.json
+            jq -r '"sealed_cash \(.sealed_cash.id)", "proof_keys \(.proof_keys.id)", "auditor_keys \(.auditor_keys.id)", "sealed_repo \(.repo)"' deployments/sealed.json
+            jq -r '"treasury \(.treasury.id)"' deployments/treasury.json
+          } | while read -r name id; do
+            case $name in spiko/*) file=target/$name.wasm ;; *) file=target/wasm32v1-none/release/$name.wasm ;; esac
+            built=$(shasum -a 256 "$file" | cut -d' ' -f1)
+            chain=$(stellar contract fetch --id "$id" --network testnet | shasum -a 256 | cut -d' ' -f1)
+            if [ "$built" = "$chain" ]; then same=same; else same=DIFFERS; fi
+            echo "$name built $built chain $chain $same"
+          done
