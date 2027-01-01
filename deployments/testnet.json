@@ -643,6 +643,21 @@
       "step": "offer 43: 100 test shares at 0.99, 3 days",
       "hash": "63740ab1081407f574519a787cf984c33901442191414ddea69d06ecc210134b",
       "expect": "success"
+    },
+    {
+      "step": "maker withdraws its credit",
+      "hash": "ec7d98ceba9bacc93b217c7570bb14424f4b7e62bf1054360c530044b9f96888",
+      "expect": "success"
+    },
+    {
+      "step": "offer 46: 100 test shares at 0.99, 3 days",
+      "hash": "782f7b6eabb15fb0c6f70dbc97ac935c627b7b5006079d97f8ca4848ec0996c6",
+      "expect": "success"
+    },
+    {
+      "step": "offer 47: 100 test shares at 0.99, 3 days",
+      "hash": "070e29f0ed5b27ab5a5ff655e5598c42131463133da73fb23357df2e1e570095",
+      "expect": "success"
     }
   ],
   "spiko_faucet": {
