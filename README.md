@@ -66,7 +66,9 @@ It takes about seven minutes. `bench/judge.sh quick` plays the first two in one.
 | A contract the issuer has not approved tries to take shares, and fails | [c0753dfb](https://stellar.expert/explorer/testnet/tx/c0753dfbab0edf42f726b47c52063fc1163c7f7cf9b4c49ae023cbc5d0eb240c) |
 | Sealed repo: 10 shares move in public, the price is an encrypted amount. The auditor key of that run reads 9.8000 USDC | [c1afd70b](https://stellar.expert/explorer/testnet/tx/c1afd70b8bcc448c2e5e923921d681fc21ba79e19374af9661ea8933fc74ef86) |
 
-`node bench/verify.mjs` checks every recorded transaction, compares the deployed code with your local build, and confirms that neither desk nor the sealed repo holds a share or is on the allowlist. It needs no keys and exits 1 on any mismatch. Build first: `stellar contract build && bench/build-spiko.sh`.
+`node bench/verify.mjs` checks every recorded transaction, checks that the code on chain is the wasm in [deployments/wasm](deployments/wasm), compares it with your local build, and confirms that neither desk nor the sealed repo holds a share or is on the allowlist. It needs no keys and exits 1 on any mismatch. Build first: `stellar contract build && bench/build-spiko.sh`.
+
+The deployed wasm is a macOS arm64 build, and CI rebuilds it from source on every push and matches it with the chain: [![wasm](https://github.com/kamalbuilds/overnight/actions/workflows/wasm.yml/badge.svg)](https://github.com/kamalbuilds/overnight/actions/workflows/wasm.yml)
 
 ## What the desk adds in this version
 

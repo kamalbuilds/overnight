@@ -103,7 +103,50 @@ async function ledgerEntry(key) {
 
 const field = (val, name) => val.map.find((e) => e.key.symbol === name)?.val;
 
+// The deployed bytes are committed in deployments/wasm/. builds.json names the host whose
+// build they are, and the hash of this source's build on hosts where the compiler's output differs.
+const builds = JSON.parse(read("deployments/wasm/builds.json"));
+const HOST = `${process.platform}-${process.arch}`;
+const sha = (b) => createHash("sha256").update(b).digest("hex");
+
+async function code(record, roll, sealed, treasury) {
+  console.log("\ncontract code (local builds: stellar contract build, bench/build-spiko.sh)");
+  const built = (name) => `target/wasm32v1-none/release/${name}.wasm`;
+  for (const [name, at, file] of [
+    ["desk", record.desk, built("desk")],
+    ["desk_roll", roll.desk, built("desk_roll")],
+    ["test_fund", record.test_fund, built("test_fund")],
+    ["spiko_token", record.spiko_token, "target/spiko/token.wasm"],
+    ["spiko_permission_manager", record.spiko_permission_manager, "target/spiko/permission_manager.wasm"],
+    ["spiko_faucet", record.spiko_faucet, built("spiko_faucet")],
+    ["sealed_cash", sealed.sealed_cash, built("sealed_cash")],
+    ["proof_keys", sealed.proof_keys, built("proof_keys")],
+    ["auditor_keys", sealed.auditor_keys, built("auditor_keys")],
+    ["treasury", treasury.treasury, built("treasury")],
+    ["sealed_repo", { id: sealed.repo, ...sealed.sealed_repo }, built("sealed_repo")],
+  ]) {
+    const val = await ledgerEntry(instanceKey(at.id));
+    const deployed = val?.contract_instance.executable.wasm;
+    // Spiko's two contracts are built from their repository and are not copied into this one.
+    const kept = file.startsWith("target/spiko/") ? at.wasm_hash : sha(read(`deployments/wasm/${name}.wasm`));
+    check(
+      deployed === kept && kept === at.wasm_hash,
+      file.startsWith("target/spiko/") ? `${name} on chain is the recorded code` : `${name} on chain is deployments/wasm/${name}.wasm`,
+      `deployed ${deployed}`,
+    );
+    const local = sha(read(file));
+    const here = builds.other_hosts[HOST]?.[name];
+    if (here && local !== deployed) {
+      check(local === here, `${name} your build is the ${HOST} build of this source`, `local ${local}`);
+      console.log(`note  ${name} is deployed from a ${builds.deployed_build} build, which ${HOST} does not reproduce byte for byte. CI on ${builds.deployed_build} compares it with the chain: ${builds.ci}`);
+    } else {
+      check(local === deployed, `${name} your build is the deployed code`, `deployed ${deployed} local ${local}`);
+    }
+  }
+}
+
 async function main() {
+  if (process.argv.includes("--code")) return code(record, roll, sealed, treasury);
   console.log("transactions (Horizon testnet)");
   for (const [name, { steps }] of [["desk", record], ["partial roll", roll], ["sealed repo", sealed], ["treasury", treasury]]) {
     const hashed = steps.filter((s) => s.hash);
@@ -122,30 +165,7 @@ async function main() {
     check(tx.successful === want, step, `${refusal[step]} ${tx.successful ? "succeeded" : "failed"}`);
   }
 
-  console.log("\ncontract code (local builds: stellar contract build, bench/build-spiko.sh)");
-  const built = (name) => `target/wasm32v1-none/release/${name}.wasm`;
-  for (const [name, at, file] of [
-    ["desk", record.desk, built("desk")],
-    ["desk_roll", roll.desk, built("desk_roll")],
-    ["test_fund", record.test_fund, built("test_fund")],
-    ["spiko_token", record.spiko_token, "target/spiko/token.wasm"],
-    ["spiko_permission_manager", record.spiko_permission_manager, "target/spiko/permission_manager.wasm"],
-    ["spiko_faucet", record.spiko_faucet, built("spiko_faucet")],
-    ["sealed_cash", sealed.sealed_cash, built("sealed_cash")],
-    ["proof_keys", sealed.proof_keys, built("proof_keys")],
-    ["auditor_keys", sealed.auditor_keys, built("auditor_keys")],
-    ["treasury", treasury.treasury, built("treasury")],
-    ["sealed_repo", { id: sealed.repo, ...sealed.sealed_repo }, built("sealed_repo")],
-  ]) {
-    const local = createHash("sha256").update(read(file)).digest("hex");
-    const val = await ledgerEntry(instanceKey(at.id));
-    const deployed = val?.contract_instance.executable.wasm;
-    check(
-      deployed === local && local === at.wasm_hash,
-      `${name} deployed code matches the local build`,
-      `deployed ${deployed} local ${local}`,
-    );
-  }
+  await code(record, roll, sealed, treasury);
 
   console.log("\nthe desk never holds shares");
   const { id: desk } = record.desk;

@@ -1,0 +1,10 @@
+{
+  "deployed_build": "darwin-arm64",
+  "ci": "https://github.com/kamalbuilds/overnight/actions/workflows/wasm.yml",
+  "other_hosts": {
+    "linux-arm64": {
+      "desk": "81d03ca5aa545e1236f4c413f7ef841e83dbd85187c0f0ce36fb8de077ae1cbc",
+      "desk_roll": "6d379ea99f34d7e9dcc395badb7d5bace62e5f873366c0fc25b661a3a382b079"
+    }
+  }
+}
