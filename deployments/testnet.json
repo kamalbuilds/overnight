@@ -538,6 +538,111 @@
       "step": "standing offer 18: 200 Spiko test shares, Friday to Monday, signed",
       "hash": "58f746f90a98ac89ef9dbb430eabcccbaac50b02d95cb9001deb5a5503c65b01",
       "expect": "success"
+    },
+    {
+      "step": "cancel standing offer 16",
+      "hash": "98043d027c15a6347f04a9c6eca897fb5c4b0f8a6717c53d313b0c9a2e570a6d",
+      "expect": "success"
+    },
+    {
+      "step": "cancel standing offer 17",
+      "hash": "c7e39b93fbb8574d61a38f0c1d089aae4b80e41fb22049d0b154d1860204f2e6",
+      "expect": "success"
+    },
+    {
+      "step": "cancel standing offer 18",
+      "hash": "7778f04985a571a3dd0ef3de339652b85f36b646a2d8227dc05933908db08def",
+      "expect": "success"
+    },
+    {
+      "step": "maker withdraws its credit",
+      "hash": "0a15257ca67ccc94f1418ed1300084f45907cc2c887118d8df5560c5026d41e1",
+      "expect": "success"
+    },
+    {
+      "step": "standing offer 37: 200 test shares",
+      "hash": "e51bb7cb04eb3fc46cd36abffee75b9be7f01bdace97e46c9a9629ff51072008",
+      "expect": "success"
+    },
+    {
+      "step": "standing offer 38: 200 test shares",
+      "hash": "f868f380916dd5bd44f61fcd10fb16e5f1461f4a6fd2d74750d8063e0afce3c2",
+      "expect": "success"
+    },
+    {
+      "step": "standing offer 39: 100 Spiko test shares, signed",
+      "hash": "cba4535779cce201f72aaf115b2518039ab169f08b9dead072ecfc6d89d132d2",
+      "expect": "success"
+    },
+    {
+      "step": "standing offer 40: 200 Spiko test shares, Friday to Monday, signed",
+      "hash": "c6a7e33af1e7c83a8834ef25994c73463948fcf3a4847ef9d4345fabe6d0de0a",
+      "expect": "success"
+    },
+    {
+      "step": "faucet claim: allowlisted and minted 1,000 shares",
+      "hash": "a7599d6583afe34b024a5cf2b9db5866b4801f9905164505e27cb211e00bc19a",
+      "expect": "success"
+    },
+    {
+      "step": "claimer sells 100 share(s) into standing offer 40, repo 39",
+      "hash": "9e081dbc3bfdd9d2c98ca2ecf6c8490a822e807273fd728a3f91831b18a89ad3",
+      "expect": "success"
+    },
+    {
+      "step": "claimer buys 1 USDC for the interest",
+      "hash": "39fc261237f55f4868a0743e6d58b527f6099f5175f959cb5bbc831c5889b10b",
+      "expect": "success"
+    },
+    {
+      "step": "claimer request_return repo 39",
+      "hash": "cc95dc9e82a47a48cf4ffd239e978b3892b21aa58be787e1f601d6d038fbfb01",
+      "expect": "success"
+    },
+    {
+      "step": "maker delivers repo 39",
+      "hash": "a2f79f1295afe57bce5335527834a7acb7fa7c0e413c36b8c36580ea6ba24664",
+      "expect": "success"
+    },
+    {
+      "step": "maker buys USDC for XLM on the DEX",
+      "hash": "90ce22fd215d1f1fb16dee10659350f1a8715ded89cdef9461bfb2cd8561ace7",
+      "expect": "success"
+    },
+    {
+      "step": "offer 41: 100 test shares at 0.99, 3 days, buy back check",
+      "hash": "70217e5259fd3b854e8b6277acddd011230c97ac3224822225b30c59251151ad",
+      "expect": "success"
+    },
+    {
+      "step": "onboard the check seller (10,000 test shares)",
+      "hash": "709b8c9cef1050eb25b1dd0f1d837516138f5a39e26f5cee90ca8bd66c068d76",
+      "expect": "success"
+    },
+    {
+      "step": "sell 100 shares into offer 41, repo 40",
+      "hash": "1357c80a73a4c7d6375474892986541b3536b44a4e298b3dc06185486f9bf9f3",
+      "expect": "success"
+    },
+    {
+      "step": "check seller buys 1 USDC for the interest",
+      "hash": "3ef7257a3874ce7bbd0f2fa45b293442fb18717f00193ce0a4fa57a4c444c95f",
+      "expect": "success"
+    },
+    {
+      "step": "repurchase repo 40 before the deadline",
+      "hash": "35e1c3922ac0d38201aa6e6083674184af3c28a9fbb71fb442b5cd233c002cc5",
+      "expect": "success"
+    },
+    {
+      "step": "offer 42: 100 test shares at 0.99, 3 days",
+      "hash": "e026253ff3b2f1f099aceaf415b2501cabcb1744f6a682343cd3ff5f377ee025",
+      "expect": "success"
+    },
+    {
+      "step": "offer 43: 100 test shares at 0.99, 3 days",
+      "hash": "63740ab1081407f574519a787cf984c33901442191414ddea69d06ecc210134b",
+      "expect": "success"
     }
   ],
   "spiko_faucet": {
@@ -547,8 +652,8 @@
     "test_deployment": true
   },
   "home": {
-    "read_at": "2026-12-29T08:37:46Z",
-    "desk_cash": "7608521185",
+    "read_at": "2027-01-01T07:50:49Z",
+    "desk_cash": "7955332484",
     "share": {
       "code": "tUSTBL",
       "decimals": 5
@@ -557,36 +662,36 @@
       "asset": "CBEQ72DWG4UN2XPCNDPOEOJOOGBC2AOZ4NGIZJ5CZ24YNLKQC5R2XEUD",
       "bond": "29700000",
       "cash": "990000000",
-      "deliver_by": 1798879036,
+      "deliver_by": 1799135418,
       "delivery": 1,
       "delivery_secs": 86400,
-      "grace_ends_at": 1798879036,
-      "id": 13,
+      "grace_ends_at": 1799135418,
+      "id": 39,
       "lender": "GBW4TVO3RM2I5XSXYX3TVNZ42XAPRK4537R2W2YTHGDATKVYREADXISC",
-      "matures_at": 1798792636,
-      "opened_at": 1798533436,
+      "matures_at": 1799049018,
+      "opened_at": 1798789818,
       "owed": "990137500",
       "rate_bps": 500,
-      "seller": "GA2FWGPFX42M4KFUB7PJBHQRERPBF2QZPXDVPK2Z7JDI5PSUWMNC5NAM",
+      "seller": "GCAIM3YHHYHQOXCJCTLNHMITDJ7A7Y5DSD57JPH6OFHTVHSMDVRG5USH",
       "status": 1,
       "units": "10000000"
     },
     "offer": {
       "asset": "CBEQ72DWG4UN2XPCNDPOEOJOOGBC2AOZ4NGIZJ5CZ24YNLKQC5R2XEUD",
       "bond_bps": 300,
-      "bond_left": "29403000",
-      "cash_left": "980100000",
+      "bond_left": "29700000",
+      "cash_left": "990000000",
       "delivery": 1,
       "delivery_secs": 86400,
-      "expires_at": 1799136962,
+      "expires_at": 1799394495,
       "grace_secs": 86400,
-      "id": 4,
+      "id": 40,
       "lender": "GBW4TVO3RM2I5XSXYX3TVNZ42XAPRK4537R2W2YTHGDATKVYREADXISC",
       "min_units": "100000",
       "price": "990000000",
       "rate_bps": 500,
       "term_secs": 259200,
-      "units_left": "9900000"
+      "units_left": "10000000"
     }
   }
 }
